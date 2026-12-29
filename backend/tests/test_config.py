@@ -8,7 +8,7 @@ import pytest
 from app.config import load_settings
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-REQUIRED = ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB")
+REQUIRED = ("APP_ORIGIN", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB")
 
 
 def test_missing_variable_is_named_in_error(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -29,6 +29,43 @@ def test_empty_variable_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
         load_settings()
 
     assert "POSTGRES_USER" in str(exc_info.value.code)
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://localhost:8080",
+        "https://cars.example.com",
+        "http://192.168.1.5",
+        "http://[::1]:8080",
+    ],
+)
+def test_valid_app_origin(monkeypatch: pytest.MonkeyPatch, origin: str) -> None:
+    monkeypatch.setenv("APP_ORIGIN", origin)
+
+    assert load_settings().app_origin == origin
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "",
+        "localhost:8080",
+        "ftp://localhost",
+        "http://localhost:8080/",
+        "http://localhost:8080/app",
+        "https://cars.example.com:443",
+        "https://Cars.example.com",
+        "http://localhost:port",
+    ],
+)
+def test_invalid_app_origin_is_rejected(monkeypatch: pytest.MonkeyPatch, origin: str) -> None:
+    monkeypatch.setenv("APP_ORIGIN", origin)
+
+    with pytest.raises(SystemExit) as exc_info:
+        load_settings()
+
+    assert "APP_ORIGIN" in str(exc_info.value.code)
 
 
 def test_app_refuses_to_start_without_required_variables() -> None:

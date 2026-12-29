@@ -2,14 +2,14 @@ from logging.config import fileConfig
 
 from alembic import context
 
+# Imported so its tables register on Base.metadata for autogenerate.
+import app.models  # noqa: F401
 from app.db import Base, get_engine
-
-# Import model modules here so their tables register on Base.metadata for autogenerate.
 
 config = context.config
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 

@@ -4,6 +4,9 @@ services:
   api:
     build:
       target: dev
+    environment:
+      APP_ENV: development
+      APP_ORIGIN: http://localhost:${WEB_DEV_PORT:-5173}
     volumes:
       - ./backend:/app
     healthcheck:

@@ -1,8 +1,12 @@
 from functools import lru_cache
+from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import Field, ValidationError
+from pydantic import Field, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
+
+DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
 class Settings(BaseSettings):
@@ -10,11 +14,39 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(case_sensitive=False, extra="ignore")
 
+    # The address typed into the browser. Decides which requests are accepted and whether the
+    # session cookie is marked Secure.
+    app_origin: str = Field(min_length=1)
+    app_env: Literal["production", "development"] = "production"
     postgres_user: str = Field(min_length=1)
     postgres_password: str = Field(min_length=1)
     postgres_db: str = Field(min_length=1)
     postgres_host: str = Field(default="localhost", min_length=1)
     postgres_port: int = 5432
+
+    @field_validator("app_origin")
+    @classmethod
+    def check_app_origin(cls, value: str) -> str:
+        """Require the exact form browsers send in the Origin header, to compare it as is."""
+        problem = "must be a scheme, host and optional port, like http://localhost:8080"
+        try:
+            parts = urlsplit(value)
+            port = parts.port
+        except ValueError:
+            raise ValueError(problem) from None
+        if parts.scheme not in DEFAULT_PORTS or not parts.hostname:
+            raise ValueError(problem)
+        host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+        origin = f"{parts.scheme}://{host}"
+        if port is not None and port != DEFAULT_PORTS[parts.scheme]:
+            origin += f":{port}"
+        if value != origin:
+            raise ValueError(f"{problem}. Did you mean {origin}?")
+        return value
+
+    @property
+    def secure_cookies(self) -> bool:
+        return self.app_origin.startswith("https://")
 
     @property
     def database_url(self) -> URL:

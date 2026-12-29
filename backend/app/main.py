@@ -1,17 +1,26 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
-from app.api import health
-from app.config import get_settings
+from app.api import auth, health
+from app.api.security import check_origin, require_login
+from app.config import Settings, get_settings
 
 
-def create_app() -> FastAPI:
+def create_app(settings: Settings | None = None) -> FastAPI:
     # Validate configuration up front so a missing variable stops startup immediately.
-    get_settings()
+    settings = settings or get_settings()
+    show_docs = settings.app_env == "development"
 
     app = FastAPI(
-        title="Car Flip Tracker API", docs_url="/api/docs", openapi_url="/api/openapi.json"
+        title="Car Flip Tracker API",
+        docs_url="/api/docs" if show_docs else None,
+        redoc_url=None,
+        openapi_url="/api/openapi.json" if show_docs else None,
+        dependencies=[Depends(require_login)],
     )
+    app.state.settings = settings
+    app.middleware("http")(check_origin)
     app.include_router(health.router, prefix="/api")
+    app.include_router(auth.router, prefix="/api")
     return app
 
 
