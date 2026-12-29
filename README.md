@@ -2,7 +2,8 @@
 
 Private web app for tracking cars from auction bid to sale: costs, loans and profit.
 
-This is the skeleton: one page showing whether the API and database are healthy.
+So far it has a login and a home page showing whether the API and database are healthy. There is no
+public sign-up: users are created from the command line.
 
 - `backend/`: FastAPI, SQLAlchemy 2, Alembic
 - `frontend/`: React, TypeScript, Vite
@@ -18,7 +19,12 @@ cd car-flip-tracker
 cp .env.example .env
 ```
 
-Edit `.env` and set `POSTGRES_PASSWORD`. `openssl rand -hex 32` prints a good one.
+Edit `.env`:
+
+- Set `POSTGRES_PASSWORD`. `openssl rand -hex 32` prints a good one.
+- Set `APP_ORIGIN` to the exact address you will open in the browser. The default matches
+  `WEB_PORT=8080`; if you change the port, change both. Logging in from any other address fails,
+  including `http://127.0.0.1:8080` when it is set to `http://localhost:8080`.
 
 Postgres only reads the password when it first creates its data volume. Changing it in `.env` later
 does not change it in the database.
@@ -29,10 +35,35 @@ does not change it in the database.
 docker compose up --build        # add -d to run in the background
 ```
 
-Open <http://localhost:8080> (or your `WEB_PORT`). It should say "All systems healthy".
+Open <http://localhost:8080> (or your `APP_ORIGIN`). You should see the login page.
 
-The app listens on 127.0.0.1 only, so other devices, including your phone, cannot reach it yet.
-There is no login, so do not expose it as it is.
+### Create your user
+
+With the app running, in another terminal:
+
+```sh
+docker compose exec api python -m app.cli create-user you@example.com
+```
+
+It asks for a password of at least 12 characters, without showing it. Then log in on the web page.
+You stay logged in for 30 days after you last used the app.
+
+### Reset the password
+
+```sh
+docker compose exec api python -m app.cli reset-password you@example.com
+```
+
+This also logs that user out on every device and lifts any login lockout. After 5 failed logins for
+an email within 15 minutes, logging in with it is blocked until the 15 minutes have passed.
+
+### Access from other devices
+
+The app listens on 127.0.0.1 only, so other devices, including your phone, cannot reach it yet. When
+you put it behind something that serves HTTPS, set `APP_ORIGIN` to that `https://` address, so that
+the login cookie is only ever sent over HTTPS.
+
+### Useful commands
 
 ```sh
 curl -i http://localhost:8080/api/health   # 200 when healthy, 503 when the database is down
@@ -50,7 +81,8 @@ Same `.env`, with hot reload for both the backend and the frontend:
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```
 
-Open <http://localhost:5173>. This replaces the containers from the normal run and uses the same
+Open <http://localhost:5173>. The development setup sets `APP_ORIGIN` to this address by itself, and
+serves the API docs at <http://localhost:5173/api/docs>. This replaces the containers from the normal run and uses the same
 database volume, so develop on a different machine from the server.
 
 After changing dependencies, run the command again with `--renew-anon-volumes` so the web container
@@ -75,12 +107,15 @@ dc exec web npm test
 docker compose build web          # type check and production build
 ```
 
+The backend tests use their own database, named after `POSTGRES_DB` with `_test` added. They delete
+and recreate it on every run, and refuse to run on a database whose name does not end in `_test`.
+
 GitHub Actions runs the same checks on every pull request, plus `docker compose build`.
 
 ## Database migrations
 
-The api container runs `alembic upgrade head` each time it starts. There are no migrations yet. To
-create one after changing models, with the development stack running (`--user` lets the container
+The api container runs `alembic upgrade head` each time it starts. To
+create a migration after changing models, with the development stack running (`--user` lets the container
 write the new file into your checkout):
 
 ```sh

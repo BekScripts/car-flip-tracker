@@ -15,3 +15,4 @@ See README.md for setup, run and test commands.
 - Never commit secrets or real business data.
 - New behavior needs tests.
 - Pin dependency versions and commit lockfiles.
+- Use dependency versions released at least 7 days ago, unless it is a security fix.
