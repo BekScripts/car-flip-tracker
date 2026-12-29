@@ -164,6 +164,20 @@ grep -qF "Deployed $(git -C "$tmp/laptop" rev-parse --short HEAD) A new version"
   fail "the new commit was not deployed"
 request 200 POST /api/auth/login --header "Origin: $url" --json "$login"
 
+echo "== Containers starting in the wrong order, which can happen after a reboot"
+docker compose stop
+docker start "$project-web-1" "$project-api-1"
+for _ in $(seq 30); do
+  restarts="$(docker inspect --format '{{.RestartCount}}' "$project-api-1")"
+  [ "$restarts" -eq 0 ] || break
+  sleep 1
+done
+[ "$restarts" -gt 0 ] || fail "api should have failed without its database and been restarted"
+docker start "$project-db-1"
+curl --fail --silent --show-error --noproxy '*' --output /dev/null --max-time 10 \
+  --retry 30 --retry-delay 2 "$url/api/health" || fail "the app did not come back"
+pass "the app came back by itself"
+
 echo "== A broken app fails the deploy and shows why"
 sed -i.bak 's|^APP_ORIGIN=.*|APP_ORIGIN=not-an-address|' .env && rm .env.bak
 # It can never become healthy, so there is no need for the normal, longer wait.
