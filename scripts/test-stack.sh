@@ -166,6 +166,7 @@ request 200 POST /api/auth/login --header "Origin: $url" --json "$login"
 
 echo "== A broken app fails the deploy and shows why"
 sed -i.bak 's|^APP_ORIGIN=.*|APP_ORIGIN=not-an-address|' .env && rm .env.bak
-refuses "APP_ORIGIN: Value error"
+# It can never become healthy, so there is no need for the normal, longer wait.
+refuses "APP_ORIGIN: Value error" env DEPLOY_WAIT_SECONDS=30
 
 echo "All checks passed."

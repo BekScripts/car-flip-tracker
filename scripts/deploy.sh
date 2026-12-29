@@ -4,6 +4,8 @@
 set -euo pipefail
 
 min_compose="2.24.4"
+# How long the app may take to become healthy.
+wait_seconds="${DEPLOY_WAIT_SECONDS:-180}"
 
 fail() {
   echo "Error: $*" >&2
@@ -64,7 +66,7 @@ main() {
     fail "the checkout has commits that are not on GitHub. Nothing was deployed."
 
   docker compose build || fail "the build failed. The running version was not touched."
-  docker compose up -d --wait --wait-timeout 180 || fail_with_logs "the app did not start."
+  docker compose up -d --wait --wait-timeout "$wait_seconds" || fail_with_logs "the app did not start."
 
   local address
   address="$(docker compose port web 80)" || fail_with_logs "web does not publish a port."
