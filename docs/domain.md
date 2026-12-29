@@ -1,0 +1,70 @@
+# Business rules
+
+The single source for how the business works. Every feature must match it. If an issue disagrees
+with this file, stop and ask. If a rule changes, change this file in the same PR.
+
+## Money and dates
+
+- Money is integer cents, in USD. Column and API field names end in `_cents`.
+- Percentages such as an APR are stored as integer basis points (7.25% is 725).
+- Round half up to the cent, and only when an amount is stored or shown, never in between.
+- When an amount is split, the parts must add up exactly to the whole. Give leftover cents to the
+  parts with the largest remainders.
+- "Today" is the date in `APP_TIMEZONE` (default `America/New_York`), never the server's own date.
+
+## Stages
+
+`bidding`, `bought`, `shipping`, `repair`, `listed`, `sold`, `lost`
+
+- A car starts in `bidding`, or in any later stage when an existing car is added.
+- `lost` is only reachable from `bidding`, and can go back to it.
+- `bought` and later need a purchase price and purchase date.
+- Between `bought` and `listed`, a car can move forward, backward or skip stages.
+- `sold` needs a sale price and sale date. Undoing a sale returns the car to `listed`.
+- Every stage change is kept with its date.
+
+## Costs of a car
+
+- **Purchase price**: the winning bid, without fees.
+- **Expenses**: dated amounts in one of these categories: `auction_fees`, `shipping`, `parts`,
+  `labor`, `body_paint`, `tires`, `detailing`, `inspection_title`, `storage`, `fuel`,
+  `insurance`, `advertising`, `selling_fees`, `other`.
+- **Refunds**, including parts sold off the car, are expenses marked as a refund. They lower the cost.
+- **Loan cost**: interest plus lender fees. **Loan principal is never a cost.**
+- **Total cost** = purchase price + expenses - refunds + loan cost.
+- Costs not tied to one car, and costs of cars that were lost, are **overhead**, not car expenses.
+
+## Results
+
+- **Profit** = sale price - total cost. The sale price leaves out sales tax and tag or title money
+  collected for the state.
+- **Return** = profit / total cost. It is empty when the total cost is 0.
+- **Days held** = purchase date to sale date, or to today while unsold.
+- **Break-even price** = total cost so far.
+- A car's profit belongs to the year and month of its sale date. Overhead belongs to its own date.
+- **Business profit** for a period = profit of cars sold in it - overhead dated in it.
+- **Money tied up** in an unsold car = purchase price + expenses - refunds + lender fees
+  - loan principal received + loan payments made. It is the owner's own cash in the car.
+- Cars in `bidding` or `lost` never count in cost, profit or money tied up.
+
+## Loans
+
+- A loan has a lender, start date, APR, term in months, monthly payment, first due date and fees.
+- One loan can cover one or more cars. The principal is split between them, and each car's share
+  keeps its own balance, as if it were its own small loan. Lender fees are split in proportion to
+  the original principal.
+- Interest is simple daily interest: remaining principal x APR / 365 x days. Unpaid interest does not
+  earn interest.
+- A payment covers unpaid interest first, then principal.
+- A normal payment is split between the shares still open, in proportion to their payoff amounts.
+  A payment can instead be made for one car, for example to pay off its share when it sells.
+- **Payoff amount** on a date = remaining principal + unpaid interest up to that date.
+- Anything paid above the payoff amount counts as loan cost.
+- Interest keeps counting until a share is paid off, even after the car is sold.
+- These are estimates. The lender's statement is the final word, and the app says so.
+
+## Dealer count
+
+Florida Statute 320.27 presumes that someone who buys, sells or deals in three or more vehicles in
+any 12 months is a dealer. The app counts the different cars bought or sold in the last 12 months.
+It informs only. It never says whether a license is needed.
