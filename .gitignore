@@ -18,3 +18,7 @@ dist/
 .DS_Store
 .idea/
 .vscode/
+
+# Agent worktrees and personal settings
+.claude/worktrees/
+.claude/settings.local.json
