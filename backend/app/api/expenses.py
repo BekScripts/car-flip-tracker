@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import dates
-from app.api.fields import Cents, OptionalText
+from app.api.fields import Cents, OptionalText, RecordDate
 from app.api.ownership import get_owned_or_404
 from app.api.security import CurrentSession
 from app.db import get_db
@@ -25,7 +25,7 @@ class ExpenseCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     # Today when left out.
-    date: dt.date | None = None
+    date: RecordDate | None = None
     category: ExpenseCategory
     description: OptionalText = None
     vendor: OptionalText = None
@@ -39,7 +39,7 @@ class ExpenseUpdate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    date: dt.date | None = None
+    date: RecordDate | None = None
     category: ExpenseCategory | None = None
     description: OptionalText = None
     vendor: OptionalText = None

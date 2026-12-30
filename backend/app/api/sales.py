@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app import cars, dates
 from app.api.cars import CarDetailResponse, Db, commit, refuse
-from app.api.fields import Cents, OptionalText
+from app.api.fields import Cents, OptionalText, RecordDate
 from app.api.ownership import get_owned_or_404
 from app.api.security import CurrentSession
 from app.loans import CarPayoff, car_payoffs, loans_of_cars
@@ -27,7 +27,7 @@ class SaleCreate(BaseModel):
     # Without sales tax and tag or title money collected for the state.
     sale_price_cents: Cents
     # Today when left out.
-    sale_date: dt.date | None = None
+    sale_date: RecordDate | None = None
     buyer_name: OptionalText = None
     # Saved as a selling fees expense, dated the sale date. Edit or delete it like any expense.
     selling_fees_cents: Cents | None = None
@@ -42,7 +42,7 @@ class SaleUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     sale_price_cents: Cents | None = None
-    sale_date: dt.date | None = None
+    sale_date: RecordDate | None = None
     buyer_name: OptionalText = None
 
     @field_validator("sale_price_cents", "sale_date", mode="before")
@@ -157,7 +157,7 @@ def sold_car(db: Session, car_id: int, user_id: int) -> Car:
 
 @router.get("/{car_id}/payoffs")
 def get_payoffs(
-    car_id: int, session: CurrentSession, db: Db, date: dt.date | None = None
+    car_id: int, session: CurrentSession, db: Db, date: RecordDate | None = None
 ) -> PayoffList:
     """What pays off the car's loans on a date, today when left out, such as before a sale."""
     car = get_owned_or_404(db, Car, car_id, session.user_id)

@@ -11,6 +11,7 @@ with this file, stop and ask. If a rule changes, change this file in the same PR
 - When an amount is split, the parts must add up exactly to the whole. Give leftover cents to the
   parts with the largest remainders.
 - "Today" is the date in `APP_TIMEZONE` (default `America/New_York`), never the server's own date.
+- Dates typed for cars, expenses and sales are from January 1, 2000 to one year after today.
 
 ## Stages
 
