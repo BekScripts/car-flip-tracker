@@ -30,7 +30,7 @@ function BidSection({ car }: { car: CarDetail }) {
   )
 }
 
-/** Changes show at once, and are kept only when saved. */
+/** Changes show at once, and are kept only when saved. Unreadable amounts are never saved. */
 function CarBidCalculator({ car, saved }: { car: CarDetail; saved: SavedEstimates }) {
   const showToast = useToast()
   const [draft, setDraft] = useState(() => draftOf(saved))
@@ -50,15 +50,19 @@ function CarBidCalculator({ car, saved }: { car: CarDetail; saved: SavedEstimate
 
   return (
     <BidCalculator draft={draft} onChange={setDraft}>
-      {(calculation) => {
-        const max = calculation?.max_bid?.max_bid_cents ?? null
+      {(figures) => {
+        // Only a maximum worked out for the estimates on screen, never one from before a change.
+        const max = figures.maxBid?.max_bid_cents ?? null
         return (
           <>
             {!saved.saved && (
               <p className="note">Started from your default fees and target. Not saved yet.</p>
             )}
+            {figures.unreadable && (
+              <p className="note">Some amounts cannot be read. Fix them to save.</p>
+            )}
             <Button
-              disabled={busy}
+              disabled={busy || figures.unreadable}
               onClick={() =>
                 void run(() => saveEstimates(car.id, estimatesOf(draft)), 'Saved the estimates')
               }

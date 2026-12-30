@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useLocation } from 'wouter'
-import { fetchBidDefaults, saveEstimates, type BidDefaults } from '../api/bids.ts'
-import { createCar, type CarDetail } from '../api/cars.ts'
+import { calculateBid, fetchBidDefaults, saveEstimates, type BidDefaults } from '../api/bids.ts'
+import { createCar, updateCar, type CarDetail } from '../api/cars.ts'
 import { save, useLoad } from '../api/data.ts'
 import { TextField } from '../components/fields.tsx'
 import { Form, SubmitButton } from '../components/Form.tsx'
@@ -10,8 +10,10 @@ import { LoadedState } from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
 import { carName, wholeNumber } from '../domain/cars.ts'
 import { formatDollars } from '../format/money.ts'
-import { BidCalculator } from './BidCalculator.tsx'
+import { BidCalculator, type BidFigures } from './BidCalculator.tsx'
 import { draftOf, estimatesOf, type BidDraft } from './draft.ts'
+
+const UNREADABLE = 'Some amounts cannot be read. Fix the ones marked above, then save.'
 
 /** Work out the maximum bid for a car that is not saved yet, then save it if it is worth it. */
 export default function BidPage() {
@@ -28,15 +30,16 @@ function Calculator({ defaults }: { defaults: BidDefaults }) {
   const [draft, setDraft] = useState(() => draftOf(defaults))
   return (
     <BidCalculator draft={draft} onChange={setDraft}>
-      {(calculation) => (
-        <SaveAsCar draft={draft} maxBidCents={calculation?.max_bid?.max_bid_cents ?? null} />
-      )}
+      {(figures) => <SaveAsCar draft={draft} figures={figures} />}
     </BidCalculator>
   )
 }
 
-/** Adds the car in bidding, with these estimates and the maximum bid. */
-function SaveAsCar({ draft, maxBidCents }: { draft: BidDraft; maxBidCents: number | null }) {
+/**
+ * Adds the car in bidding, with these estimates and the maximum bid. The maximum is worked out
+ * again when saving, so it always belongs to the estimates on screen, even right after a change.
+ */
+function SaveAsCar({ draft, figures }: { draft: BidDraft; figures: BidFigures }) {
   const [, navigate] = useLocation()
   const showToast = useToast()
   const [year, setYear] = useState('')
@@ -46,17 +49,28 @@ function SaveAsCar({ draft, maxBidCents }: { draft: BidDraft; maxBidCents: numbe
   const added = useRef<CarDetail | null>(null)
 
   async function submit() {
-    added.current ??= await save(() =>
-      createCar({
-        year: wholeNumber(year) ?? '',
-        make,
-        model,
-        stage: 'bidding',
-        max_bid_cents: maxBidCents,
-      }),
-    )
-    const car = added.current
-    await save(() => saveEstimates(car.id, estimatesOf(draft)))
+    if (figures.unreadable) throw new Error(UNREADABLE)
+    const estimates = estimatesOf(draft)
+    const maxBidCents = (await calculateBid(estimates, null)).max_bid?.max_bid_cents ?? null
+    let car = added.current
+    if (car === null) {
+      car = await save(() =>
+        createCar({
+          year: wholeNumber(year) ?? '',
+          make,
+          model,
+          stage: 'bidding',
+          max_bid_cents: maxBidCents,
+        }),
+      )
+    } else if (car.max_bid_cents !== maxBidCents) {
+      // Added on an earlier try, and the estimates changed since.
+      const id = car.id
+      car = await save(() => updateCar(id, { max_bid_cents: maxBidCents }))
+    }
+    added.current = car
+    const carId = car.id
+    await save(() => saveEstimates(carId, estimates))
     navigate(`/cars/${String(car.id)}`)
     showToast(`Saved the ${carName(car)}`)
   }
@@ -68,7 +82,9 @@ function SaveAsCar({ draft, maxBidCents }: { draft: BidDraft; maxBidCents: numbe
       </h3>
       <p className="note">
         It is added in bidding, with these estimates
-        {maxBidCents !== null && ` and a max bid of ${formatDollars(maxBidCents)}`}.
+        {figures.maxBid?.max_bid_cents != null &&
+          ` and a max bid of ${formatDollars(figures.maxBid.max_bid_cents)}`}
+        .
       </p>
       <Form onSubmit={submit}>
         <TextField

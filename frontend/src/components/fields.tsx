@@ -160,8 +160,12 @@ export function DateField({
 
 interface AmountFieldProps extends FieldProps {
   value: number | null
-  /** Null while the field is empty or cannot be read. An unreadable field cannot be submitted. */
-  onChange: (value: number | null) => void
+  /**
+   * The value is null while the field is empty or cannot be read. The problem tells the two apart:
+   * it says what to type when the field cannot be read, and is '' otherwise. An unreadable field
+   * cannot be submitted in a Form. Outside one, show the problem through FormContext.
+   */
+  onChange: (value: number | null, problem: string) => void
   /** Focus it as soon as it appears, when typing the amount is the first thing to do. */
   autoFocus?: boolean
 }
@@ -206,8 +210,9 @@ function AmountField({
   const text = read(typed) === value ? typed : show(value)
 
   // The browser then counts the field as invalid, and Form shows the message.
-  const problem =
-    text.trim() !== '' && read(text) === null ? `Enter an amount like ${example}` : ''
+  const problemOf = (typedText: string) =>
+    typedText.trim() !== '' && read(typedText) === null ? `Enter an amount like ${example}` : ''
+  const problem = problemOf(text)
   useEffect(() => {
     ref.current?.setCustomValidity(problem)
   }, [problem])
@@ -233,7 +238,7 @@ function AmountField({
           value={text}
           onChange={(event) => {
             setTyped(event.target.value)
-            onChange(read(event.target.value))
+            onChange(read(event.target.value), problemOf(event.target.value))
           }}
           onBlur={() => {
             // Show how it was understood.

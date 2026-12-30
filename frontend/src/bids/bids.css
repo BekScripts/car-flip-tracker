@@ -101,3 +101,11 @@
   margin: 0;
   color: var(--muted);
 }
+
+/* Neither safe nor over: the answer for what is on screen has not come back yet. */
+.bid-verdict--working {
+  border: 3px dashed var(--control-border);
+  background: var(--card);
+  color: var(--fg);
+  font-weight: 700;
+}

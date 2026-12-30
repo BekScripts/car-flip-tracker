@@ -2,7 +2,8 @@ import type { BidDefaults, Estimates } from '../api/bids.ts'
 
 export type TargetKind = 'amount' | 'percent'
 
-/** What is typed. An empty amount is null, and counts as none. */
+/** What is typed. An empty amount is null, and counts as none. An unreadable one counts as nothing
+ * at all: see problems. */
 export interface BidDraft {
   expected_sale_price_cents: number | null
   repairs_cents: number | null
@@ -15,6 +16,18 @@ export interface BidDraft {
   /** Both are kept while switching between them, and only the chosen one is sent. */
   target_profit_cents: number | null
   target_profit_basis_points: number | null
+  /** What to type instead, by field name, for the amounts that cannot be read. */
+  problems: Readonly<Record<string, string>>
+}
+
+/**
+ * The fields that cannot be read, without the target that is not chosen. Nothing is worked out or
+ * saved while there are any, because counting them as 0 would give a wrong maximum.
+ */
+export function problemsOf(draft: BidDraft): Record<string, string> {
+  const hidden =
+    draft.target_kind === 'amount' ? 'target_profit_basis_points' : 'target_profit_cents'
+  return Object.fromEntries(Object.entries(draft.problems).filter(([field]) => field !== hidden))
 }
 
 /** The draft for estimates or defaults as the API sends them. */
@@ -30,6 +43,7 @@ export function draftOf(from: BidDefaults & Partial<Estimates>): BidDraft {
     target_kind: from.target_profit_basis_points === null ? 'amount' : 'percent',
     target_profit_cents: from.target_profit_cents,
     target_profit_basis_points: from.target_profit_basis_points,
+    problems: {},
   }
 }
 

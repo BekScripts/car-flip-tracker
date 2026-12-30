@@ -226,6 +226,155 @@ describe('the bid calculator', () => {
   })
 })
 
+describe('only answers for what is on screen', () => {
+  function openCalculator() {
+    const replies: Record<string, () => Response | Promise<Response>> = {
+      'GET /api/auth/me': loggedIn,
+      'GET /api/bid-defaults': () => jsonResponse(200, DEFAULTS),
+      'POST /api/bid-calculation': () => jsonResponse(200, CALCULATED),
+    }
+    const fetchMock = stubApi(replies)
+    window.history.replaceState(null, '', '/bid')
+    render(<App />)
+    return { replies, fetchMock }
+  }
+
+  /** The calculations sent so far, as the API got them. */
+  const calculations = (fetchMock: ReturnType<typeof stubApi>) =>
+    fetchMock.mock.calls
+      .filter(([path]) => path === '/api/bid-calculation')
+      .map(([, init]) => JSON.parse(init?.body as string) as Record<string, unknown>)
+
+  it('shows the error with Try again, not the last answer, when a request fails', async () => {
+    const { replies } = openCalculator()
+    replies['POST /api/bid-calculation'] = () => jsonResponse(200, atBid(650_000, 250_000))
+    await screen.findByLabelText('Current bid')
+    typeEstimates()
+    type('Current bid', '6,500')
+    expect(await screen.findByText(/\$45\.00 below your max/)).toBeDefined()
+
+    replies['POST /api/bid-calculation'] = () => Promise.reject(new TypeError('Failed to fetch'))
+    type('Current bid', '9,000')
+
+    expect(screen.queryByText(/below your max/)).toBeNull()
+    const error = await screen.findByRole('alert')
+    expect(error.textContent).toContain('Could not work it out')
+    expect(error.textContent).toContain('Could not reach the API.')
+    expect(screen.queryByText(/below your max|Over your max/)).toBeNull()
+
+    replies['POST /api/bid-calculation'] = () => jsonResponse(200, atBid(900_000, -30_000))
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      '✕ Over your max by $2,455.00. Stop.',
+    )
+  })
+
+  it('shows "Working it out…" while a slow answer is on its way', async () => {
+    const { replies } = openCalculator()
+    replies['POST /api/bid-calculation'] = () => jsonResponse(200, atBid(650_000, 250_000))
+    await screen.findByLabelText('Current bid')
+    typeEstimates()
+    type('Current bid', '6,500')
+    expect(await screen.findByText(/\$45\.00 below your max/)).toBeDefined()
+
+    const slow: { answer?: (response: Response) => void } = {}
+    replies['POST /api/bid-calculation'] = () =>
+      new Promise<Response>((resolve) => {
+        slow.answer = resolve
+      })
+    type('Current bid', '6,546')
+
+    // At once, before the request even goes out: the old answer was for another bid.
+    expect(screen.queryByText(/below your max/)).toBeNull()
+    expect(screen.queryByText(/Expected profit at/)).toBeNull()
+    expect(screen.getByText('Working it out…', { selector: '.bid-verdict' })).toBeDefined()
+    // Only the bid changed, so the maximum for these estimates stays.
+    expect(maxBid().textContent).toContain('$6,545')
+
+    // The request has gone out, and the answer is still on its way.
+    await waitFor(() => {
+      expect(slow.answer).toBeDefined()
+    })
+    expect(screen.getByText('Working it out…', { selector: '.bid-verdict' })).toBeDefined()
+    slow.answer?.(jsonResponse(200, atBid(654_600, 239_940)))
+    expect((await screen.findByRole('alert')).textContent).toBe('✕ Over your max by $1.00. Stop.')
+  })
+
+  it('works out nothing while a cost cannot be read', async () => {
+    const { fetchMock } = openCalculator()
+    await screen.findByLabelText('Current bid')
+    typeEstimates()
+    await waitFor(() => {
+      expect(maxBid().textContent).toContain('$6,545')
+    })
+    const sent = calculations(fetchMock).length
+
+    type('Repairs', '15oo')
+
+    expect(await screen.findByText('Enter an amount like 1,250.50')).toBeDefined()
+    expect(screen.getByLabelText('Repairs').getAttribute('aria-invalid')).toBe('true')
+    expect(maxBid().textContent).not.toContain('$')
+    expect(maxBid().textContent).toContain('An amount cannot be read')
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(calculations(fetchMock)).toHaveLength(sent)
+  })
+
+  it('works out nothing while the bid cannot be read', async () => {
+    const { fetchMock } = openCalculator()
+    await screen.findByLabelText('Current bid')
+    typeEstimates()
+    await waitFor(() => {
+      expect(maxBid().textContent).toContain('$6,545')
+    })
+    const sent = calculations(fetchMock).length
+
+    type('Current bid', '9,ooo')
+
+    expect(await screen.findByText('Enter an amount like 1,250.50')).toBeDefined()
+    expect(screen.queryByText(/below your max|Over your max|Working it out/)).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(calculations(fetchMock)).toHaveLength(sent)
+  })
+
+  it('saves a car with the maximum for the estimates on screen, right after a change', async () => {
+    const { replies, fetchMock } = openCalculator()
+    await screen.findByLabelText('Current bid')
+    typeEstimates()
+    await screen.findByText(/a max bid of \$6,545/)
+
+    // Repairs of $4,000.00 instead of $1,500.00 leave room for $4,272. Save before the answer.
+    type('Repairs', '4,000')
+    expect(screen.queryByText(/a max bid of/)).toBeNull()
+    replies['POST /api/bid-calculation'] = () =>
+      jsonResponse(200, {
+        max_bid: { ...CALCULATED.max_bid, max_bid_cents: 427_200 },
+        at_bid: null,
+      })
+    const saved = makeCar({ max_bid_cents: 427_200 })
+    replies['POST /api/cars'] = () => jsonResponse(201, saved)
+    replies['PUT /api/cars/9/bid-estimates'] = () =>
+      jsonResponse(200, { ...ESTIMATES, saved: true, max_bid: CALCULATED.max_bid })
+    replies['GET /api/cars/9'] = () => jsonResponse(200, saved)
+    replies['GET /api/cars/9/bid-estimates'] = () =>
+      jsonResponse(200, { ...ESTIMATES, saved: true, max_bid: CALCULATED.max_bid })
+    type('Year', '2017')
+    type('Make', 'Honda')
+    type('Model', 'Civic')
+    fireEvent.click(screen.getByRole('button', { name: 'Save as a car' }))
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '2017 Honda Civic' }),
+    ).toBeDefined()
+    expect(sentBody(fetchMock, 'POST /api/cars')).toMatchObject({ max_bid_cents: 427_200 })
+    expect(sentBody(fetchMock, 'PUT /api/cars/9/bid-estimates')).toEqual({
+      ...ESTIMATES,
+      repairs_cents: 400_000,
+    })
+  })
+})
+
 describe('the bid on the car page', () => {
   function openCar(car: CarDetail, estimates: SavedEstimates) {
     const replies: Record<string, () => Response> = {
@@ -256,10 +405,53 @@ describe('the bid on the car page', () => {
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false)
 
     replies['PATCH /api/cars/9'] = () => jsonResponse(200, makeCar({ max_bid_cents: 654_500 }))
-    fireEvent.click(within(section).getByRole('button', { name: 'Use $6,545 as the car’s max bid' }))
+    fireEvent.click(
+      within(section).getByRole('button', { name: 'Use $6,545 as the car’s max bid' }),
+    )
 
     expect(await screen.findByText('Max bid set to $6,545')).toBeDefined()
     expect(sentBody(fetchMock, 'PATCH /api/cars/9')).toEqual({ max_bid_cents: 654_500 })
+  })
+
+  it('offers no max bid and saves nothing while an amount cannot be read', async () => {
+    const { fetchMock } = openCar(makeCar({ max_bid_cents: 600_000 }), {
+      ...ESTIMATES,
+      saved: true,
+      max_bid: CALCULATED.max_bid,
+    })
+    const section = await screen.findByRole('region', { name: 'Bid' })
+    await within(section).findByRole('button', { name: /as the car’s max bid/ })
+
+    type('Repairs', '15oo')
+
+    expect(within(section).queryByRole('button', { name: /as the car’s max bid/ })).toBeNull()
+    expect(section.textContent).toContain('Some amounts cannot be read. Fix them to save.')
+    const saveButton = within(section).getByRole('button', { name: 'Save estimates' })
+    expect(saveButton).toHaveProperty('disabled', true)
+    fireEvent.click(saveButton)
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+  })
+
+  it('hides the max bid button until the maximum for a change is worked out', async () => {
+    const { replies } = openCar(makeCar({ max_bid_cents: 600_000 }), {
+      ...ESTIMATES,
+      saved: true,
+      max_bid: CALCULATED.max_bid,
+    })
+    const section = await screen.findByRole('region', { name: 'Bid' })
+    await within(section).findByRole('button', { name: 'Use $6,545 as the car’s max bid' })
+    replies['POST /api/bid-calculation'] = () =>
+      jsonResponse(200, {
+        max_bid: { ...CALCULATED.max_bid, max_bid_cents: 427_200 },
+        at_bid: null,
+      })
+
+    type('Repairs', '4,000')
+
+    expect(within(section).queryByRole('button', { name: /as the car’s max bid/ })).toBeNull()
+    expect(
+      await within(section).findByRole('button', { name: 'Use $4,272 as the car’s max bid' }),
+    ).toBeDefined()
   })
 
   it('saves changed estimates', async () => {
