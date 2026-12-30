@@ -6,12 +6,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.exceptions import RequestValidationError
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, field_validator
 from sqlalchemy import ColumnElement, Text, cast, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app import cars, dates
+from app.api.fields import Cents, OptionalText
 from app.api.ownership import get_owned_or_404
 from app.api.security import CurrentSession
 from app.db import get_db
@@ -19,14 +20,7 @@ from app.models import PURCHASED_STAGES, VIN_PATTERN, Car, Expense, Stage, Stage
 
 router = APIRouter(prefix="/cars")
 
-# The largest number a Postgres integer column holds.
-MAX_INTEGER = 2**31 - 1
 FIRST_YEAR = 1900
-
-
-def clean_text(value: str | None) -> str | None:
-    """Trim spaces. Blank text means no value."""
-    return (value or "").strip() or None
 
 
 def required_text(value: str) -> str:
@@ -56,11 +50,9 @@ def clean_vin(value: str | None) -> str | None:
     return vin
 
 
-OptionalText = Annotated[str | None, AfterValidator(clean_text)]
 RequiredText = Annotated[str, AfterValidator(required_text)]
 Year = Annotated[int, AfterValidator(check_year)]
 Vin = Annotated[str | None, AfterValidator(clean_vin)]
-Cents = Annotated[int, Field(ge=0, le=MAX_INTEGER)]
 
 
 class CarDetails(BaseModel):

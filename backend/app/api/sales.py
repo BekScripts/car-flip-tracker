@@ -7,7 +7,8 @@ from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy.orm import Session
 
 from app import cars, dates
-from app.api.cars import CarDetailResponse, Cents, Db, OptionalText, commit, refuse
+from app.api.cars import CarDetailResponse, Db, commit, refuse
+from app.api.fields import Cents, OptionalText
 from app.api.ownership import get_owned_or_404
 from app.api.security import CurrentSession
 from app.models import Car, Expense, ExpenseCategory, Stage, StageChange
