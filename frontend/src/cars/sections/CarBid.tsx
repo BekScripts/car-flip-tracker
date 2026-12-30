@@ -61,7 +61,9 @@ function CarBidCalculator({ car, saved }: { car: CarDetail; saved: SavedEstimate
             {figures.unreadable && (
               <p className="note">Some amounts cannot be read. Fix them to save.</p>
             )}
+            {/* "I won it" is the main button of the car page. */}
             <Button
+              variant="secondary"
               disabled={busy || figures.unreadable}
               onClick={() =>
                 void run(() => saveEstimates(car.id, estimatesOf(draft)), 'Saved the estimates')
