@@ -20,6 +20,9 @@ with this file, stop and ask. If a rule changes, change this file in the same PR
 - `lost` is only reachable from `bidding`, and can go back to it.
 - `bought` and later need a purchase price and purchase date.
 - Between `bought` and `listed`, a car can move forward, backward or skip stages.
+- A car in `bought`, `shipping`, `repair` or `listed` can go back to `bidding` to undo a mistaken
+  win. This clears the purchase price and purchase date. It is refused while the car has expenses
+  or is in a loan, because a car in bidding has neither.
 - `sold` needs a sale price and sale date. Undoing a sale returns the car to `listed`.
 - Every stage change is kept with its date.
 

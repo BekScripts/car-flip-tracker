@@ -97,6 +97,10 @@ export const updateCar = async (id: number, car: CarInput) =>
 export const moveCar = async (id: number, move: StageMove) =>
   (await sendJson('POST', `/api/cars/${String(id)}/stage`, move)) as CarDetail
 
+/** Move a car won by mistake back to bidding, clearing its purchase. Not with expenses or a loan. */
+export const undoWin = async (id: number) =>
+  (await sendJson('DELETE', `/api/cars/${String(id)}/purchase`)) as CarDetail
+
 export const fetchDeletion = async (id: number, signal: AbortSignal) =>
   (await getJson(`/api/cars/${String(id)}/deletion`, signal)) as Deletion
 

@@ -481,7 +481,7 @@ def test_every_stage_move(
         (Stage.SOLD, Stage.LISTED, "Undo the sale to move a sold car back to listed."),
         (Stage.REPAIR, Stage.LOST, "Only a car in bidding can be lost."),
         (Stage.LOST, Stage.BOUGHT, "A lost car can only go back to bidding."),
-        (Stage.BOUGHT, Stage.BIDDING, "A bought car cannot go back to bidding."),
+        (Stage.BOUGHT, Stage.BIDDING, "Undo the win to move a bought car back to bidding."),
     ],
 )
 def test_refused_moves_say_why(
@@ -654,6 +654,190 @@ def test_back_to_bidding_with_a_vin_in_use_is_refused(
     assert client.get(f"/api/cars/{lost.id}").json()["stage"] == "lost"
 
 
+# Undoing a win
+
+
+def undo_win(client: TestClient, car: Car) -> Any:
+    return client.delete(f"/api/cars/{car.id}/purchase")
+
+
+def history(car: dict[str, Any]) -> list[tuple[str, str]]:
+    return [(change["stage"], change["date"]) for change in car["stage_changes"]]
+
+
+@pytest.mark.parametrize("stage", WORKING_STAGES)
+def test_undo_a_win(client: TestClient, owner: User, db: Session, stage: Stage) -> None:
+    car = make_car(
+        db,
+        owner,
+        stage,
+        max_bid_cents=900_000,
+        asking_price_cents=1_300_000,
+        listed_date=PURCHASE_DATE if stage == Stage.LISTED else None,
+        listed_where="Facebook",
+        notes="Clean interior",
+    )
+
+    response = undo_win(client, car)
+
+    assert response.status_code == 200
+    undone = response.json()
+    assert response.json() == client.get(f"/api/cars/{car.id}").json()
+    assert (undone["stage"], undone["stage_date"]) == ("bidding", today().isoformat())
+    assert (
+        undone["purchase_price_cents"],
+        undone["purchase_date"],
+        undone["listed_date"],
+    ) == (None, None, None)
+    # The rest of the details stay.
+    assert (
+        undone["max_bid_cents"],
+        undone["asking_price_cents"],
+        undone["listed_where"],
+        undone["notes"],
+    ) == (900_000, 1_300_000, "Facebook", "Clean interior")
+    # Every stage change is kept.
+    assert history(undone) == [
+        (stage, PURCHASE_DATE.isoformat()),
+        ("bidding", today().isoformat()),
+    ]
+
+
+def test_after_an_undone_win_the_car_can_be_won_or_lost_again(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    won = make_car(db, owner, Stage.BOUGHT, vin=VIN)
+    lost = make_car(db, owner, Stage.REPAIR)
+    undo_win(client, won)
+    undo_win(client, lost)
+
+    won_again = client.post(
+        f"/api/cars/{won.id}/stage",
+        json={"stage": "bought", "date": MOVE_DATE.isoformat(), "purchase_price_cents": 800_000},
+    )
+    lost_now = client.post(
+        f"/api/cars/{lost.id}/stage", json={"stage": "lost", "lost_sold_for_cents": 910_000}
+    )
+
+    assert won_again.status_code == 200
+    assert (
+        won_again.json()["stage"],
+        won_again.json()["purchase_price_cents"],
+        won_again.json()["purchase_date"],
+        won_again.json()["vin"],
+    ) == ("bought", 800_000, MOVE_DATE.isoformat(), VIN)
+    assert lost_now.status_code == 200
+    assert (lost_now.json()["stage"], lost_now.json()["lost_sold_for_cents"]) == ("lost", 910_000)
+
+
+def test_an_undone_win_has_no_costs_or_results(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = make_car(db, owner, Stage.REPAIR)
+    kept = make_car(db, owner, Stage.LISTED, purchase_price_cents=700_000)
+    assert client.get("/api/summary").json()["money_tied_up_cents"] == 850_000 + 700_000
+
+    undo_win(client, car)
+
+    assert client.get(f"/api/cars/{car.id}/results").json() == {
+        "detail": "A car in bidding has no costs or results, because it was not bought."
+    }
+    assert client.get(f"/api/cars/{kept.id}/results").status_code == 200
+    assert client.get("/api/summary").json()["money_tied_up_cents"] == 700_000
+
+
+def assert_unchanged(client: TestClient, car: Car, stage: Stage) -> None:
+    detail = client.get(f"/api/cars/{car.id}").json()
+    assert (detail["stage"], detail["purchase_price_cents"], detail["purchase_date"]) == (
+        stage,
+        850_000,
+        PURCHASE_DATE.isoformat(),
+    )
+    assert history(detail) == [(stage, (car.sale_date or PURCHASE_DATE).isoformat())]
+
+
+@pytest.mark.parametrize(
+    ("expenses", "message"),
+    [
+        (1, "This car has 1 expense. Delete it first."),
+        (2, "This car has 2 expenses. Delete them first."),
+    ],
+)
+def test_a_win_with_expenses_is_not_undone(
+    client: TestClient, owner: User, db: Session, expenses: int, message: str
+) -> None:
+    car = make_car(db, owner, Stage.REPAIR)
+    for _ in range(expenses):
+        make_expense(db, car)
+
+    response = undo_win(client, car)
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": message}
+    assert_unchanged(client, car, Stage.REPAIR)
+    assert db.scalar(select(func.count()).select_from(Expense)) == expenses
+
+
+def test_a_win_in_a_loan_is_not_undone(client: TestClient, owner: User, db: Session) -> None:
+    car = make_car(db, owner, Stage.BOUGHT)
+    other = make_car(db, owner, Stage.BOUGHT)
+    make_loan(db, owner, {car: 500_000, other: 400_000}, lender="Westlake Floor Plan")
+
+    response = undo_win(client, car)
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": "This car is in a loan with Westlake Floor Plan. Remove it from the loan first."
+    }
+    assert_unchanged(client, car, Stage.BOUGHT)
+    assert db.scalar(select(func.count()).select_from(LoanShare)) == 2
+
+
+def test_a_refused_undo_names_everything_in_the_way(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = make_car(db, owner, Stage.LISTED)
+    make_expense(db, car)
+    make_loan(db, owner, {car: 500_000}, lender="Credit Union")
+
+    response = undo_win(client, car)
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": "This car has 1 expense. Delete it first."
+        " This car is in a loan with Credit Union. Remove it from the loan first."
+    }
+    assert_unchanged(client, car, Stage.LISTED)
+
+
+def test_a_sold_car_needs_its_sale_undone_first(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = make_car(db, owner, Stage.SOLD)
+
+    response = undo_win(client, car)
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "This car is sold. Undo the sale first, then the win."}
+    assert_unchanged(client, car, Stage.SOLD)
+    assert client.get(f"/api/cars/{car.id}").json()["sale_date"] == SALE_DATE.isoformat()
+
+
+@pytest.mark.parametrize("stage", [Stage.BIDDING, Stage.LOST])
+def test_a_car_not_won_has_no_win_to_undo(
+    client: TestClient, owner: User, db: Session, stage: Stage
+) -> None:
+    car = make_car(db, owner, stage)
+
+    response = undo_win(client, car)
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": f"A car in {stage} was not won, so there is no win to undo."
+    }
+    assert len(client.get(f"/api/cars/{car.id}").json()["stage_changes"]) == 1
+
+
 # Deleting
 
 
@@ -717,6 +901,7 @@ def test_a_car_in_several_loans_names_every_lender(
 
 def test_another_users_cars_are_out_of_reach(client: TestClient, owner: User, db: Session) -> None:
     theirs = make_car(db, make_user(db), Stage.BIDDING, vin=VIN)
+    bought = make_car(db, make_user(db), Stage.BOUGHT)
     make_expense(db, make_car(db, make_user(db), Stage.REPAIR))
     url = f"/api/cars/{theirs.id}"
 
@@ -727,10 +912,14 @@ def test_another_users_cars_are_out_of_reach(client: TestClient, owner: User, db
     assert client.patch(url, json={"notes": "mine now"}).status_code == 404
     assert client.post(f"{url}/stage", json={"stage": "lost"}).status_code == 404
     assert client.delete(url).status_code == 404
+    assert undo_win(client, bought).status_code == 404
 
     db.refresh(theirs)
     assert (theirs.stage, theirs.notes) == (Stage.BIDDING, None)
     assert len(theirs.stage_changes) == 1
+    db.refresh(bought)
+    assert (bought.stage, bought.purchase_date) == (Stage.BOUGHT, PURCHASE_DATE)
+    assert len(bought.stage_changes) == 1
     # Their VIN does not block ours.
     assert add(client, vin=VIN)["vin"] == VIN
 
@@ -744,3 +933,4 @@ def test_cars_need_a_login(client: TestClient, db: Session) -> None:
     )
     assert client.get(f"/api/cars/{car.id}").status_code == 401
     assert client.delete(f"/api/cars/{car.id}").status_code == 401
+    assert undo_win(client, car).status_code == 401
