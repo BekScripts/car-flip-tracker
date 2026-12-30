@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cars · Ledger · Car Flip Tracker mockup</title>
+<link rel="stylesheet" href="ledger.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-cars" viewBox="0 0 24 24"><path d="M5 17H3v-5l2-5h14l2 5v5h-2M3 12h18M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0m6 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></symbol>
+  <symbol id="i-loans" viewBox="0 0 24 24"><path d="M3 7h18v10H3zM7 12h.01M17 12h.01M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5"/></symbol>
+  <symbol id="i-business" viewBox="0 0 24 24"><path d="M3 8h18v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM8 8V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3M3 13h18"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-gavel" viewBox="0 0 24 24"><path d="M14 4l6 6M11 7l6 6M12.5 5.5l-5 5M18.5 11.5l-5 5M10 13l-6 6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13M15.5 15.5 20 20"/></symbol>
+</svg>
+
+<main class="page">
+  <div class="page-head">
+    <div>
+      <h1>Cars</h1>
+      <p class="meta">7 cars · 4 in progress</p>
+    </div>
+    <div class="actions">
+      <a class="btn btn--secondary desk-only" href="#"><svg class="icon"><use href="#i-gavel"/></svg>Bid calculator</a>
+      <a class="btn btn--primary" href="#"><svg class="icon"><use href="#i-plus"/></svg>Add car</a>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <label class="search"><svg class="icon"><use href="#i-search"/></svg><span>Search year, make, model, VIN or lot</span></label>
+    <div class="filters" role="group" aria-label="Show stage">
+      <button class="filter" aria-pressed="true">All <span class="num">7</span></button>
+      <button class="filter"><span class="stage stage--bidding">Bidding</span> <span class="num">1</span></button>
+      <button class="filter"><span class="stage stage--bought">Bought</span> <span class="num">1</span></button>
+      <button class="filter"><span class="stage stage--repair">Repair</span> <span class="num">1</span></button>
+      <button class="filter"><span class="stage stage--listed">Listed</span> <span class="num">1</span></button>
+      <button class="filter"><span class="stage stage--sold">Sold</span> <span class="num">2</span></button>
+      <button class="filter"><span class="stage stage--lost">Lost</span> <span class="num">1</span></button>
+    </div>
+    <a class="btn btn--quiet phone-only" href="#" style="align-self:flex-start"><svg class="icon"><use href="#i-gavel"/></svg>Bid calculator</a>
+  </div>
+
+  <!-- Phone: compact rows. -->
+  <div class="cars-list">
+    <h2 class="group-head">In progress <span class="num">4</span></h2>
+    <ul class="rows panel">
+      <li><a class="row" href="#">
+        <span class="row__title">2019 Honda Civic EX</span>
+        <span class="row__meta"><span class="stage stage--bidding">Bidding</span><span>Auction Jan 6</span></span>
+        <span class="row__value money"><small>Max bid</small>$8,200.00</span>
+      </a></li>
+      <li><a class="row" href="#">
+        <span class="row__title">2017 Toyota RAV4 XLE</span>
+        <span class="row__meta"><span class="stage stage--bought">Bought</span><span>10 days</span></span>
+        <span class="row__value money"><small>Paid</small>$11,400.00</span>
+      </a></li>
+      <li><a class="row" href="#">
+        <span class="row__title">2016 Ford F-150 SuperCrew Lariat 4x4 5.5 ft Box FX4 Off-Road</span>
+        <span class="row__meta"><span class="stage stage--repair">Repair</span><span>48 days</span></span>
+        <span class="row__value money"><small>Paid</small>$16,900.00</span>
+      </a></li>
+      <li><a class="row" href="#">
+        <span class="row__title">2018 Nissan Altima 2.5 SV</span>
+        <span class="row__meta"><span class="stage stage--listed">Listed</span><span>32 days</span></span>
+        <span class="row__value money"><small>Asking</small>$10,900.00</span>
+      </a></li>
+    </ul>
+    <h2 class="group-head">Sold and lost <span class="num">3</span></h2>
+    <ul class="rows panel">
+      <li><a class="row" href="#">
+        <span class="row__title">2014 Chevrolet Malibu LT</span>
+        <span class="row__meta"><span class="stage stage--sold">Sold</span><span>Nov 18, 2026</span></span>
+        <span class="row__value money"><small>Sold for</small>$7,600.00</span>
+      </a></li>
+      <li><a class="row" href="#">
+        <span class="row__title">2015 Mazda CX-5 Touring</span>
+        <span class="row__meta"><span class="stage stage--sold">Sold</span><span>Oct 2, 2026</span></span>
+        <span class="row__value money"><small>Sold for</small>$12,300.00</span>
+      </a></li>
+      <li><a class="row" href="#">
+        <span class="row__title">2020 Kia Forte LXS</span>
+        <span class="row__meta"><span class="stage stage--lost">Lost</span><span>Dec 12, 2026</span></span>
+        <span class="row__value money"><small>Went for</small>$8,450.00</span>
+      </a></li>
+    </ul>
+  </div>
+
+  <!-- Desk: one table, grouped the same way, with the next step for each car. -->
+  <div class="panel desk-only">
+    <table class="table">
+      <thead>
+        <tr><th>Car</th><th>Stage</th><th class="right">In stage</th><th class="right">Amount</th><th>Next step</th></tr>
+      </thead>
+      <tbody>
+        <tr class="group"><td colspan="5">In progress · 4</td></tr>
+        <tr><td class="car">2019 Honda Civic EX</td><td><span class="stage stage--bidding">Bidding</span></td><td class="right num">Auction Jan 6</td><td class="right money"><span class="small">Max bid</span> $8,200.00</td><td class="next">I won it</td></tr>
+        <tr><td class="car">2017 Toyota RAV4 XLE</td><td><span class="stage stage--bought">Bought</span></td><td class="right num">10 days</td><td class="right money"><span class="small">Paid</span> $11,400.00</td><td class="next">It’s on its way</td></tr>
+        <tr><td class="car">2016 Ford F-150 SuperCrew Lariat 4x4 5.5 ft Box FX4 Off-Road</td><td><span class="stage stage--repair">Repair</span></td><td class="right num">48 days</td><td class="right money"><span class="small">Paid</span> $16,900.00</td><td class="next">List it</td></tr>
+        <tr><td class="car">2018 Nissan Altima 2.5 SV</td><td><span class="stage stage--listed">Listed</span></td><td class="right num">32 days</td><td class="right money"><span class="small">Asking</span> $10,900.00</td><td class="next">Mark as sold</td></tr>
+        <tr class="group"><td colspan="5">Sold and lost · 3</td></tr>
+        <tr><td class="car">2014 Chevrolet Malibu LT</td><td><span class="stage stage--sold">Sold</span></td><td class="right num">Nov 18, 2026</td><td class="right money"><span class="small">Sold for</span> $7,600.00</td><td></td></tr>
+        <tr><td class="car">2015 Mazda CX-5 Touring</td><td><span class="stage stage--sold">Sold</span></td><td class="right num">Oct 2, 2026</td><td class="right money"><span class="small">Sold for</span> $12,300.00</td><td></td></tr>
+        <tr><td class="car">2020 Kia Forte LXS</td><td><span class="stage stage--lost">Lost</span></td><td class="right num">Dec 12, 2026</td><td class="right money"><span class="small">Went for</span> $8,450.00</td><td></td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<nav class="nav" aria-label="Main">
+  <span class="nav__brand">Car Flip Tracker</span>
+  <a href="#"><svg class="icon"><use href="#i-home"/></svg>Home</a>
+  <a href="#" aria-current="page"><svg class="icon"><use href="#i-cars"/></svg>Cars</a>
+  <a href="#"><svg class="icon"><use href="#i-loans"/></svg>Loans</a>
+  <a href="#"><svg class="icon"><use href="#i-business"/></svg>Business</a>
+  <a href="#"><svg class="icon"><use href="#i-more"/></svg>More</a>
+</nav>
+</body>
+</html>

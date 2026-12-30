@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car · Ledger · Car Flip Tracker mockup</title>
+<link rel="stylesheet" href="ledger.css">
+</head>
+<body>
+<!-- Every figure here is one the app shows today for this made-up car: results, cost groups,
+     expenses and the loan. They are only arranged differently. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-cars" viewBox="0 0 24 24"><path d="M5 17H3v-5l2-5h14l2 5v5h-2M3 12h18M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0m6 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></symbol>
+  <symbol id="i-loans" viewBox="0 0 24 24"><path d="M3 7h18v10H3zM7 12h.01M17 12h.01M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5"/></symbol>
+  <symbol id="i-business" viewBox="0 0 24 24"><path d="M3 8h18v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM8 8V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3M3 13h18"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19zM12 10v4M12 17h.01"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></symbol>
+</svg>
+
+<main class="page">
+  <a class="back" href="#"><svg class="icon"><use href="#i-back"/></svg>Cars</a>
+  <div class="page-head">
+    <div>
+      <h1>2016 Ford F-150 SuperCrew Lariat 4x4 5.5 ft Box FX4 Off-Road</h1>
+      <p class="meta"><span class="stage stage--repair">Repair</span> · 48 days, since Nov 12, 2026</p>
+    </div>
+    <a class="btn btn--secondary" href="#"><svg class="icon"><use href="#i-edit"/></svg>Edit</a>
+  </div>
+
+  <div class="columns columns--ordered">
+    <div>
+      <section class="section" style="order:1" aria-label="Needs attention">
+      <a class="alert-row" href="#">
+        <svg class="icon"><use href="#i-alert"/></svg>
+        <span><strong>Overdue loan payment</strong>Westlake Floor Plan</span>
+        <span class="money">$2,132.38</span>
+      </a>
+      </section>
+
+      <section class="section next-step" style="order:2" aria-label="Next step">
+        <a class="btn btn--primary btn--wide" href="#">List it</a>
+        <div class="more">
+          <a class="btn btn--quiet" href="#">Move to another stage</a>
+          <a class="btn btn--quiet" href="#">Mark as sold</a>
+        </div>
+      </section>
+
+      <section class="section" style="order:4" aria-labelledby="expenses">
+        <div class="section-head">
+          <h2 id="expenses">Expenses <span class="money" style="color:var(--muted);font-weight:400">$2,652.50</span></h2>
+          <a class="btn btn--secondary" href="#"><svg class="icon"><use href="#i-plus"/></svg>Add expense</a>
+        </div>
+        <ul class="rows panel">
+          <li><a class="row" href="#"><span class="row__title">Body work</span><span class="row__meta">Labor · Eastside Collision · Dec 3</span><span class="row__value money">$600.00</span></a></li>
+          <li><a class="row" href="#"><span class="row__title">Front bumper and grille</span><span class="row__meta">Parts · LKQ · Nov 20</span><span class="row__value money">$482.50</span></a></li>
+          <li><a class="row" href="#"><span class="row__title">Transport</span><span class="row__meta">Shipping · Montway · Nov 5</span><span class="row__value money">$650.00</span></a></li>
+          <li><a class="row" href="#"><span class="row__title">Buyer fee</span><span class="row__meta">Auction fees · Manheim · Nov 2</span><span class="row__value money">$920.00</span></a></li>
+        </ul>
+      </section>
+
+      <section class="section" style="order:6" aria-labelledby="progress">
+        <div class="section-head"><h2 id="progress">Progress</h2><a class="btn btn--quiet" href="#">Every change (3)</a></div>
+        <ol class="track panel">
+          <li class="done">Bidding</li>
+          <li class="done">Bought<small>Nov 2</small></li>
+          <li class="done">Shipping<small>Nov 5</small></li>
+          <li class="current" aria-current="step">Repair<small>Nov 12</small></li>
+          <li>Listed</li>
+          <li>Sold</li>
+        </ol>
+      </section>
+
+      <section class="section" style="order:7" aria-labelledby="details">
+        <div class="section-head"><h2 id="details">Details</h2></div>
+        <dl class="ledger panel">
+          <div><dt>VIN</dt><dd class="num">1FTEW1EF5GFA12345</dd></div>
+          <div><dt>Auction</dt><dd>Manheim</dd></div>
+          <div><dt>Bought on</dt><dd>Nov 2, 2026</dd></div>
+        </dl>
+      </section>
+    </div>
+
+    <div>
+      <section class="section" style="order:3" aria-labelledby="cost-title">
+        <div class="section-head"><h2 id="cost-title">Cost so far</h2><span class="aside">Held 58 days</span></div>
+        <dl class="ledger panel">
+          <div><dt>Purchase price</dt><dd class="money">$16,900.00</dd></div>
+          <div><dt>Auction fees</dt><dd class="money">$920.00</dd></div>
+          <div><dt>Shipping</dt><dd class="money">$650.00</dd></div>
+          <div><dt>Repairs</dt><dd class="money">$1,082.50</dd></div>
+          <div><dt>Loan cost</dt><dd class="money">$505.07</dd></div>
+          <div class="total"><dt>Total cost so far</dt><dd class="money">$20,057.57</dd></div>
+          <div><dt>Break-even price</dt><dd class="money">$20,057.57</dd></div>
+        </dl>
+      </section>
+
+      <section class="section" style="order:5" aria-labelledby="loan">
+        <div class="section-head"><h2 id="loan">Loan</h2><a class="btn btn--quiet" href="#">Open loan</a></div>
+        <div class="panel">
+          <p class="panel-title">Westlake Floor Plan <span class="small">· 12 months at 12% APR</span></p>
+          <dl class="ledger">
+            <div><dt>Payoff today</dt><dd class="money">$12,355.07</dd></div>
+            <div><dt>Principal left</dt><dd class="money">$12,000.00</dd></div>
+            <div><dt>Interest a day</dt><dd class="money">$3.95</dd></div>
+            <div><dt style="color:var(--warning);font-weight:700">Overdue</dt><dd class="money" style="color:var(--warning)">$2,132.38</dd></div>
+          </dl>
+        </div>
+        <p class="small" style="margin:8px 2px 0">These are estimates. The lender’s statement is the final word.</p>
+      </section>
+
+      <section class="section" style="order:8">
+        <a class="btn btn--danger" href="#">Delete car</a>
+      </section>
+    </div>
+  </div>
+</main>
+
+<nav class="nav" aria-label="Main">
+  <span class="nav__brand">Car Flip Tracker</span>
+  <a href="#"><svg class="icon"><use href="#i-home"/></svg>Home</a>
+  <a href="#" aria-current="page"><svg class="icon"><use href="#i-cars"/></svg>Cars</a>
+  <a href="#"><svg class="icon"><use href="#i-loans"/></svg>Loans</a>
+  <a href="#"><svg class="icon"><use href="#i-business"/></svg>Business</a>
+  <a href="#"><svg class="icon"><use href="#i-more"/></svg>More</a>
+</nav>
+</body>
+</html>
