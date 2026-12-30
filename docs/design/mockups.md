@@ -154,7 +154,7 @@ The images show the main state of each screen. Everything the owner can do or se
   - Add loan, which opens the add-loan page with this car filled in
   - deleting an expense with Undo
   - the list of every stage change
-  - the confirmation before deleting a car.
+  - the confirmation before deleting a car, which says what goes with it and when the car is in a loan.
 - **Car page, the facts shown when they are filled in:** mileage, title, color, location, body, lot, auction date, link, listed date and place, buyer, damage notes and notes. They go in Details, as ledger rows. An amount already shown in "Cost so far" or the result is not repeated there.
 - **A car in bidding:** the Bid section with the maximum bid, the current bid, Save estimates and "Use … as the car's max bid", and "Didn't get it".
 - **A sold car:**
