@@ -106,7 +106,7 @@ export default function ComponentsPage() {
       <Example title="Figure">
         <Figure label="Money tied up" cents={2794750} note="Your own cash in 3 unsold cars" />
         <Figure label="A loss" cents={-65000} />
-        <Figure label="A very large amount" cents={123456789012} />
+        <Figure label="The largest amount, on one line from 320px" cents={-999999999} />
       </Example>
 
       <Example title="Stats">

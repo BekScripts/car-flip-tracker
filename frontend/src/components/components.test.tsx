@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import alertRowCss from './AlertRow.css?raw'
 import { AlertRow } from './AlertRow.tsx'
 import barsCss from './Bars.css?raw'
 import { Bars } from './Bars.tsx'
@@ -151,7 +152,15 @@ describe('StatGroup', () => {
     expect(grouped).toContain('border: none')
     expect(grouped).toContain('-1px 0 0 var(--hairline)')
     expect(rule(statCss, '.stat-group')).toContain('flex-wrap: wrap')
-    expect(rule(statCss, '.stat')).toContain('overflow-wrap: anywhere')
+  })
+
+  it('never breaks an amount inside the number: a long one moves to a line of its own', () => {
+    // As wide as its amount, so the group wraps the stat instead of the number.
+    expect(rule(statCss, '.stat-group > .stat')).toContain('flex: 1 1 auto')
+    expect(rule(statCss, '.stat__value')).toContain('overflow-wrap: break-word')
+    expect(rule(statCss, '.stat__value')).not.toContain('anywhere')
+    // The labels wrap and leave the width to the amount.
+    expect(rule(statCss, '.stat dt,\n.stat__note')).toContain('contain: inline-size')
   })
 
   it('leaves a stat on its own as a panel', () => {
@@ -177,6 +186,12 @@ describe('Figure', () => {
     )
     expect(screen.getByText('−\u2060$650')).toBeDefined()
     expect(screen.getAllByText('.00')).toHaveLength(2)
+  })
+
+  it('keeps the amount on one line, never under 14px', () => {
+    const value = rule(statCss, '.figure__value')
+    expect(value).toContain('white-space: nowrap')
+    expect(value).toContain('max(var(--font-size-detail), min(var(--font-size-hero), 13cqi))')
   })
 })
 
@@ -216,6 +231,7 @@ describe('AlertRow', () => {
     expect(link.getAttribute('href')).toBe('/loans/1')
     expect(link.textContent).toBe('Overdue loan payment Westlake Floor Plan$2,132.38')
     expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+    expect(rule(alertRowCss, '.alert-row__amount')).toContain('white-space: nowrap')
   })
 })
 

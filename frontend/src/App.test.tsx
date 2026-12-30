@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { save } from './api/data.ts'
 import App from './App.tsx'
 import { jsonResponse, stubApi } from './testing.ts'
 
@@ -106,6 +107,136 @@ describe('login', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(message)
     expect(screen.getByLabelText('Email')).toHaveProperty('value', EMAIL)
     expect(screen.getByRole('button', { name: 'Log in' })).toHaveProperty('disabled', false)
+  })
+})
+
+describe('the login page', () => {
+  it('keeps what password managers rely on in both fields', async () => {
+    stubApi({ 'GET /api/auth/me': unauthorized })
+
+    render(<App />)
+
+    const email = await screen.findByLabelText('Email')
+    const password = screen.getByLabelText('Password')
+    const attributes = (field: HTMLElement) =>
+      ['id', 'name', 'type', 'autocomplete'].map((name) => field.getAttribute(name))
+    expect(attributes(email)).toEqual(['email', 'email', 'email', 'username'])
+    expect(attributes(password)).toEqual(['password', 'password', 'password', 'current-password'])
+    expect(email).toHaveProperty('required', true)
+    expect(password).toHaveProperty('required', true)
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Car Flip Tracker')
+    // One real form, with the button that submits it, so Enter in a field logs in.
+    expect(document.querySelectorAll('form')).toHaveLength(1)
+    const form = email.closest('form')
+    expect(password.closest('form')).toBe(form)
+    expect(screen.getByRole('button', { name: 'Log in' }).getAttribute('type')).toBe('submit')
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('reads fields a password manager filled without events, and sends once', async () => {
+    let finish: (response: Response) => void = () => undefined
+    const fetchMock = stubApi({
+      'GET /api/auth/me': unauthorized,
+      'POST /api/auth/login': () =>
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+    })
+
+    render(<App />)
+    const email = await screen.findByLabelText<HTMLInputElement>('Email')
+    email.value = EMAIL
+    screen.getByLabelText<HTMLInputElement>('Password').value = PASSWORD
+    const form = email.closest('form')
+    if (!form) throw new Error('The fields are not in a form')
+    // As pressing Enter in a field does.
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+
+    expect(await screen.findByRole('button', { name: 'Logging in…' })).toHaveProperty(
+      'disabled',
+      true,
+    )
+    const logins = fetchMock.mock.calls.filter(([path]) => path === '/api/auth/login')
+    expect(logins).toHaveLength(1)
+    expect(logins[0]?.[1]?.body).toBe(JSON.stringify({ email: EMAIL, password: PASSWORD }))
+    finish(loggedIn())
+    await screen.findByRole('heading', { level: 1, name: 'Home' })
+  })
+
+  it.each([
+    [401, {}, 'Wrong email or password.'],
+    [
+      403,
+      {},
+      'Logging in is not allowed from this address. Open the app at its APP_ORIGIN address.',
+    ],
+    [422, {}, 'Enter a valid email address and password.'],
+    [429, { 'Retry-After': '900' }, 'Too many failed attempts. Try again in 15 minutes.'],
+    [429, {}, 'Too many failed attempts. Try again in 15 minutes.'],
+  ])(
+    'says a %i response word for word, and keeps what was typed',
+    async (status, headers, message) => {
+      stubApi({
+        'GET /api/auth/me': unauthorized,
+        'POST /api/auth/login': () => jsonResponse(status, {}, headers),
+      })
+
+      render(<App />)
+      await submitLogin()
+
+      expect((await screen.findByRole('alert')).textContent).toBe(message)
+      expect(screen.getByLabelText('Email')).toHaveProperty('value', EMAIL)
+      expect(screen.getByLabelText('Password')).toHaveProperty('value', PASSWORD)
+    },
+  )
+
+  it('says it is loading while checking the session', async () => {
+    stubApi({ 'GET /api/auth/me': () => new Promise<Response>(() => undefined) })
+
+    render(<App />)
+
+    expect((await screen.findByRole('status')).textContent).toBe('Loading…')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Car Flip Tracker')
+    expect(screen.queryByLabelText('Email')).toBeNull()
+  })
+
+  it('shows nothing about money once logged out while Home shows it', async () => {
+    const replies: Record<string, () => Response> = {
+      'GET /api/auth/me': loggedIn,
+      'GET /api/summary': () =>
+        jsonResponse(200, {
+          year: 2026,
+          money_tied_up_cents: 2_794_750,
+          profit_cents: 218_500,
+          cars_sold: 2,
+          average_profit_cents: 109_250,
+          average_days_held: 64,
+          in_progress: [],
+          recently_sold: [],
+          has_cars: true,
+        }),
+      'GET /api/loans': () =>
+        jsonResponse(200, {
+          loans: [],
+          owed_cents: 0,
+          due_this_month_cents: 0,
+          interest_paid_this_year_cents: 0,
+        }),
+    }
+    stubApi(replies)
+
+    render(<App />)
+    expect(await screen.findByText('$27,947')).toBeDefined()
+    // The session ends elsewhere, and the next load of Home finds out.
+    replies['GET /api/summary'] = unauthorized
+    replies['GET /api/loans'] = unauthorized
+    await act(() => save(() => Promise.resolve()))
+
+    expect(await screen.findByLabelText('Email')).toBeDefined()
+    expect(document.body.textContent).not.toContain('$')
+    expect(screen.queryByText('Money tied up')).toBeNull()
   })
 })
 

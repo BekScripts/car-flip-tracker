@@ -4,6 +4,7 @@ import { ApiError, describeError } from './api/client.ts'
 import { Button } from './components/Button.tsx'
 import { ErrorState } from './components/States.tsx'
 import './components/Form.css'
+import './LoginPage.css'
 
 function describeLoginError(error: unknown): string {
   if (!(error instanceof ApiError)) return describeError(error)
@@ -50,37 +51,39 @@ export default function LoginPage({ onLogin }: { onLogin: (user: User) => void }
   }
 
   return (
-    <main className="page">
-      <h1>Car Flip Tracker</h1>
-      <form className="form" method="post" onSubmit={handleSubmit}>
-        <div className="field">
-          <label htmlFor="email">Email</label>
-          <input
-            id="email"
-            type="email"
-            name="email"
-            autoComplete="username"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            required
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            required
-          />
-        </div>
-        {error !== null && <ErrorState message={error} />}
-        <Button type="submit" disabled={submitting}>
-          {submitting ? 'Logging in…' : 'Log in'}
-        </Button>
-      </form>
+    <main className="page login">
+      <div className="login__panel">
+        <h1>Car Flip Tracker</h1>
+        <form className="form" method="post" onSubmit={handleSubmit}>
+          <div className="field">
+            <label htmlFor="email">Email</label>
+            <input
+              id="email"
+              type="email"
+              name="email"
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              required
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="password">Password</label>
+            <input
+              id="password"
+              type="password"
+              name="password"
+              autoComplete="current-password"
+              required
+            />
+          </div>
+          {error !== null && <ErrorState message={error} />}
+          <Button type="submit" disabled={submitting}>
+            {submitting ? 'Logging in…' : 'Log in'}
+          </Button>
+        </form>
+      </div>
     </main>
   )
 }

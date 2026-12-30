@@ -27,11 +27,11 @@
   font-size: var(--font-size-detail);
 }
 
+/* Never broken inside the number. The words take the room that is left. */
 .alert-row__amount {
   flex: none;
-  max-width: 50%;
   font-weight: 700;
   text-align: end;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
