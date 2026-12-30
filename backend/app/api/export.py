@@ -31,6 +31,7 @@ from app.models import (
     LoanShare,
     Overhead,
     OverheadAmountChange,
+    PaperworkItem,
     Stage,
     StageChange,
     User,
@@ -91,6 +92,7 @@ EXPORTED: tuple[Any, ...] = (
     Overhead,
     OverheadAmountChange,
     DealerLicense,
+    PaperworkItem,
 )
 NOT_EXPORTED = ("users", "sessions", "login_failures")
 

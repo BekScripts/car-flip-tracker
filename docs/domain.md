@@ -208,3 +208,58 @@ It informs only. It never says whether a license is needed.
 - The **years** to choose from run from the first year with a sale, an overhead payment or a bid
   result to this year, or to a later year with a sale or bid result dated in it, so that all time
   adds up.
+
+## Paperwork
+
+Each bought car has a paperwork checklist. The items it gets depend on its stage, its title type and
+its loans. The API sends the keys only, in this order. The names are for the screen.
+
+| Item | Shown as | When it belongs to the car |
+| --- | --- | --- |
+| `purchase_bill_of_sale` | Bill of sale from the auction or seller | from bought |
+| `title_received` | Title received | from bought |
+| `damage_photos` | Photos of the damage, before repairs | from bought, title type salvage |
+| `parts_receipts` | Receipts for major parts | from bought, title type salvage |
+| `rebuilt_inspection` | Rebuilt inspection passed | from bought, title type salvage |
+| `rebuilt_title` | Rebuilt title received | from bought, title type salvage |
+| `lien_release` | Lien released by the lender | from bought, while the car is in a loan |
+| `title_ready` | Title ready to sign over | listed and sold |
+| `sale_bill_of_sale` | Bill of sale to the buyer | sold |
+| `title_signed_over` | Title signed over, with price and odometer | sold |
+| `plate_removed` | License plate removed | sold |
+| `notice_of_sale` | Notice of sale filed (HSMV 82050) | sold |
+
+- "From bought" is `bought`, `shipping`, `repair`, `listed` and `sold`. A car is in a loan while it
+  has a share in one, paid off or not.
+- The owner can add **own items** with a name of 1 to 100 characters. Two may have the same name.
+  Own items always belong to the car. They come after the items of the table, in the order they
+  were added.
+- Each item is `missing`, `done` on a date, or `not_needed`, with an optional note of at most 500
+  characters. Name and note are kept without spaces around them.
+- A done item has a date, today when left out, and not after today. The other states have none.
+- **Missing** = it belongs to the car now, and is neither done nor marked as not needed.
+- An item of the table with neither state nor note is as if it was never touched. Only touched and
+  own items are saved, so cars already there need nothing filled in.
+- **An item that was touched stays on the list** when it no longer belongs, such as after the title
+  type changes to rebuilt, a sale is undone or the loan is removed. It says that it does not belong
+  now, and never counts as missing. It belongs again when the car does.
+- A car in `bidding` or `lost` has no checklist. Undoing a win keeps its items out of sight, and they
+  are back when the car is bought again. Deleting the car deletes them.
+- **Facts only, never a verdict.** Nothing says that a car can or cannot be sold, that something is
+  illegal, late or required, or that the paperwork is complete. "Missing" only means that it is not
+  ticked off here. There are no deadlines.
+
+### Why the items are there
+
+Checked on December 30, 2026. This is information, not legal advice. The bill of sale from the
+auction, "Title received" and "Title ready" are the owner's own steps, not a rule of the state.
+
+| Item | Fact | Source |
+| --- | --- | --- |
+| Title signed over | The seller fills in the price, signs, and hands over the title at the sale. For most cars both also sign the odometer reading | [FLHSMV procedure TL-11](https://www.flhsmv.gov/pdf/proc/tl/tl-11.pdf) |
+| Title ready | With an electronic title, seller and buyer go to a service center together | [FLHSMV, Selling a Vehicle](https://www.flhsmv.gov/safety-center/consumer-education/selling-vehicle-florida/) |
+| Lien released | FLHSMV says a lien must be satisfied before a private sale | [FLHSMV, Selling a Vehicle](https://www.flhsmv.gov/safety-center/consumer-education/selling-vehicle-florida/) |
+| Notice of sale | Filed by the seller within 30 days of the sale | [Section 319.22](https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&Search_String=&URL=0300-0399/0319/Sections/0319.22.html), [form HSMV 82050](https://www.flhsmv.gov/pdf/forms/82050.pdf) |
+| Bill of sale to the buyer | The same form can be the bill of sale, signed by both | [form HSMV 82050](https://www.flhsmv.gov/pdf/forms/82050.pdf) |
+| License plate removed | The plate stays with the seller | [FLHSMV, Selling a Vehicle](https://www.flhsmv.gov/safety-center/consumer-education/selling-vehicle-florida/) |
+| The four salvage items | The inspection asks for photos of the whole wrecked car from at least two angles, and original receipts for major parts. The rebuilt title follows it | [FLHSMV procedure TL-37](https://www.flhsmv.gov/pdf/proc/tl/tl-37.pdf) |

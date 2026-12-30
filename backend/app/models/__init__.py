@@ -9,6 +9,7 @@ from app.models.dealer import DealerLicense
 from app.models.expenses import Expense, ExpenseCategory
 from app.models.loans import Loan, LoanPayment, LoanShare
 from app.models.overhead import Overhead, OverheadAmountChange, OverheadCategory, Repeat
+from app.models.paperwork import ChecklistItem, PaperworkItem
 from app.models.users import LoginFailure, User, UserSession
 
 __all__ = [
@@ -17,6 +18,7 @@ __all__ = [
     "BidDefaults",
     "BidEstimate",
     "Car",
+    "ChecklistItem",
     "DealerLicense",
     "Expense",
     "ExpenseCategory",
@@ -27,6 +29,7 @@ __all__ = [
     "Overhead",
     "OverheadAmountChange",
     "OverheadCategory",
+    "PaperworkItem",
     "Repeat",
     "Stage",
     "StageChange",

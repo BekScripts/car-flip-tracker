@@ -853,7 +853,12 @@ def test_delete_says_what_goes_with_the_car_and_deletes_it(
 
     preview = client.get(f"/api/cars/{car.id}/deletion")
     assert preview.status_code == 200
-    assert preview.json() == {"expenses": 2, "stage_changes": 2, "refusal": None}
+    assert preview.json() == {
+        "expenses": 2,
+        "stage_changes": 2,
+        "paperwork_items": 0,
+        "refusal": None,
+    }
 
     assert client.delete(f"/api/cars/{car.id}").status_code == 204
 

@@ -23,6 +23,7 @@ from app.models import (
     Expense,
     Loan,
     LoanShare,
+    PaperworkItem,
     Stage,
     StageChange,
     TitleType,
@@ -195,6 +196,8 @@ class DeletionResponse(BaseModel):
 
     expenses: int
     stage_changes: int
+    # The paperwork items that were touched or added, in any stage.
+    paperwork_items: int
     # Why the car cannot be deleted, as deleting it would say. Empty when it can be.
     refusal: str | None
 
@@ -382,13 +385,16 @@ def preview_deletion(car_id: int, session: CurrentSession, db: Db) -> DeletionRe
     return DeletionResponse(
         expenses=len(car.expenses),
         stage_changes=len(car.stage_changes),
+        paperwork_items=db.execute(
+            select(func.count()).where(PaperworkItem.car_id == car.id)
+        ).scalar_one(),
         refusal=deletion_refusal(db, car),
     )
 
 
 @router.delete("/{car_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_car(car_id: int, session: CurrentSession, db: Db) -> None:
-    """Delete the car with its expenses and stage history. Not while it is in a loan."""
+    """Delete the car with its expenses, stage history and paperwork. Not while it is in a loan."""
     car = get_owned_or_404(db, Car, car_id, session.user_id)
     refusal = deletion_refusal(db, car)
     if refusal:
