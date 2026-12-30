@@ -7,12 +7,25 @@ from typing import Any
 from argon2 import PasswordHasher
 from sqlalchemy.orm import Session
 
-from app.models import PURCHASED_STAGES, Car, Expense, ExpenseCategory, Stage, StageChange, User
+from app.models import (
+    PURCHASED_STAGES,
+    Car,
+    Expense,
+    ExpenseCategory,
+    Loan,
+    LoanPayment,
+    LoanShare,
+    Stage,
+    StageChange,
+    User,
+)
 from tests.conftest import PASSWORD
 
 AUCTION_DATE = dt.date(2026, 3, 2)
 PURCHASE_DATE = dt.date(2026, 3, 3)
 SALE_DATE = dt.date(2026, 5, 15)
+LOAN_START = PURCHASE_DATE
+LOAN_FIRST_DUE = dt.date(2026, 4, 3)
 
 _numbers = count(1)
 # Hashed once, because hashing is slow on purpose. Every user can log in with PASSWORD.
@@ -68,3 +81,30 @@ def make_expense(db: Session, car: Car, **fields: Any) -> Expense:
     db.add(expense)
     db.commit()
     return expense
+
+
+def make_loan(db: Session, user: User, shares: dict[Car, int], **fields: Any) -> Loan:
+    """A saved loan with a share of the principal for each car. Fields replace the defaults."""
+    values: dict[str, Any] = {
+        "lender": "Westlake Floor Plan",
+        "start_date": LOAN_START,
+        "principal_cents": sum(shares.values()),
+        "apr_basis_points": 730,
+        "term_months": 12,
+        "monthly_payment_cents": 75_000,
+        "first_due_date": LOAN_FIRST_DUE,
+        "fees_cents": 15_000,
+    }
+    loan = Loan(user_id=user.id, **(values | fields))
+    loan.shares = [LoanShare(car_id=car.id, principal_cents=cents) for car, cents in shares.items()]
+    db.add(loan)
+    db.commit()
+    return loan
+
+
+def make_loan_payment(db: Session, loan: Loan, **fields: Any) -> LoanPayment:
+    values: dict[str, Any] = {"date": LOAN_FIRST_DUE, "amount_cents": 75_000}
+    payment = LoanPayment(loan_id=loan.id, **(values | fields))
+    db.add(payment)
+    db.commit()
+    return payment

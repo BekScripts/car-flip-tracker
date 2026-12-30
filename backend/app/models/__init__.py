@@ -5,6 +5,7 @@ Import models from here, so that every table is registered before it is used.
 
 from app.models.cars import PURCHASED_STAGES, VIN_PATTERN, Car, Stage, StageChange, TitleType
 from app.models.expenses import Expense, ExpenseCategory
+from app.models.loans import Loan, LoanPayment, LoanShare
 from app.models.users import LoginFailure, User, UserSession
 
 __all__ = [
@@ -13,6 +14,9 @@ __all__ = [
     "Car",
     "Expense",
     "ExpenseCategory",
+    "Loan",
+    "LoanPayment",
+    "LoanShare",
     "LoginFailure",
     "Stage",
     "StageChange",
