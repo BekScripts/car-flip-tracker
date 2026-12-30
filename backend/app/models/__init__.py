@@ -7,6 +7,7 @@ from app.models.bids import BidDefaults, BidEstimate
 from app.models.cars import PURCHASED_STAGES, VIN_PATTERN, Car, Stage, StageChange, TitleType
 from app.models.expenses import Expense, ExpenseCategory
 from app.models.loans import Loan, LoanPayment, LoanShare
+from app.models.overhead import Overhead, OverheadAmountChange, OverheadCategory, Repeat
 from app.models.users import LoginFailure, User, UserSession
 
 __all__ = [
@@ -21,6 +22,10 @@ __all__ = [
     "LoanPayment",
     "LoanShare",
     "LoginFailure",
+    "Overhead",
+    "OverheadAmountChange",
+    "OverheadCategory",
+    "Repeat",
     "Stage",
     "StageChange",
     "TitleType",

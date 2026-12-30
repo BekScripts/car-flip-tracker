@@ -1,5 +1,7 @@
 import type { ComponentType } from 'react'
 import BidPage from './bids/BidPage.tsx'
+import BusinessPage from './business/BusinessPage.tsx'
+import OverheadPage from './business/OverheadPage.tsx'
 import AddCarPage from './cars/AddCarPage.tsx'
 import CarPage from './cars/CarPage.tsx'
 import CarsPage from './cars/CarsPage.tsx'
@@ -34,6 +36,11 @@ export const TABS: readonly Tab[] = [
     label: 'Loans',
     icon: 'M3 7h18v10H3zM7 12h.01M17 12h.01M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5',
   },
+  {
+    path: '/business',
+    label: 'Business',
+    icon: 'M3 8h18v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM8 8V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3M3 13h18',
+  },
   { path: '/more', label: 'More', icon: 'M4 7h16M4 12h16M4 17h16' },
 ]
 
@@ -53,5 +60,7 @@ export const SCREENS: Readonly<
   '/loans': LoansPage,
   '/loans/new': AddLoanPage,
   '/loans/:id': LoanPage,
+  '/business': BusinessPage,
+  '/business/overhead': OverheadPage,
   '/more': MorePage,
 }
