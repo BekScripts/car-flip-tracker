@@ -1,4 +1,8 @@
 import type { ComponentType } from 'react'
+import AddCarPage from './cars/AddCarPage.tsx'
+import CarPage from './cars/CarPage.tsx'
+import CarsPage from './cars/CarsPage.tsx'
+import EditCarPage from './cars/EditCarPage.tsx'
 import HomePage from './HomePage.tsx'
 import MorePage from './MorePage.tsx'
 
@@ -11,14 +15,30 @@ interface Tab {
 
 /** The tabs, in order. Add one together with its screen. */
 export const TABS: readonly Tab[] = [
-  { path: '/', label: 'Home', icon: 'M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z' },
+  {
+    path: '/',
+    label: 'Home',
+    icon: 'M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z',
+  },
+  {
+    path: '/cars',
+    label: 'Cars',
+    icon: 'M5 17H3v-5l2-5h14l2 5v5h-2M3 12h18M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0m6 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+  },
   { path: '/more', label: 'More', icon: 'M4 7h16M4 12h16M4 17h16' },
 ]
 
-/** Every screen by its URL. A path like "/cars/:id" gives its screen { params: { id } }. */
+/**
+ * Every screen by its URL. A path like "/cars/:id" gives its screen { params: { id } }.
+ * The first path that matches wins, so "/cars/new" comes before "/cars/:id".
+ */
 export const SCREENS: Readonly<
   Record<string, ComponentType<{ params: Record<string, string | undefined> }>>
 > = {
   '/': HomePage,
+  '/cars': CarsPage,
+  '/cars/new': AddCarPage,
+  '/cars/:id': CarPage,
+  '/cars/:id/edit': EditCarPage,
   '/more': MorePage,
 }
