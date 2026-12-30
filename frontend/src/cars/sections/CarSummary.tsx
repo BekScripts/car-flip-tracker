@@ -1,30 +1,45 @@
 import type { CarDetail } from '../../api/cars.ts'
 import { StageBadge } from '../../components/StageBadge.tsx'
-import { keyPrice, TITLE_TYPES } from '../../domain/cars.ts'
 import { daysBetween, formatDate, formatDays, today } from '../../format/date.ts'
 import { formatMoney } from '../../format/money.ts'
-import { Fact, Facts } from '../Facts.tsx'
 
-/** The stage, how long the car has been in it, and the facts that matter most. */
+/**
+ * Under the title: the stage, how long the car has been in it, and the price that matters while
+ * it waits for an answer. Paid and Sold for are in Cost so far and Result, and the other amounts
+ * in Details, so none is on the page twice.
+ */
 export function CarSummary({ car }: { car: CarDetail }) {
-  const price = keyPrice(car)
+  const price = stagePrice(car)
   const days = formatDays(daysBetween(car.stage_date, today()))
   return (
-    <section className="section" aria-label="Summary">
+    <div className="car-summary">
       <p className="car-summary__stage">
         <StageBadge stage={car.stage} />
         <span>
           {days} in this stage, since {formatDate(car.stage_date)}
         </span>
       </p>
-      <Facts>
-        {price && <Fact label={price.label}>{formatMoney(price.cents)}</Fact>}
-        <Fact label="VIN">{car.vin && <span className="vin">{car.vin}</span>}</Fact>
-        <Fact label="Mileage">{car.mileage?.toLocaleString('en-US')}</Fact>
-        <Fact label="Title">{car.title_type && TITLE_TYPES[car.title_type]}</Fact>
-        <Fact label="Color">{car.color}</Fact>
-        <Fact label="Location">{car.location}</Fact>
-      </Facts>
-    </section>
+      {price && (
+        <dl className="car-summary__price">
+          <dt>{price.label}</dt>
+          <dd>{formatMoney(price.cents)}</dd>
+        </dl>
+      )}
+    </div>
   )
+}
+
+/** The price under the stage: Max bid while bidding, Asking once listed, Went for once lost. */
+function stagePrice(car: CarDetail): { label: string; cents: number } | null {
+  const price = (label: string, cents: number | null) => (cents === null ? null : { label, cents })
+  switch (car.stage) {
+    case 'bidding':
+      return price('Max bid', car.max_bid_cents)
+    case 'listed':
+      return price('Asking', car.asking_price_cents)
+    case 'lost':
+      return price('Went for', car.lost_sold_for_cents)
+    default:
+      return null
+  }
 }

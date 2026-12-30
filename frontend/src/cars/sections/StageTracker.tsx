@@ -5,7 +5,10 @@ import { formatDate } from '../../format/date.ts'
 const ROAD: readonly Stage[] = ['bidding', 'bought', 'shipping', 'repair', 'listed', 'sold']
 const LOST_ROAD: readonly Stage[] = ['bidding', 'lost']
 
-/** Where the car is on its way from auction to sale, and every stage change with its date. */
+/**
+ * Where the car is on its way from auction to sale, and every stage change with its date. The
+ * track runs across where its own column has room for every name and date, and down elsewhere.
+ */
 export function StageTracker({ car }: { car: CarDetail }) {
   const road = car.stage === 'lost' ? LOST_ROAD : ROAD
   const current = road.indexOf(car.stage)
@@ -13,9 +16,9 @@ export function StageTracker({ car }: { car: CarDetail }) {
     car.stage_changes.findLast((change) => change.stage === stage)?.date
 
   return (
-    <section className="section" aria-labelledby="tracker-title">
+    <section className="section car-progress" aria-labelledby="tracker-title">
       <h2 id="tracker-title">Progress</h2>
-      <ol className="tracker">
+      <ol className={`tracker tracker--${String(road.length)}`}>
         {road.map((stage, i) => {
           const state = i < current ? 'done' : i === current ? 'current' : 'next'
           const date = state === 'next' ? undefined : lastDate(stage)
