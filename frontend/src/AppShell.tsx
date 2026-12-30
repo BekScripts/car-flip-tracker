@@ -3,7 +3,7 @@ import { Link, Route, Switch, useLocation } from 'wouter'
 import { ButtonLink } from './components/Button.tsx'
 import { PageHeader } from './components/PageHeader.tsx'
 import { EmptyState, LoadingState } from './components/States.tsx'
-import { SCREENS, TABS } from './screens.tsx'
+import { SCREENS, TABS } from './screens.ts'
 import './AppShell.css'
 
 // Left out of the production build.
@@ -47,7 +47,7 @@ function TabBar() {
           return (
             <Link key={path} to={path} className="tab" aria-current={current ? 'page' : undefined}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
-                {icon}
+                <path d={icon} />
               </svg>
               {label}
             </Link>

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLocation } from 'wouter'
 import { logOut } from './api/auth.ts'
 import { describeError } from './api/client.ts'
-import { Button } from './components/Button.tsx'
+import { Button, ButtonLink } from './components/Button.tsx'
 import { PageHeader } from './components/PageHeader.tsx'
 import { ErrorState } from './components/States.tsx'
 import HealthStatus from './HealthStatus.tsx'
@@ -17,6 +17,14 @@ export default function MorePage() {
         <h2>System status</h2>
         <HealthStatus />
       </section>
+      {import.meta.env.DEV && (
+        <section className="section">
+          <h2>Development</h2>
+          <ButtonLink to="/dev/components" variant="secondary">
+            Every component
+          </ButtonLink>
+        </section>
+      )}
     </>
   )
 }

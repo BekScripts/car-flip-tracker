@@ -13,6 +13,7 @@
   border-radius: var(--radius);
   background: var(--card);
   overflow-wrap: anywhere;
+  container-type: inline-size;
 }
 
 .stat dt,
@@ -24,7 +25,8 @@
 
 .stat__value {
   margin: 0;
-  font-size: 1.5rem;
+  /* Smaller in a narrow box, so an amount like $18,450.50 stays on one line on a phone. */
+  font-size: clamp(1.125rem, 14cqi, 1.5rem);
   font-weight: 700;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;

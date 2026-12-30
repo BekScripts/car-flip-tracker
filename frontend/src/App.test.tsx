@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
 import { jsonResponse, stubApi } from './testing.ts'
@@ -13,7 +13,13 @@ const healthy = () => jsonResponse(200, { status: 'ok', database: 'ok' })
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  window.history.replaceState(null, '', '/')
 })
+
+async function openMore() {
+  fireEvent.click(await screen.findByRole('link', { name: 'More' }))
+  await screen.findByRole('heading', { level: 1, name: 'More' })
+}
 
 async function submitLogin() {
   fireEvent.change(await screen.findByLabelText('Email'), { target: { value: EMAIL } })
@@ -36,8 +42,7 @@ describe('starting the app', () => {
 
     render(<App />)
 
-    expect(await screen.findByText(EMAIL)).toBeDefined()
-    expect(await screen.findByText('All systems healthy')).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeDefined()
     expect(screen.queryByLabelText('Password')).toBeNull()
   })
 
@@ -77,8 +82,9 @@ describe('login', () => {
 
     finish(loggedIn())
 
-    expect(await screen.findByText(EMAIL)).toBeDefined()
-    expect(screen.getByRole('button', { name: 'Log out' })).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeDefined()
+    await openMore()
+    expect(screen.getByText(EMAIL)).toBeDefined()
   })
 
   it.each([
@@ -104,7 +110,7 @@ describe('login', () => {
 })
 
 describe('when logged in', () => {
-  it('logs out and returns to the login page', async () => {
+  it('logs out from the More screen and returns to the login page', async () => {
     const fetchMock = stubApi({
       'GET /api/auth/me': loggedIn,
       'GET /api/health': healthy,
@@ -112,11 +118,14 @@ describe('when logged in', () => {
     })
 
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+    await openMore()
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
 
     expect(await screen.findByLabelText('Email')).toBeDefined()
     expect(screen.queryByText(EMAIL)).toBeNull()
     expect(fetchMock.mock.calls.map(([path]) => path)).toContain('/api/auth/logout')
+    // The next login starts at Home.
+    expect(window.location.pathname).toBe('/')
   })
 
   it('says so when logging out fails', async () => {
@@ -127,7 +136,8 @@ describe('when logged in', () => {
     })
 
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+    await openMore()
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
 
     expect((await screen.findByRole('alert')).textContent).toContain('You are still logged in.')
     expect(screen.getByText(EMAIL)).toBeDefined()
@@ -138,6 +148,7 @@ describe('when logged in', () => {
     stubApi(replies)
 
     render(<App />)
+    await openMore()
     await screen.findByText('All systems healthy')
 
     replies['GET /api/health'] = unauthorized
@@ -145,5 +156,59 @@ describe('when logged in', () => {
 
     expect(await screen.findByLabelText('Email')).toBeDefined()
     expect(screen.queryByText(EMAIL)).toBeNull()
+  })
+})
+
+describe('navigation', () => {
+  const replies = { 'GET /api/auth/me': loggedIn, 'GET /api/health': healthy }
+
+  it('changes the URL with the tabs, and the back button returns', async () => {
+    stubApi(replies)
+
+    render(<App />)
+    await openMore()
+
+    expect(window.location.pathname).toBe('/more')
+    expect(screen.getByRole('link', { name: 'More' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBeNull()
+    expect(document.title).toBe('More · Car Flip Tracker')
+
+    act(() => {
+      window.history.back()
+    })
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeDefined()
+    expect(window.location.pathname).toBe('/')
+  })
+
+  it('opens the screen in the URL, as after a refresh', async () => {
+    window.history.replaceState(null, '', '/more')
+    stubApi(replies)
+
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'More' })).toBeDefined()
+    expect(screen.getByText(EMAIL)).toBeDefined()
+  })
+
+  it('keeps the URL through logging in', async () => {
+    window.history.replaceState(null, '', '/more')
+    stubApi({ ...replies, 'GET /api/auth/me': unauthorized, 'POST /api/auth/login': loggedIn })
+
+    render(<App />)
+    await submitLogin()
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'More' })).toBeDefined()
+  })
+
+  it('says when there is nothing at an address', async () => {
+    window.history.replaceState(null, '', '/no-such-page')
+    stubApi(replies)
+
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeDefined()
+    fireEvent.click(screen.getByRole('link', { name: 'Go to Home' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeDefined()
   })
 })

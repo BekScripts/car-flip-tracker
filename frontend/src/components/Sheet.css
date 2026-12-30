@@ -13,6 +13,8 @@
   color: var(--fg);
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* A field that gets the focus scrolls into view below the header, with its label. */
+  scroll-padding-top: 6rem;
 }
 
 .sheet::backdrop {
