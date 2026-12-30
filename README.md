@@ -60,9 +60,8 @@ an email within 15 minutes, logging in with it is blocked until the 15 minutes h
 
 ### Access from other devices
 
-The app listens on 127.0.0.1 only, so other devices, including your phone, cannot reach it yet. When
-you put it behind something that serves HTTPS, set `APP_ORIGIN` to that `https://` address, so that
-the login cookie is only ever sent over HTTPS.
+The app listens on 127.0.0.1 only, so other devices cannot reach it directly. To install it on the
+home server and use it from your phone, follow [docs/server-setup.md](docs/server-setup.md).
 
 ### Add to the home screen
 
@@ -116,7 +115,14 @@ dc exec web npm run lint
 dc exec web npm run typecheck
 dc exec web npm test
 docker compose build web          # type check and production build
+
+# Scripts
+docker run --rm -v "$PWD:/mnt:ro" koalaman/shellcheck:v0.11.0 scripts/*
+scripts/test-stack.sh             # needs python3 and curl, but not the development stack
 ```
+
+`scripts/test-stack.sh` deploys your last commit with `scripts/deploy.sh` as a separate production
+stack, logs in and out through the web port, and removes everything it made.
 
 The backend tests use their own database, named after `POSTGRES_DB` with `_test` added. They delete
 and recreate it on every run, and refuse to run on a database whose name does not end in `_test`.

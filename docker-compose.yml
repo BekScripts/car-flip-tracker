@@ -1,9 +1,17 @@
 name: car-flip-tracker
 
+# Docker keeps logs forever by default. This keeps at most 30 MB per container.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: postgres:18.7-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is not set. Copy .env.example to .env and fill it in.}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set. Copy .env.example to .env and fill it in.}
@@ -23,6 +31,7 @@ services:
       context: ./backend
       target: prod
     restart: unless-stopped
+    logging: *logging
     environment:
       APP_ORIGIN: ${APP_ORIGIN:?APP_ORIGIN is not set. Copy .env.example to .env and fill it in.}
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is not set. Copy .env.example to .env and fill it in.}
@@ -39,6 +48,7 @@ services:
       context: ./frontend
       target: prod
     restart: unless-stopped
+    logging: *logging
     ports:
       - "127.0.0.1:${WEB_PORT:-8080}:80"
     depends_on:
