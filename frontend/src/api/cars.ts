@@ -72,6 +72,8 @@ export interface StageMove {
 export interface Deletion {
   expenses: number
   stage_changes: number
+  /** Why the car cannot be deleted, such as being in a loan, or null when it can. */
+  refusal: string | null
 }
 
 /** The user's cars, the newest activity first, matching every word of the search. */

@@ -251,7 +251,7 @@ describe('the car page', () => {
     const fetchMock = stubApi({
       'GET /api/auth/me': loggedIn,
       'GET /api/cars/1': () => jsonResponse(200, makeCar()),
-      'GET /api/cars/1/deletion': () => jsonResponse(200, { expenses: 2, stage_changes: 3 }),
+      'GET /api/cars/1/deletion': () => jsonResponse(200, { expenses: 2, stage_changes: 3, refusal: null }),
       'DELETE /api/cars/1': () => new Response(null, { status: 204 }),
       'GET /api/cars': () => jsonResponse(200, []),
     })
@@ -266,6 +266,31 @@ describe('the car page', () => {
 
     expect(await screen.findByText('No cars yet')).toBeDefined()
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true)
+  })
+
+  it('says why a car in a loan cannot be deleted, without offering to delete it', async () => {
+    const refusal = 'This car is in a loan with Westlake Floor Plan. Remove it from the loan first.'
+    const fetchMock = stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, makeCar()),
+      'GET /api/cars/1/deletion': () =>
+        jsonResponse(200, { expenses: 2, stage_changes: 3, refusal }),
+    })
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete car' }))
+    const dialog = await screen.findByRole('dialog', {
+      name: 'This car cannot be deleted',
+    })
+    expect(dialog.textContent).toContain(refusal)
+    expect(dialog.textContent).not.toContain('This also deletes')
+    expect(within(dialog).queryByRole('button', { name: 'Delete car' })).toBeNull()
+
+    fireEvent.click(within(dialog).getByText('Close'))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
   })
 })
 
