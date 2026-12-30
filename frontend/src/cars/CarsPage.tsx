@@ -182,9 +182,13 @@ function FilterChip({
       className="chip"
       aria-pressed={pressed}
       onClick={onClick}
-      // A browser leaves a filter half out of the row when it takes the focus, cutting its ring.
+      // A browser leaves a filter half out of the row when the keyboard reaches it, cutting its
+      // ring. Not for a tap or a click: the row would move away from under the finger, and the
+      // press would end on another filter and do nothing.
       onFocus={(event) => {
-        event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+        if (event.currentTarget.matches(':focus-visible')) {
+          event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+        }
       }}
     >
       {label} <span className="count">{count}</span>

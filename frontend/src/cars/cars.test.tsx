@@ -840,6 +840,17 @@ function screenWidth(desk: boolean) {
   }
 }
 
+/**
+ * Whether the browser counts focus on this element as from the keyboard (`:focus-visible`) or from
+ * a pointer. jsdom does not tell them apart.
+ */
+function focusFrom(element: HTMLElement, source: 'keyboard' | 'pointer') {
+  const matches = element.matches.bind(element)
+  vi.spyOn(element, 'matches').mockImplementation((selector: string) =>
+    selector === ':focus-visible' ? source === 'keyboard' : matches(selector),
+  )
+}
+
 /** "2026-12-29" for 1. */
 function daysAgo(days: number) {
   const date = new Date(`${today()}T00:00:00Z`)
@@ -981,10 +992,6 @@ describe('the cars list', () => {
     // Each stage has its mark before the name.
     const repair = within(filters).getByRole('button', { name: 'Repair 1' })
     expect(repair.firstElementChild?.className).toBe('stage-badge stage-badge--repair')
-    // All of a filter and its focus ring come into view, though the row scrolls sideways.
-    const scroll = vi.spyOn(repair, 'scrollIntoView')
-    repair.focus()
-    expect(scroll).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' })
 
     const pressed = (name: string) =>
       screen.getByRole('button', { name }).getAttribute('aria-pressed')
@@ -998,6 +1005,36 @@ describe('the cars list', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Repair 1' }))
     expect(window.location.search).toBe('')
     expect(screen.getByRole('region', { name: 'In progress 5' })).toBeDefined()
+  })
+
+  it('brings a whole filter and its focus ring into view for the keyboard', async () => {
+    openList()
+
+    const repair = await screen.findByRole('button', { name: 'Repair 1' })
+    focusFrom(repair, 'keyboard')
+    const scroll = vi.spyOn(repair, 'scrollIntoView')
+    repair.focus()
+
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' })
+  })
+
+  it('does not move the filters under a tap or a click, so the press counts', async () => {
+    openList()
+
+    const repair = await screen.findByRole('button', { name: 'Repair 1' })
+    focusFrom(repair, 'pointer')
+    const scroll = vi.spyOn(repair, 'scrollIntoView')
+    // A press gives the focus when it starts, before the click at its end.
+    fireEvent.pointerDown(repair)
+    fireEvent.mouseDown(repair)
+    repair.focus()
+    fireEvent.pointerUp(repair)
+    fireEvent.mouseUp(repair)
+    fireEvent.click(repair)
+
+    expect(scroll).not.toHaveBeenCalled()
+    expect(repair.getAttribute('aria-pressed')).toBe('true')
+    expect(window.location.search).toBe('?stage=repair')
   })
 
   it('keeps a chosen stage without cars, and says so', async () => {
