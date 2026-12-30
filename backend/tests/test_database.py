@@ -31,3 +31,10 @@ def test_refuses_to_run_against_another_database() -> None:
 
 def test_migrations_match_the_models(alembic_config: Config) -> None:
     command.check(alembic_config)
+
+
+def test_migrations_go_down_and_up_again(alembic_config: Config) -> None:
+    command.downgrade(alembic_config, "base")
+    command.upgrade(alembic_config, "head")
+
+    command.check(alembic_config)

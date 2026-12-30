@@ -1,0 +1,16 @@
+import { formatHundredths, parseHundredths } from './hundredths.ts'
+
+/** Read typed dollars, such as "1,250.50", "$1250" or "-$3", as cents. Null when unreadable. */
+export function parseMoney(text: string): number | null {
+  return parseHundredths(text.trim().replace(/^([-−]?)\s*\$\s*/, '$1'))
+}
+
+/** 125050 is "$1,250.50" and -300 is "-$3.00". */
+export function formatMoney(cents: number): string {
+  return `${cents < 0 ? '-' : ''}$${formatHundredths(cents)}`
+}
+
+/** Like formatMoney, with a plus sign on a profit, so color is never the only difference. */
+export function formatProfit(cents: number): string {
+  return `${cents > 0 ? '+' : ''}${formatMoney(cents)}`
+}

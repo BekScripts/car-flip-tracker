@@ -1,0 +1,22 @@
+"""All tables, one file per area so parallel work rarely touches the same file.
+
+Import models from here, so that every table is registered before it is used.
+"""
+
+from app.models.cars import PURCHASED_STAGES, VIN_PATTERN, Car, Stage, StageChange, TitleType
+from app.models.expenses import Expense, ExpenseCategory
+from app.models.users import LoginFailure, User, UserSession
+
+__all__ = [
+    "PURCHASED_STAGES",
+    "VIN_PATTERN",
+    "Car",
+    "Expense",
+    "ExpenseCategory",
+    "LoginFailure",
+    "Stage",
+    "StageChange",
+    "TitleType",
+    "User",
+    "UserSession",
+]

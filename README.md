@@ -2,11 +2,12 @@
 
 Private web app for tracking cars from auction bid to sale: costs, loans and profit.
 
-So far it has a login and a home page showing whether the API and database are healthy. There is no
-public sign-up: users are created from the command line.
+So far it has a login, an empty Home screen, and a More screen with your account, log out and
+whether the API and database are healthy. There is no public sign-up: users are created from the
+command line.
 
 - `backend/`: FastAPI, SQLAlchemy 2, Alembic
-- `frontend/`: React, TypeScript, Vite
+- `frontend/`: React, TypeScript, Vite, wouter for routing
 - `docker-compose.yml`: `db` (Postgres), `api`, and `web` (nginx, serves the frontend and proxies `/api`)
 
 ## Setup
@@ -25,6 +26,8 @@ Edit `.env`:
 - Set `APP_ORIGIN` to the exact address you will open in the browser. The default matches
   `WEB_PORT=8080`; if you change the port, change both. Logging in from any other address fails,
   including `http://127.0.0.1:8080` when it is set to `http://localhost:8080`.
+- Set `APP_TIMEZONE` to where the business is, if not New York. It decides what "today" is, as a
+  name like `America/Chicago`.
 
 Postgres only reads the password when it first creates its data volume. Changing it in `.env` later
 does not change it in the database.
@@ -63,6 +66,12 @@ The app listens on 127.0.0.1 only, so other devices cannot reach it directly. To
 home server and use it from your phone, follow [docs/server-setup.md](docs/server-setup.md). It also
 sets up the nightly encrypted backups and explains how to restore one.
 
+### Add to the home screen
+
+The app has a web manifest and icons, so a phone can add it to its home screen and open it without
+the browser bars: in Safari, Share, then Add to Home Screen; in Chrome, the menu, then Add to Home
+screen or Install app. Chrome only offers to install it over HTTPS, or on `localhost`.
+
 ### Useful commands
 
 ```sh
@@ -84,6 +93,10 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 Open <http://localhost:5173>. The development setup sets `APP_ORIGIN` to this address by itself, and
 serves the API docs at <http://localhost:5173/api/docs>. This replaces the containers from the normal run and uses the same
 database volume, so develop on a different machine from the server.
+
+Every shared component (buttons, list rows, stats, sheets, form fields, toasts and so on) is shown
+with made-up data at <http://localhost:5173/dev/components>, linked from the More screen. That page
+is only in the development setup. Build new screens from these components, and add a new one there.
 
 After changing dependencies, run the command again with `--renew-anon-volumes` so the web container
 picks up the new packages.
@@ -126,7 +139,8 @@ GitHub Actions runs the same checks on every pull request, plus `docker compose 
 
 ## Database migrations
 
-The api container runs `alembic upgrade head` each time it starts. To
+The api container runs `alembic upgrade head` each time it starts. The models are in
+`backend/app/models/`, one file per area, and are imported from `app.models`. To
 create a migration after changing models, with the development stack running (`--user` lets the container
 write the new file into your checkout):
 

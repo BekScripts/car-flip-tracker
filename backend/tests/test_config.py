@@ -68,6 +68,31 @@ def test_invalid_app_origin_is_rejected(monkeypatch: pytest.MonkeyPatch, origin:
     assert "APP_ORIGIN" in str(exc_info.value.code)
 
 
+def test_app_timezone_defaults_to_new_york(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("APP_TIMEZONE", raising=False)
+
+    assert load_settings().app_timezone == "America/New_York"
+
+
+@pytest.mark.parametrize("timezone", ["America/Chicago", "Europe/London", "UTC"])
+def test_valid_app_timezone(monkeypatch: pytest.MonkeyPatch, timezone: str) -> None:
+    monkeypatch.setenv("APP_TIMEZONE", timezone)
+
+    assert load_settings().timezone.key == timezone
+
+
+@pytest.mark.parametrize(
+    "timezone", ["", "America", "america/new_york", "Mars/Olympus_Mons", "../etc/passwd", "EST+5"]
+)
+def test_invalid_app_timezone_is_rejected(monkeypatch: pytest.MonkeyPatch, timezone: str) -> None:
+    monkeypatch.setenv("APP_TIMEZONE", timezone)
+
+    with pytest.raises(SystemExit) as exc_info:
+        load_settings()
+
+    assert "APP_TIMEZONE: Value error, must be a time zone name" in str(exc_info.value.code)
+
+
 def test_app_refuses_to_start_without_required_variables() -> None:
     env = {k: v for k, v in os.environ.items() if k not in REQUIRED}
 
