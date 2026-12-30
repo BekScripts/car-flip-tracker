@@ -198,7 +198,7 @@ describe('ConfirmDialog', () => {
 describe('Profit', () => {
   it.each([
     [125050, '+$1,250.50'],
-    [-30000, '−$300.00'],
+    [-30000, '−\u2060$300.00'],
     [0, '$0.00'],
   ])('shows %i with a sign, not only a color', (cents, text) => {
     render(<Profit cents={cents} />)
@@ -207,7 +207,7 @@ describe('Profit', () => {
 
   it.each([
     [283500, 'Profit +$2,835.00'],
-    [-65000, 'Loss \u2212$650.00'],
+    [-65000, 'Loss \u2212\u2060$650.00'],
     [0, 'Profit $0.00'],
   ])('says the word for %i when asked', (cents, text) => {
     const { container } = render(<Profit cents={cents} word />)

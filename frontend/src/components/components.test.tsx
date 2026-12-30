@@ -175,7 +175,7 @@ describe('Figure', () => {
         <Figure label="Even" cents={100} />
       </>,
     )
-    expect(screen.getByText('−$650')).toBeDefined()
+    expect(screen.getByText('−\u2060$650')).toBeDefined()
     expect(screen.getAllByText('.00')).toHaveLength(2)
   })
 })
