@@ -1,43 +1,49 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useLocation } from 'wouter'
 import { logOut } from './api/auth.ts'
 import { describeError } from './api/client.ts'
 import { BidDefaultsSection } from './bids/BidDefaultsSection.tsx'
 import { Button, ButtonLink } from './components/Button.tsx'
+import { Ledger, LedgerRow } from './components/Ledger.tsx'
 import { PageHeader } from './components/PageHeader.tsx'
 import { ErrorState } from './components/States.tsx'
 import HealthStatus from './HealthStatus.tsx'
 import { useSession } from './session.ts'
+import './MorePage.css'
 
 export default function MorePage() {
   return (
-    <>
+    <div className="more">
       <PageHeader title="More" />
       <Account />
       <BidDefaultsSection />
-      <section className="section">
-        <h2>System status</h2>
+      <section className="section" aria-labelledby="status-title">
+        <h2 id="status-title">System status</h2>
         <HealthStatus />
       </section>
       {import.meta.env.DEV && (
-        <section className="section">
-          <h2>Development</h2>
+        <section className="section" aria-labelledby="development-title">
+          <h2 id="development-title">Development</h2>
           <ButtonLink to="/dev/components" variant="secondary">
             Every component
           </ButtonLink>
         </section>
       )}
-    </>
+    </div>
   )
 }
 
 function Account() {
   const { user, onLogout } = useSession()
   const [, navigate] = useLocation()
+  // Set at once, so a second press in the same moment sends nothing.
+  const busy = useRef(false)
   const [leaving, setLeaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function handleLogout() {
+    if (busy.current) return
+    busy.current = true
     setLeaving(true)
     setError(null)
     try {
@@ -47,18 +53,20 @@ function Account() {
       onLogout()
     } catch (caught) {
       setError(`You are still logged in. ${describeError(caught)}`)
+      busy.current = false
       setLeaving(false)
     }
   }
 
   return (
-    <section className="section">
-      <h2>Account</h2>
-      <p className="account">
-        Logged in as <strong>{user.email}</strong>
-      </p>
+    <section className="section" aria-labelledby="account-title">
+      <h2 id="account-title">Account</h2>
+      <Ledger>
+        <LedgerRow label="Logged in as">{user.email}</LedgerRow>
+      </Ledger>
       {error !== null && <ErrorState message={error} />}
-      <Button variant="secondary" onClick={() => void handleLogout()} disabled={leaving}>
+      {/* Never disabled, so it keeps the focus when logging out fails. */}
+      <Button variant="secondary" aria-disabled={leaving} onClick={() => void handleLogout()}>
         {leaving ? 'Logging out…' : 'Log out'}
       </Button>
     </section>

@@ -151,23 +151,6 @@ h2 {
   gap: 0.75rem;
 }
 
-/* A short list of names and values. */
-.facts {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.25rem 1rem;
-  margin: 0.75rem 0 0;
-}
-
-.facts dt {
-  color: var(--muted);
-}
-
-.facts dd {
-  margin: 0;
-  font-weight: 600;
-}
-
 .account {
   margin: 0;
   color: var(--muted);

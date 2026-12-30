@@ -1,18 +1,19 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useLoad } from '../api/data.ts'
-import { ALL_DATA_URL, yearFileUrl } from '../api/export.ts'
+import { ALL_DATA_URL, yearFileUrl, type YearFile } from '../api/export.ts'
 import { fetchOverheadYear } from '../api/overhead.ts'
-import { Button } from '../components/Button.tsx'
 import { List, ListRow } from '../components/List.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
+import { ErrorState } from '../components/States.tsx'
 import { formatMoney } from '../format/money.ts'
+import { YearPicker } from './YearPicker.tsx'
 import './business.css'
 
 /** The business as a whole, beyond single cars. */
 export default function BusinessPage() {
   const overhead = useLoad('overhead year null', (signal) => fetchOverheadYear(null, signal))
   return (
-    <>
+    <div className="business">
       <PageHeader title="Business" />
       <List>
         <ListRow
@@ -23,10 +24,24 @@ export default function BusinessPage() {
           note={overhead.data && String(overhead.data.year)}
         />
       </List>
+      {/* The row still opens the overhead, which tries again by itself. */}
+      {overhead.error !== null && (
+        <ErrorState
+          title="Could not load this year’s overhead"
+          message={overhead.error}
+          onRetry={overhead.reload}
+        />
+      )}
       <Downloads thisYear={overhead.data?.year ?? null} />
-    </>
+    </div>
   )
 }
+
+const YEAR_FILES: readonly { file: YearFile; name: string; says: string }[] = [
+  { file: 'cars', name: 'Cars sold', says: 'Each car sold, with its sale price, costs and profit' },
+  { file: 'overhead', name: 'Overhead', says: 'Each payment not tied to one car, up to today' },
+  { file: 'transactions', name: 'Transactions', says: 'Every amount paid or received' },
+]
 
 /** The files for the accountant of a year, and all data. */
 function Downloads({ thisYear }: { thisYear: number | null }) {
@@ -40,48 +55,52 @@ function Downloads({ thisYear }: { thisYear: number | null }) {
     <section className="section" aria-labelledby="downloads-title">
       <h2 id="downloads-title">Downloads</h2>
       {shownYear !== null && (
-        <div className="year-switch" role="group" aria-label="Year">
-          <Button
-            variant="quiet"
-            onClick={() => {
-              setYear(shownYear - 1)
-            }}
-          >
-            ‹ {shownYear - 1}
-          </Button>
-          <strong aria-current="true">{shownYear}</strong>
-          {thisYear !== null && shownYear < thisYear && (
-            <Button
-              variant="quiet"
-              onClick={() => {
-                setYear(shownYear + 1 === thisYear ? null : shownYear + 1)
-              }}
-            >
-              {shownYear + 1} ›
-            </Button>
-          )}
-        </div>
+        <YearPicker shown={shownYear} thisYear={thisYear} onChange={setYear} />
       )}
-      <Download href={yearFileUrl('cars', shownYear)}>Cars sold{suffix}</Download>
-      <Download href={yearFileUrl('overhead', shownYear)}>Overhead{suffix}</Download>
-      <Download href={yearFileUrl('transactions', shownYear)}>Transactions{suffix}</Download>
+      <List>
+        {YEAR_FILES.map(({ file, name, says }) => (
+          <DownloadRow
+            key={file}
+            name={`${name}${suffix}`}
+            says={says}
+            href={yearFileUrl(file, shownYear)}
+          />
+        ))}
+      </List>
       <p className="sheet-note">
         CSV files for the accountant. They open in Excel, Numbers and Google Sheets.
       </p>
-      <Download href={ALL_DATA_URL}>All data</Download>
-      <p className="sheet-note">
-        Everything you entered, as JSON, to keep a copy or take it elsewhere. Without your
-        password.
-      </p>
+      {/* Not of a year, so apart from the files above. */}
+      <List>
+        <DownloadRow
+          name="All data"
+          says={
+            'Everything you entered, as JSON, to keep a copy or take it elsewhere. Without your' +
+            ' password.'
+          }
+          href={ALL_DATA_URL}
+        />
+      </List>
     </section>
   )
 }
 
-/** A plain link, so that phones download the file like any other. */
-function Download({ href, children }: { href: string; children: ReactNode }) {
+/** What is in a file, and a plain link to it, so that phones download it like any other. */
+function DownloadRow({ name, says, href }: { name: string; says: string; href: string }) {
   return (
-    <a className="button button--secondary" href={href} download>
-      {children}
-    </a>
+    <ListRow
+      title={name}
+      subtitle={says}
+      value={
+        <a
+          className="button button--secondary"
+          href={href}
+          download
+          aria-label={`Download ${name}`}
+        >
+          Download
+        </a>
+      }
+    />
   )
 }

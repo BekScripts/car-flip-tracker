@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { describeError } from '../api/client.ts'
 import { save } from '../api/data.ts'
 import {
@@ -12,6 +13,7 @@ import {
   type OverheadInput,
 } from '../api/overhead.ts'
 import { Button } from '../components/Button.tsx'
+import { Icon } from '../components/Icon.tsx'
 import { DateField, MoneyField, SelectField, TextField } from '../components/fields.tsx'
 import { Form, SubmitButton } from '../components/Form.tsx'
 import { List, ListRow } from '../components/List.tsx'
@@ -27,6 +29,7 @@ import {
 } from '../domain/overhead.ts'
 import { formatDate, today } from '../format/date.ts'
 import { formatMoney } from '../format/money.ts'
+import { Day } from './Details.tsx'
 
 const categoryOptions = (Object.keys(OVERHEAD_CATEGORIES) as OverheadCategory[]).map((value) => ({
   value,
@@ -167,6 +170,7 @@ export function OverheadSheet({
         )}
         {changesPast && (
           <p className="sheet-warning" role="alert">
+            <Icon name="warning" />
             This changes its past payments too, not only the ones to come. To stop paying it, keep
             it repeating and set an end date instead.
           </p>
@@ -188,36 +192,64 @@ function AmountChanges({ overhead }: { overhead: Overhead }) {
   const [error, setError] = useState<string | null>(null)
   // The sheet covers the toast, so what happened is said here.
   const [done, setDone] = useState('')
+  // Set at once, so a second press in the same moment sends nothing.
+  const busy = useRef(false)
+  const [removing, setRemoving] = useState(false)
+  const section = useRef<HTMLElement>(null)
 
-  async function remove(changeId: number) {
+  async function remove(index: number, changeId: number) {
+    if (busy.current) return
+    busy.current = true
+    setRemoving(true)
     setError(null)
     try {
-      setCurrent(await save(() => deleteOverheadAmountChange(overhead.id, changeId)))
-      setDone('Removed the amount change.')
+      const changed = await save(() => deleteOverheadAmountChange(overhead.id, changeId))
+      flushSync(() => {
+        setCurrent(changed)
+        setDone('Removed the amount change.')
+      })
+      // The keyboard goes on from the Remove now in its place, or the one before it, or else the
+      // heading, instead of starting again at the top of the page.
+      const removes = section.current?.querySelectorAll<HTMLElement>('.list button') ?? []
+      const heading = section.current?.querySelector<HTMLElement>('h3')
+      ;(removes[index] ?? removes[index - 1] ?? heading)?.focus()
     } catch (caught) {
       setError(describeError(caught))
+    } finally {
+      busy.current = false
+      setRemoving(false)
     }
   }
 
   return (
-    <section className="section" aria-labelledby="amounts-title">
-      <h3 id="amounts-title" className="sheet-heading">
+    <section ref={section} className="section" aria-labelledby="amounts-title">
+      <h3 id="amounts-title" className="sheet-heading" tabIndex={-1}>
         Amounts
       </h3>
       <List>
         <ListRow
           title={formatMoney(current.amount_cents)}
-          subtitle={`From ${formatDate(current.date)}, the first amount`}
+          subtitle={
+            <>
+              From <Day>{formatDate(current.date)}</Day>, the first amount
+            </>
+          }
         />
-        {current.amount_changes.map((change) => (
+        {current.amount_changes.map((change, index) => (
           <ListRow
             key={change.id}
             title={formatMoney(change.amount_cents)}
-            subtitle={`From ${formatDate(change.starts_on)}`}
+            subtitle={
+              <>
+                From <Day>{formatDate(change.starts_on)}</Day>
+              </>
+            }
             value={
+              // Never disabled, so it keeps the focus while it waits.
               <Button
                 variant="quiet"
-                onClick={() => void remove(change.id)}
+                aria-disabled={removing}
+                onClick={() => void remove(index, change.id)}
                 aria-label={`Remove the change from ${formatDate(change.starts_on)}`}
               >
                 Remove
@@ -265,11 +297,15 @@ function AmountChanges({ overhead }: { overhead: Overhead }) {
 /** Deletes right away, with Undo in the toast instead of a question first. */
 function DeleteOverhead({ overhead, onDeleted }: { overhead: Overhead; onDeleted: () => void }) {
   const showToast = useToast()
-  const [busy, setBusy] = useState(false)
+  // Set at once, so a second press in the same moment sends nothing.
+  const busy = useRef(false)
+  const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function remove() {
-    setBusy(true)
+    if (busy.current) return
+    busy.current = true
+    setDeleting(true)
     setError(null)
     let deleted: Overhead
     try {
@@ -277,7 +313,8 @@ function DeleteOverhead({ overhead, onDeleted }: { overhead: Overhead; onDeleted
       deleted = await save(() => deleteOverhead(overhead.id))
     } catch (caught) {
       setError(describeError(caught))
-      setBusy(false)
+      busy.current = false
+      setDeleting(false)
       return
     }
     onDeleted()
@@ -296,7 +333,8 @@ function DeleteOverhead({ overhead, onDeleted }: { overhead: Overhead; onDeleted
           Deleting it takes away every payment, past ones too. To stop it, set an end date.
         </p>
       )}
-      <Button variant="danger" disabled={busy} onClick={() => void remove()}>
+      {/* Never disabled, so it keeps the focus when deleting fails. */}
+      <Button variant="danger" aria-disabled={deleting} onClick={() => void remove()}>
         Delete overhead
       </Button>
     </>
