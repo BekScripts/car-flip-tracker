@@ -31,6 +31,8 @@ export default function BusinessPage() {
 function Downloads({ thisYear }: { thisYear: number | null }) {
   // Null is this year in the app's timezone, which the API knows.
   const [year, setYear] = useState<number | null>(null)
+  // The links always send the year shown, so a page left open over New Year downloads the year it
+  // says. Only when the overhead did not load, and no year is shown, the API picks this year.
   const shownYear = year ?? thisYear
   const suffix = shownYear === null ? '' : ` ${String(shownYear)}`
   return (
@@ -61,9 +63,9 @@ function Downloads({ thisYear }: { thisYear: number | null }) {
           )}
         </div>
       )}
-      <Download href={yearFileUrl('cars', year)}>Cars sold{suffix}</Download>
-      <Download href={yearFileUrl('overhead', year)}>Overhead{suffix}</Download>
-      <Download href={yearFileUrl('transactions', year)}>Transactions{suffix}</Download>
+      <Download href={yearFileUrl('cars', shownYear)}>Cars sold{suffix}</Download>
+      <Download href={yearFileUrl('overhead', shownYear)}>Overhead{suffix}</Download>
+      <Download href={yearFileUrl('transactions', shownYear)}>Transactions{suffix}</Download>
       <p className="sheet-note">
         CSV files for the accountant. They open in Excel, Numbers and Google Sheets.
       </p>
