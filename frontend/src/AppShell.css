@@ -1,0 +1,96 @@
+.tab-bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 10;
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  border-top: 1px solid var(--border);
+  background: var(--card);
+}
+
+.tab-bar__brand {
+  display: none;
+}
+
+.tab-bar nav {
+  display: flex;
+}
+
+.tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  min-width: 2.75rem;
+  /* The bar's border is part of its height. */
+  height: calc(var(--tab-bar-height) - 1px);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tab svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tab[aria-current] {
+  color: var(--accent);
+  box-shadow: inset 0 3px var(--accent);
+}
+
+.tab:focus-visible {
+  outline-offset: -4px;
+}
+
+.page--tabs {
+  padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 1.5rem);
+}
+
+@media (min-width: 48rem) {
+  .tab-bar {
+    position: sticky;
+    inset: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline: max(1.5rem, env(safe-area-inset-left)) max(1.5rem, env(safe-area-inset-right));
+    border-top: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-bar__brand {
+    display: block;
+    font-weight: 700;
+  }
+
+  .tab {
+    flex: none;
+    flex-direction: row;
+    gap: 0.5rem;
+    padding: 0 1rem;
+    font-size: 1rem;
+  }
+
+  .tab[aria-current] {
+    box-shadow: inset 0 -3px var(--accent);
+  }
+
+  .page--tabs {
+    max-width: 60rem;
+    padding-top: 1.5rem;
+    padding-bottom: 3rem;
+  }
+
+  /* No tab bar down here. */
+  .toast-area {
+    bottom: 1.5rem;
+  }
+}

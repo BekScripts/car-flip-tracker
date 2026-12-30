@@ -1,0 +1,40 @@
+.stage-badge {
+  --hue: 215;
+  --chroma: 0.06;
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: 1rem;
+  background: light-dark(oklch(94% var(--chroma) var(--hue)), oklch(34% var(--chroma) var(--hue)));
+  color: light-dark(oklch(36% 0.1 var(--hue)), oklch(93% 0.05 var(--hue)));
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stage-badge--bidding {
+  --hue: 300;
+}
+
+.stage-badge--bought {
+  --hue: 255;
+}
+
+.stage-badge--shipping {
+  --hue: 200;
+}
+
+.stage-badge--repair {
+  --hue: 60;
+}
+
+.stage-badge--listed {
+  --hue: 100;
+}
+
+.stage-badge--sold {
+  --hue: 150;
+}
+
+.stage-badge--lost {
+  --chroma: 0;
+}

@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { fetchMe, type User } from './api/auth.ts'
 import { describeError, onUnauthorized } from './api/client.ts'
-import HomePage from './HomePage.tsx'
+import AppShell from './AppShell.tsx'
+import { ErrorState, LoadingState } from './components/States.tsx'
+import { ToastProvider } from './components/ToastProvider.tsx'
 import LoginPage from './LoginPage.tsx'
+import { SessionContext } from './session.ts'
 
 type State =
   | { kind: 'checking' }
@@ -46,35 +49,32 @@ export default function App() {
         />
       )
     case 'loggedIn':
-      return <HomePage user={state.user} onLogout={showLogin} />
+      return (
+        <SessionContext value={{ user: state.user, onLogout: showLogin }}>
+          <ToastProvider>
+            <AppShell />
+          </ToastProvider>
+        </SessionContext>
+      )
     case 'checking':
       return (
         <main className="page">
           <h1>Car Flip Tracker</h1>
-          <div className="card card--loading" role="status" aria-live="polite">
-            <span className="spinner" aria-hidden="true" />
-            Loading…
-          </div>
+          <LoadingState />
         </main>
       )
     case 'failed':
       return (
         <main className="page">
           <h1>Car Flip Tracker</h1>
-          <div className="card card--error" role="alert">
-            <strong>Could not load the app</strong>
-            <p>{state.message}</p>
-          </div>
-          <button
-            type="button"
-            className="button"
-            onClick={() => {
+          <ErrorState
+            title="Could not load the app"
+            message={state.message}
+            onRetry={() => {
               setState({ kind: 'checking' })
               setAttempt((n) => n + 1)
             }}
-          >
-            Try again
-          </button>
+          />
         </main>
       )
   }

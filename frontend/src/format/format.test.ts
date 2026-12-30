@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest'
+import { formatDate } from './date.ts'
+import { formatMoney, formatProfit, parseMoney } from './money.ts'
+import { formatPercent, parsePercent } from './percent.ts'
+
+describe('parseMoney', () => {
+  it.each([
+    ['1,250.50', 125050],
+    ['$1250', 125000],
+    ['  $ 1,250.5 ', 125050],
+    ['0', 0],
+    ['-0', 0],
+    ['.5', 50],
+    ['5.', 500],
+    ['007', 700],
+    // Values that come out wrong when multiplied by 100 as floats.
+    ['1.15', 115],
+    ['4.35', 435],
+    ['1,234,567.89', 123456789],
+    ['90071992547409.91', Number.MAX_SAFE_INTEGER],
+    ['-12.34', -1234],
+    ['-$1,250', -125000],
+    ['−$3', -300],
+  ])('reads %j', (text, cents) => {
+    expect(parseMoney(text)).toBe(cents)
+  })
+
+  it.each([
+    '', ' ', '$', '.', '-', 'abc', '12abc', '1.234', '12,50', '1,25', '1,2345', ',500', '1.250,50',
+    '1 250', '1e3', '--5', '$-', '$$5', '5$', 'NaN', 'Infinity', '90071992547409.92',
+  ])('refuses %j', (text) => {
+    expect(parseMoney(text)).toBeNull()
+  })
+})
+
+describe('formatMoney', () => {
+  it.each([
+    [0, '$0.00'],
+    [5, '$0.05'],
+    [125050, '$1,250.50'],
+    [-300, '-$3.00'],
+    [-5, '-$0.05'],
+    [123456789012, '$1,234,567,890.12'],
+    [Number.MAX_SAFE_INTEGER, '$90,071,992,547,409.91'],
+  ])('shows %i', (cents, text) => {
+    expect(formatMoney(cents)).toBe(text)
+    expect(parseMoney(text)).toBe(cents)
+  })
+
+  it.each([12.5, NaN, Infinity])('refuses %d, which is not whole cents', (cents) => {
+    expect(() => formatMoney(cents)).toThrow(RangeError)
+  })
+})
+
+describe('formatProfit', () => {
+  it.each([
+    [125050, '+$1,250.50'],
+    [-30000, '-$300.00'],
+    [0, '$0.00'],
+  ])('shows %i with its sign', (cents, text) => {
+    expect(formatProfit(cents)).toBe(text)
+  })
+})
+
+describe('percentages', () => {
+  it.each([
+    ['7.25', 725],
+    ['7.25%', 725],
+    ['7 %', 700],
+    ['0', 0],
+    ['-3.5%', -350],
+  ])('reads %j', (text, basisPoints) => {
+    expect(parsePercent(text)).toBe(basisPoints)
+  })
+
+  it.each(['', '%', '7.255', '7,25', 'seven'])('refuses %j', (text) => {
+    expect(parsePercent(text)).toBeNull()
+  })
+
+  it.each([
+    [725, '7.25%'],
+    [750, '7.5%'],
+    [700, '7%'],
+    [1000, '10%'],
+    [10000, '100%'],
+    [5, '0.05%'],
+    [0, '0%'],
+    [-1234, '-12.34%'],
+  ])('shows %i', (basisPoints, text) => {
+    expect(formatPercent(basisPoints)).toBe(text)
+  })
+})
+
+describe('formatDate', () => {
+  it('shows the same day in every timezone', () => {
+    expect(formatDate('2026-12-31')).toBe('Dec 31, 2026')
+    expect(formatDate('2027-01-01')).toBe('Jan 1, 2027')
+  })
+
+  it.each(['', '12/31/2026', '2026-12-31T23:00:00Z', '2026-13-01'])('refuses %j', (text) => {
+    expect(() => formatDate(text)).toThrow(RangeError)
+  })
+})
