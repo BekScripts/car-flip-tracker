@@ -78,6 +78,23 @@ with this file, stop and ask. If a rule changes, change this file in the same PR
   date has passed, all that is left is overdue.
 - These are estimates. The lender's statement is the final word, and the app says so.
 
+## Bids
+
+- Before an auction, a car can have **estimates**: expected sale price, repairs, shipping, selling
+  costs, other costs, auction fees as a percentage of the bid plus a fixed amount, and a target
+  profit as an amount or as a percentage of the total cost.
+- **Auction fees** at a bid = bid x percentage, rounded half up to the cent, + the fixed amount.
+- **Estimated total cost** at a bid = bid + auction fees + repairs + shipping + selling costs + other
+  costs. Loan cost is left out.
+- **Expected profit** at a bid = expected sale price - estimated total cost.
+- **Maximum bid** = the highest bid in whole dollars whose expected profit reaches the target: at
+  least the amount, or at least the percentage of the estimated total cost, like Return.
+- When even a bid of $0 misses the target, there is no room for profit and no maximum bid. It is
+  never below $0.
+- Each user has default auction fees and target profit. A car's estimates start from them, and keep
+  their own values once saved.
+- Estimates are kept after the car is bought, to compare with what happened.
+
 ## Dealer count
 
 Florida Statute 320.27 presumes that someone who buys, sells or deals in three or more vehicles in
