@@ -7,33 +7,16 @@ from sqlalchemy.orm import Session
 
 from app.dates import today
 from app.models import Expense, ExpenseCategory, Stage, User
-from tests.conftest import PASSWORD
+from tests.conftest import field_errors
 from tests.factories import make_car, make_expense, make_user
 
 PARTS = {"date": "2026-03-10", "category": "parts", "amount_cents": 23_450}
-
-
-@pytest.fixture
-def owner(db: Session, client: TestClient) -> User:
-    """A user logged in on the client."""
-    user = make_user(db)
-    response = client.post("/api/auth/login", json={"email": user.email, "password": PASSWORD})
-    assert response.status_code == 200
-    return user
 
 
 def add(client: TestClient, car_id: int, **fields: Any) -> dict[str, Any]:
     response = client.post(f"/api/cars/{car_id}/expenses", json=PARTS | fields)
     assert response.status_code == 201, response.json()
     return response.json()
-
-
-def field_errors(response: Any) -> dict[str, str]:
-    assert response.status_code == 422
-    return {
-        ".".join(map(str, error["loc"][1:])): error["msg"].removeprefix("Value error, ")
-        for error in response.json()["detail"]
-    }
 
 
 # Adding

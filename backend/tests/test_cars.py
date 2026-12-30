@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.cars import WORKING_STAGES
 from app.dates import today
 from app.models import PURCHASED_STAGES, Car, Expense, LoanShare, Stage, StageChange, User
-from tests.conftest import PASSWORD
+from tests.conftest import field_errors
 from tests.factories import (
     PURCHASE_DATE,
     SALE_DATE,
@@ -24,30 +24,12 @@ VIN = "1HGCM82633A004352"
 MOVE_DATE = dt.date(2026, 4, 1)
 
 
-@pytest.fixture
-def owner(db: Session, client: TestClient) -> User:
-    """A user logged in on the client."""
-    user = make_user(db)
-    response = client.post("/api/auth/login", json={"email": user.email, "password": PASSWORD})
-    assert response.status_code == 200
-    return user
-
-
 def add(client: TestClient, **fields: Any) -> dict[str, Any]:
     response = client.post(
         "/api/cars", json={"year": 2018, "make": "Toyota", "model": "Camry"} | fields
     )
     assert response.status_code == 201, response.json()
     return response.json()
-
-
-def field_errors(response: Any) -> dict[str, str]:
-    assert response.status_code == 422
-    # Without Pydantic's prefix, as the screens show them.
-    return {
-        ".".join(map(str, error["loc"][1:])): error["msg"].removeprefix("Value error, ")
-        for error in response.json()["detail"]
-    }
 
 
 def listed_ids(client: TestClient, **params: Any) -> list[int]:

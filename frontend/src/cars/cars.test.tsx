@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CarDetail } from '../api/cars.ts'
+import type { Results } from '../api/results.ts'
 import type { Expense, ExpenseList } from '../api/expenses.ts'
 import App from '../App.tsx'
 import { today } from '../format/date.ts'
@@ -51,6 +52,28 @@ function makeCar(fields: Partial<CarDetail> = {}): CarDetail {
     ...fields,
   }
   return car
+}
+
+/** The results of a bought car: $9,000 paid and $1,000 of repairs, held 30 days. */
+function makeResults(fields: Partial<Results> = {}): Results {
+  return {
+    total_cost_cents: 1000000,
+    cost_groups: [
+      { group: 'purchase', total_cents: 900000 },
+      { group: 'auction_fees', total_cents: 0 },
+      { group: 'shipping', total_cents: 0 },
+      { group: 'repairs', total_cents: 100000 },
+      { group: 'selling', total_cents: 0 },
+      { group: 'other', total_cents: 0 },
+      { group: 'loan', total_cents: 0 },
+    ],
+    break_even_cents: 1000000,
+    days_held: 30,
+    profit_cents: null,
+    return_basis_points: null,
+    money_tied_up_cents: 1000000,
+    ...fields,
+  }
 }
 
 function makeExpense(fields: Partial<Expense> = {}): Expense {
@@ -220,6 +243,7 @@ describe('the car page', () => {
       'GET /api/auth/me': loggedIn,
       'GET /api/cars/1': () => jsonResponse(200, bidding),
       'POST /api/cars/1/stage': () => jsonResponse(200, bought),
+      'GET /api/cars/1/results': () => jsonResponse(200, makeResults()),
       'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
     }
     const fetchMock = stubApi(replies)
@@ -233,6 +257,7 @@ describe('the car page', () => {
 
     expect(await screen.findByRole('button', { name: 'It’s on its way' })).toBeDefined()
     expect(screen.queryByRole('dialog')).toBeNull()
+    await screen.findByText('Break-even price')
     // The costs of the bought car may still be loading, which is a status too.
     expect(screen.getAllByRole('status').at(-1)?.textContent).toBe('Moved to bought')
     expect(sentBody(fetchMock, 'POST /api/cars/1/stage')).toEqual({
@@ -313,6 +338,189 @@ describe('the car page', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete car' }))
 
     expect(await screen.findByText('No cars yet')).toBeDefined()
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true)
+  })
+})
+
+describe('selling a car', () => {
+  const listed = makeCar({
+    stage: 'listed',
+    stage_date: '2026-11-20',
+    purchase_price_cents: 900000,
+    purchase_date: '2026-11-01',
+    asking_price_cents: 1200000,
+    listed_date: '2026-11-20',
+  })
+  const sold = makeCar({
+    ...listed,
+    stage: 'sold',
+    stage_date: '2026-12-01',
+    sale_price_cents: 1150000,
+    sale_date: '2026-12-01',
+    buyer_name: 'Sam Rivera',
+  })
+  const results = () => screen.getByRole('region', { name: /^(Result|Cost so far)$/ })
+  const estimate = (sheet: HTMLElement) => sheet.querySelector('.sale-estimate')?.textContent
+
+  it('records a profit, updating it as the price and fees are typed', async () => {
+    const replies = {
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, listed),
+      'GET /api/cars/1/results': () => jsonResponse(200, makeResults()),
+      'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
+      'POST /api/cars/1/sale': () => jsonResponse(200, sold),
+    }
+    const fetchMock = stubApi(replies)
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as sold' }))
+    const sheet = screen.getByRole('dialog', { name: 'Mark as sold' })
+    expect(within(sheet).getByText(/Leave out sales tax and tag or title money/)).toBeDefined()
+    type('Sale price', '11,500')
+    await waitFor(() => {
+      expect(estimate(sheet)).toBe('Profit +$1,500.00, return 15%on a total cost of $10,000.00')
+    })
+    type('Selling fees', '300')
+    expect(estimate(sheet)).toBe('Profit +$1,200.00, return 11.65%on a total cost of $10,300.00')
+    type('Buyer', 'Sam Rivera')
+
+    replies['GET /api/cars/1'] = () => jsonResponse(200, sold)
+    replies['GET /api/cars/1/results'] = () =>
+      jsonResponse(
+        200,
+        makeResults({
+          total_cost_cents: 1030000,
+          cost_groups: makeResults().cost_groups.map((group) =>
+            group.group === 'selling' ? { ...group, total_cents: 30000 } : group,
+          ),
+          break_even_cents: 1030000,
+          profit_cents: 120000,
+          return_basis_points: 1165,
+          money_tied_up_cents: null,
+        }),
+      )
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Mark as sold' }))
+
+    await waitFor(() => {
+      expect(results().textContent).toContain('Profit+$1,200.00')
+    })
+    const text = results().textContent
+    expect(text).toContain('Sale price$11,500.00')
+    expect(text).toContain('Purchase price$9,000.00Repairs$1,000.00Selling$300.00')
+    expect(text).toContain('Total cost$10,300.00Return11.65%Days held30 days')
+    expect(text).not.toContain('Shipping')
+    // The profit comes first, above the list of expenses.
+    const costs = screen.getByRole('region', { name: 'Costs' })
+    expect(results().compareDocumentPosition(costs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(sentBody(fetchMock, 'POST /api/cars/1/sale')).toEqual({
+      sale_price_cents: 1150000,
+      sale_date: today(),
+      buyer_name: 'Sam Rivera',
+      selling_fees_cents: 30000,
+    })
+  })
+
+  it('does not ask again for selling fees that are already recorded', async () => {
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, listed),
+      'GET /api/cars/1/results': () => jsonResponse(200, makeResults()),
+      'GET /api/cars/1/expenses': () =>
+        jsonResponse(200, {
+          expenses: [makeExpense({ category: 'selling_fees', amount_cents: 30000 })],
+          categories: [{ category: 'selling_fees', total_cents: 30000 }],
+          spent_cents: 30000,
+          refunded_cents: 0,
+          total_cents: 30000,
+        }),
+    })
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as sold' }))
+
+    expect(
+      await screen.findByText(
+        '$300.00 in selling fees is already recorded and counted in the cost. Add only new ones.',
+      ),
+    ).toBeDefined()
+    expect(screen.getByLabelText('Selling fees')).toHaveProperty('value', '')
+  })
+
+  it('edits a sale into a loss', async () => {
+    const replies = {
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, sold),
+      'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
+      'GET /api/cars/1/results': () =>
+        jsonResponse(
+          200,
+          makeResults({ profit_cents: 150000, return_basis_points: 1500, money_tied_up_cents: null }),
+        ),
+      'PATCH /api/cars/1/sale': () => jsonResponse(200, { ...sold, sale_price_cents: 950000 }),
+    }
+    const fetchMock = stubApi(replies)
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit sale' }))
+    const sheet = screen.getByRole('dialog', { name: 'Edit sale' })
+    expect(screen.getByLabelText('Sale price')).toHaveProperty('value', '11,500.00')
+    expect(screen.getByLabelText('Sale date')).toHaveProperty('value', '2026-12-01')
+    expect(screen.getByLabelText('Buyer')).toHaveProperty('value', 'Sam Rivera')
+    expect(within(sheet).queryByLabelText('Selling fees')).toBeNull()
+    type('Sale price', '9,500')
+    await waitFor(() => {
+      expect(estimate(sheet)).toBe('Loss -$500.00, return -5%on a total cost of $10,000.00')
+    })
+
+    replies['GET /api/cars/1'] = () => jsonResponse(200, { ...sold, sale_price_cents: 950000 })
+    replies['GET /api/cars/1/results'] = () =>
+      jsonResponse(
+        200,
+        makeResults({ profit_cents: -50000, return_basis_points: -500, money_tied_up_cents: null }),
+      )
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(results().textContent).toContain('Loss-$500.00')
+    })
+    expect(results().textContent).toContain('Return-5%')
+    expect(sentBody(fetchMock, 'PATCH /api/cars/1/sale')).toEqual({
+      sale_price_cents: 950000,
+      sale_date: '2026-12-01',
+      buyer_name: 'Sam Rivera',
+    })
+  })
+
+  it('undoes a sale, back to the cost so far', async () => {
+    const replies = {
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, sold),
+      'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
+      'GET /api/cars/1/results': () =>
+        jsonResponse(
+          200,
+          makeResults({ profit_cents: 150000, return_basis_points: 1500, money_tied_up_cents: null }),
+        ),
+      'DELETE /api/cars/1/sale': () => jsonResponse(200, listed),
+    }
+    const fetchMock = stubApi(replies)
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo sale' }))
+    const dialog = screen.getByRole('dialog', { name: 'Undo this sale?' })
+    expect(dialog.textContent).toContain('Its expenses stay, selling fees included.')
+    replies['GET /api/cars/1'] = () => jsonResponse(200, listed)
+    replies['GET /api/cars/1/results'] = () => jsonResponse(200, makeResults({ days_held: 58 }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Undo sale' }))
+
+    expect(await screen.findByRole('heading', { name: 'Cost so far' })).toBeDefined()
+    await waitFor(() => {
+      expect(results().textContent).toBe(
+        'Cost so farTotal cost so far$10,000.00Break-even price$10,000.00Days held58 days',
+      )
+    })
+    expect(screen.getByRole('button', { name: 'Mark as sold' })).toBeDefined()
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true)
   })
 })
