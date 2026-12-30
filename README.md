@@ -2,13 +2,9 @@
 
 Private web app for tracking cars from auction bid to sale: costs, loans and profit.
 
-So far it has a login, an empty Home screen, and a More screen with your account, log out and
-whether the API and database are healthy. There is no public sign-up: users are created from the
-command line.
-
-The API can also add, edit, list, search, move through stages and delete cars, record, edit and
-undo their sales, and work out what each car cost and earned, but no screen uses that yet. Its docs
-are at `/api/docs` in the development setup (see Develop).
+It runs on a home server and is used mostly from a phone. There is no public sign-up: users are
+created from the command line (see Create your user). The API docs are at `/api/docs` in the
+development setup (see Develop).
 
 - `backend/`: FastAPI, SQLAlchemy 2, Alembic
 - `frontend/`: React, TypeScript, Vite, wouter for routing
