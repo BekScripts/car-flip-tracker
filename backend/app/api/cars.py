@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app import cars, dates
-from app.api.fields import Cents, OptionalText
+from app.api.fields import Cents, OptionalText, RecordDate
 from app.api.ownership import get_owned_or_404
 from app.api.security import CurrentSession
 from app.db import get_db
@@ -82,10 +82,10 @@ class CarDetails(BaseModel):
     link: OptionalText = None
     damage_notes: OptionalText = None
     notes: OptionalText = None
-    auction_date: dt.date | None = None
+    auction_date: RecordDate | None = None
     max_bid_cents: Cents | None = None
     asking_price_cents: Cents | None = None
-    listed_date: dt.date | None = None
+    listed_date: RecordDate | None = None
     listed_where: OptionalText = None
 
 
@@ -95,9 +95,9 @@ class CarCreate(CarDetails):
     model: RequiredText
     stage: Stage = Stage.BIDDING
     purchase_price_cents: Cents | None = None
-    purchase_date: dt.date | None = None
+    purchase_date: RecordDate | None = None
     sale_price_cents: Cents | None = None
-    sale_date: dt.date | None = None
+    sale_date: RecordDate | None = None
     buyer_name: OptionalText = None
 
     @field_validator("stage")
@@ -115,7 +115,7 @@ class CarUpdate(CarDetails):
     make: RequiredText | None = None
     model: RequiredText | None = None
     purchase_price_cents: Cents | None = None
-    purchase_date: dt.date | None = None
+    purchase_date: RecordDate | None = None
     lost_sold_for_cents: Cents | None = None
 
     @field_validator("year", "make", "model", mode="before")
@@ -131,7 +131,7 @@ class StageMove(BaseModel):
 
     stage: Stage
     # Today when left out.
-    date: dt.date | None = None
+    date: RecordDate | None = None
     # The winning bid. Required when winning, and only then.
     purchase_price_cents: Cents | None = None
     # Only when moving to listed.
