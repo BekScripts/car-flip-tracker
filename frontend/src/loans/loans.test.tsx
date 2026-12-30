@@ -1,0 +1,628 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { CarDetail } from '../api/cars.ts'
+import type { LoanCar, LoanDetail, LoanSummary } from '../api/loans.ts'
+import App from '../App.tsx'
+import { addMonths, inOrder, interestPerDayCents } from '../domain/loans.ts'
+import { today } from '../format/date.ts'
+import { jsonResponse, makeCar, makeResults, sentBody, stubApi } from '../testing.ts'
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  window.history.replaceState(null, '', '/')
+})
+
+const loggedIn = () => jsonResponse(200, { email: 'owner@example.com' })
+const noExpenses = () =>
+  jsonResponse(200, {
+    expenses: [],
+    categories: [],
+    spent_cents: 0,
+    refunded_cents: 0,
+    total_cents: 0,
+  })
+
+const camry = makeCar({
+  stage: 'listed',
+  purchase_price_cents: 900000,
+  purchase_date: '2026-11-01',
+})
+const civic = makeCar({
+  id: 2,
+  make: 'Honda',
+  model: 'Civic',
+  stage: 'repair',
+  purchase_price_cents: 500000,
+  purchase_date: '2026-11-01',
+})
+
+function loanCar(car: CarDetail): LoanCar {
+  const { id, year, make, model, trim, stage } = car
+  return { id, year, make, model, trim, stage }
+}
+
+/** $10,000.00 at 7.30% for the Camry, with the December payment overdue. */
+function makeLoan(fields: Partial<LoanDetail> = {}): LoanDetail {
+  return {
+    id: 5,
+    lender: 'Westlake Floor Plan',
+    start_date: '2026-11-01',
+    principal_cents: 1000000,
+    apr_basis_points: 730,
+    term_months: 12,
+    monthly_payment_cents: 86500,
+    first_due_date: '2026-12-01',
+    fees_cents: 0,
+    notes: null,
+    created_at: '2026-11-01T15:00:00Z',
+    updated_at: '2026-11-01T15:00:00Z',
+    cars: [loanCar(camry)],
+    paid_cents: 0,
+    paid_principal_cents: 0,
+    paid_interest_cents: 0,
+    paid_overpaid_cents: 0,
+    balance_cents: 1000000,
+    payoff_cents: 1011600,
+    next_due: { date: '2027-01-01', amount_cents: 86500 },
+    overdue_cents: 86500,
+    progress_basis_points: 0,
+    shares: [
+      {
+        car: loanCar(camry),
+        principal_cents: 1000000,
+        fees_cents: 0,
+        balance_cents: 1000000,
+        payoff_cents: 1011600,
+        interest_cents: 11600,
+        paid_cents: 0,
+      },
+    ],
+    payments: [],
+    ...fields,
+  }
+}
+
+function listOf(...loans: LoanSummary[]) {
+  return {
+    loans,
+    owed_cents: loans.reduce((sum, loan) => sum + loan.payoff_cents, 0),
+    due_this_month_cents: 86500,
+    interest_paid_this_year_cents: 0,
+  }
+}
+
+function open(path: string) {
+  window.history.replaceState(null, '', path)
+  render(<App />)
+}
+
+const type = (label: string, value: string, within_: HTMLElement = document.body) => {
+  fireEvent.change(within(within_).getByLabelText(label), { target: { value } })
+}
+
+/** The last thing the toast said. */
+const toast = () => screen.getAllByRole('status').at(-1)?.textContent
+
+describe('adding a loan', () => {
+  it('for one car, from its page', async () => {
+    const loan = makeLoan()
+    const fetchMock = stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, camry),
+      'GET /api/cars/1/results': () => jsonResponse(200, makeResults()),
+      'GET /api/cars/1/expenses': noExpenses,
+      'GET /api/loans': () => jsonResponse(200, listOf()),
+      'GET /api/cars': () => jsonResponse(200, [camry, civic]),
+      'POST /api/loans': () => jsonResponse(201, loan),
+      'GET /api/loans/5': () => jsonResponse(200, loan),
+    })
+    open('/cars/1')
+
+    const section = await screen.findByRole('region', { name: 'Loan' })
+    expect(await within(section).findByText('No loan on this car.')).toBeDefined()
+    fireEvent.click(within(section).getByRole('link', { name: 'Add loan' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Add a loan' })).toBeDefined()
+    expect(window.location.search).toBe('?car=1')
+    expect(screen.getByLabelText('Car')).toHaveProperty('value', '1')
+    type('Lender', 'Westlake Floor Plan')
+    type('Amount borrowed', '10,000')
+    type('APR', '7.3')
+    type('Term in months', '12')
+    fireEvent.click(screen.getByRole('button', { name: 'Add loan' }))
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Westlake Floor Plan' }),
+    ).toBeDefined()
+    expect(window.location.pathname).toBe('/loans/5')
+    expect(sentBody(fetchMock, 'POST /api/loans')).toEqual({
+      lender: 'Westlake Floor Plan',
+      start_date: today(),
+      principal_cents: 1000000,
+      apr_basis_points: 730,
+      monthly_payment_cents: null,
+      term_months: 12,
+      first_due_date: addMonths(today(), 1),
+      fees_cents: 0,
+      notes: '',
+      shares: [{ car_id: 1, principal_cents: 1000000 }],
+    })
+  })
+
+  it('split over two cars', async () => {
+    const bidding = makeCar({ id: 3, make: 'Ford', model: 'Focus' })
+    const loan = makeLoan({ cars: [loanCar(camry), loanCar(civic)] })
+    const fetchMock = stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars': () => jsonResponse(200, [camry, civic, bidding]),
+      'POST /api/loans': () => jsonResponse(201, loan),
+      'GET /api/loans/5': () => jsonResponse(200, loan),
+    })
+    open('/loans/new')
+
+    const car = await screen.findByLabelText('Car')
+    // A car not bought cannot be in a loan.
+    expect(within(car).queryByRole('option', { name: /Focus/ })).toBeNull()
+    fireEvent.change(car, { target: { value: '1' } })
+    type('Lender', 'Westlake Floor Plan')
+    type('Amount borrowed', '15,000')
+    fireEvent.click(screen.getByRole('button', { name: 'Split it over more cars' }))
+    expect(screen.getByLabelText('Car 1')).toHaveProperty('value', '1')
+    expect(screen.getByLabelText('Part for car 1')).toHaveProperty('value', '15,000.00')
+    type('Part for car 1', '9,000')
+    fireEvent.change(screen.getByLabelText('Car 2'), { target: { value: '2' } })
+    type('Part for car 2', '5,000')
+    expect(screen.getByText(/\$1,000\.00 short of the amount borrowed/)).toBeDefined()
+    type('Part for car 2', '6,000')
+    expect(screen.getByText('The parts add up to the amount borrowed.')).toBeDefined()
+    type('Monthly payment', '1,300')
+    type('Term in months', '12')
+    fireEvent.click(screen.getByRole('button', { name: 'Add loan' }))
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Westlake Floor Plan' }),
+    ).toBeDefined()
+    expect(sentBody(fetchMock, 'POST /api/loans')).toMatchObject({
+      principal_cents: 1500000,
+      apr_basis_points: null,
+      monthly_payment_cents: 130000,
+      shares: [
+        { car_id: 1, principal_cents: 900000 },
+        { car_id: 2, principal_cents: 600000 },
+      ],
+    })
+  })
+})
+
+describe('the loans', () => {
+  it('lists overdue ones first, with what is owed and due', async () => {
+    const onTime = makeLoan({ id: 6, lender: 'Credit Union', overdue_cents: 0 })
+    const overdue = makeLoan()
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/loans': () => jsonResponse(200, listOf(onTime, overdue)),
+    })
+    open('/loans')
+
+    const links = await screen.findAllByRole('link', { name: /Floor Plan|Credit Union/ })
+    expect(links.map((link) => link.textContent)).toEqual([
+      expect.stringContaining('Overdue $865.00'),
+      expect.stringContaining('$865.00 due Jan 1, 2027'),
+    ])
+    expect(screen.getByText('Total owed').parentElement?.textContent).toContain('$20,232.00')
+    expect(screen.getByText(/Not every lender does this/)).toBeDefined()
+    expect(screen.getByText(/The lender’s statement is the final word/)).toBeDefined()
+  })
+
+  it('records a payment with what is due and today’s date filled in', async () => {
+    const loan = makeLoan()
+    const replies = {
+      'GET /api/auth/me': loggedIn,
+      'GET /api/loans/5': () => jsonResponse(200, loan),
+      'POST /api/loans/5/payments': () =>
+        jsonResponse(201, { id: 9, loan_id: 5, amount_cents: 86500, warning: null }),
+    }
+    const fetchMock = stubApi(replies)
+    open('/loans/5')
+
+    expect(await screen.findByText('Overdue: $865.00')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Record payment' }))
+    const sheet = screen.getByRole('dialog', { name: 'Record payment' })
+    expect(within(sheet).getByLabelText('Amount')).toHaveProperty('value', '865.00')
+    expect(within(sheet).getByLabelText('Date paid')).toHaveProperty('value', today())
+    // One car, so nothing to choose.
+    expect(within(sheet).queryByLabelText('For')).toBeNull()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Record payment' }))
+
+    await waitFor(() => {
+      expect(toast()).toBe('Recorded $865.00')
+    })
+    expect(sentBody(fetchMock, 'POST /api/loans/5/payments')).toEqual({
+      date: today(),
+      amount_cents: 86500,
+      car_id: null,
+      notes: '',
+    })
+  })
+
+  it('says so when a payment is above the payoff', async () => {
+    const loan = makeLoan({ overdue_cents: 0, next_due: null, payoff_cents: 0 })
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/loans/5': () => jsonResponse(200, loan),
+      'POST /api/loans/5/payments': () =>
+        jsonResponse(201, {
+          id: 9,
+          loan_id: 5,
+          amount_cents: 5000,
+          warning: 'This is more than the payoff amount on that date.',
+        }),
+    })
+    open('/loans/5')
+
+    expect(await screen.findByText('Paid off. Nothing more is due.')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Record payment' }))
+    const sheet = screen.getByRole('dialog', { name: 'Record payment' })
+    expect(within(sheet).getByLabelText('Amount')).toHaveProperty('value', '')
+    type('Amount', '50', sheet)
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Record payment' }))
+
+    await waitFor(() => {
+      expect(toast()).toBe('Recorded $50.00. This is more than the payoff amount on that date.')
+    })
+  })
+
+  it('shows on the car page what the loan costs a day', async () => {
+    const loan = makeLoan()
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, camry),
+      'GET /api/cars/1/results': () => jsonResponse(200, makeResults()),
+      'GET /api/cars/1/expenses': noExpenses,
+      'GET /api/loans': () => jsonResponse(200, listOf(loan)),
+      'GET /api/loans/5': () => jsonResponse(200, loan),
+    })
+    open('/cars/1')
+
+    const section = await screen.findByRole('region', { name: 'Loan' })
+    // $10,000.00 x 7.30% / 365 = $2.00 a day.
+    const row = await within(section).findByRole('link', { name: /Westlake/ })
+    expect(row.textContent).toContain('$2.00 a day in interest')
+    expect(row.textContent).toContain('$10,116.00')
+  })
+})
+
+describe('selling a car with a loan', () => {
+  const payoffsOn = (date: string, cents: number) => ({
+    date,
+    payoffs: [{ loan_id: 5, lender: 'Westlake Floor Plan', amount_cents: cents }],
+    total_cents: cents,
+  })
+  const url = (date: string) => `/api/cars/1/payoffs?date=${date}`
+
+  function sellingStubs() {
+    return {
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, camry),
+      'GET /api/cars/1/results': () => jsonResponse(200, makeResults()),
+      'GET /api/cars/1/expenses': noExpenses,
+      'GET /api/loans': () => jsonResponse(200, listOf(makeLoan())),
+      'GET /api/loans/5': () => jsonResponse(200, makeLoan()),
+      [`GET ${url(today())}`]: () => jsonResponse(200, payoffsOn(today(), 1011600)),
+    } as Record<string, () => Response | Promise<Response>>
+  }
+
+  const posted = (fetchMock: ReturnType<typeof stubApi>) =>
+    fetchMock.mock.calls.some(
+      ([path, init]) => path === '/api/cars/1/sale' && init?.method === 'POST',
+    )
+
+  it('saves no sale until the car’s loans are checked', async () => {
+    const replies = sellingStubs()
+    let answer: (response: Response) => void = () => undefined
+    replies[`GET ${url(today())}`] = () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve
+      })
+    replies['POST /api/cars/1/sale'] = () => jsonResponse(200, { ...camry, stage: 'sold' })
+    const fetchMock = stubApi(replies)
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as sold' }))
+    const sheet = screen.getByRole('dialog', { name: 'Mark as sold' })
+    type('Sale price', '15,000', sheet)
+
+    // In the place of the switch, while the check is slow.
+    expect(within(sheet).getByText('Checking this car’s loans…')).toBeDefined()
+    const button = within(sheet).getByRole('button', { name: 'Mark as sold' })
+    expect(button).toHaveProperty('disabled', true)
+    // Enter submits the form anyway, and is refused too.
+    const form = sheet.querySelector('form')
+    if (form) fireEvent.submit(form)
+    expect(await within(sheet).findByText(/loans are not checked yet/)).toBeDefined()
+    expect(posted(fetchMock)).toBe(false)
+
+    answer(jsonResponse(200, payoffsOn(today(), 1011600)))
+    const payOff = await within(sheet).findByLabelText('Pay off this car’s loan from the sale')
+    expect(payOff).toHaveProperty('checked', true)
+    expect(within(sheet).queryByText('Checking this car’s loans…')).toBeNull()
+    expect(button).toHaveProperty('disabled', false)
+    fireEvent.click(button)
+
+    await waitFor(() => {
+      expect(toast()).toBe('Marked as sold')
+    })
+    expect(sentBody(fetchMock, 'POST /api/cars/1/sale')).toMatchObject({ pay_off_loans: true })
+  })
+
+  it('says when the car’s loans could not be checked, and tries again', async () => {
+    const replies = sellingStubs()
+    replies[`GET ${url(today())}`] = () => jsonResponse(500, {})
+    replies['POST /api/cars/1/sale'] = () => jsonResponse(200, { ...camry, stage: 'sold' })
+    const fetchMock = stubApi(replies)
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as sold' }))
+    const sheet = screen.getByRole('dialog', { name: 'Mark as sold' })
+    type('Sale price', '15,000', sheet)
+
+    const alert = await within(sheet).findByRole('alert')
+    expect(alert.textContent).toContain('Could not check this car’s loans')
+    expect(within(sheet).getByRole('button', { name: 'Mark as sold' })).toHaveProperty(
+      'disabled',
+      true,
+    )
+    expect(within(sheet).queryByLabelText('Pay off this car’s loan from the sale')).toBeNull()
+
+    replies[`GET ${url(today())}`] = () => jsonResponse(200, payoffsOn(today(), 1011600))
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Try again' }))
+
+    expect(
+      await within(sheet).findByLabelText('Pay off this car’s loan from the sale'),
+    ).toHaveProperty('checked', true)
+    expect(within(sheet).queryByRole('alert')).toBeNull()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Mark as sold' }))
+    await waitFor(() => {
+      expect(toast()).toBe('Marked as sold')
+    })
+    expect(sentBody(fetchMock, 'POST /api/cars/1/sale')).toMatchObject({ pay_off_loans: true })
+  })
+
+  it('sells a car without a loan without asking about one', async () => {
+    const replies = sellingStubs()
+    replies[`GET ${url(today())}`] = () =>
+      jsonResponse(200, { date: today(), payoffs: [], total_cents: 0 })
+    replies['POST /api/cars/1/sale'] = () => jsonResponse(200, { ...camry, stage: 'sold' })
+    const fetchMock = stubApi(replies)
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as sold' }))
+    const sheet = screen.getByRole('dialog', { name: 'Mark as sold' })
+    type('Sale price', '15,000', sheet)
+    const button = within(sheet).getByRole('button', { name: 'Mark as sold' })
+    await waitFor(() => {
+      expect(button).toHaveProperty('disabled', false)
+    })
+
+    expect(within(sheet).queryByLabelText('Pay off this car’s loan from the sale')).toBeNull()
+    expect(within(sheet).queryByText(/Checking this car’s loans/)).toBeNull()
+    expect(within(sheet).queryByText(/Cash left/)).toBeNull()
+    fireEvent.click(button)
+    await waitFor(() => {
+      expect(toast()).toBe('Marked as sold')
+    })
+    expect(sentBody(fetchMock, 'POST /api/cars/1/sale')).toMatchObject({ pay_off_loans: false })
+  })
+
+  it('pays off the car’s share by default, with the cash left for the date on screen', async () => {
+    const replies = sellingStubs()
+    let answer: (response: Response) => void = () => undefined
+    replies[`GET ${url('2026-12-01')}`] = () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve
+      })
+    replies['POST /api/cars/1/sale'] = () => jsonResponse(200, { ...camry, stage: 'sold' })
+    const fetchMock = stubApi(replies)
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as sold' }))
+    const sheet = screen.getByRole('dialog', { name: 'Mark as sold' })
+    const payOff = await within(sheet).findByLabelText('Pay off this car’s loan from the sale')
+    expect(payOff).toHaveProperty('checked', true)
+    type('Sale price', '15,000', sheet)
+    expect(await within(sheet).findByText('Cash left $4,884.00')).toBeDefined()
+
+    // Another date: the old amount goes while the new one is worked out.
+    type('Sale date', '2026-12-01', sheet)
+    expect(await within(sheet).findByText('Working out the payoff on Dec 1, 2026…')).toBeDefined()
+    expect(within(sheet).queryByText(/Cash left/)).toBeNull()
+    answer(jsonResponse(200, payoffsOn('2026-12-01', 1006000)))
+    expect(await within(sheet).findByText('Cash left $4,940.00')).toBeDefined()
+    expect(
+      within(sheet).getByText('Payoff on Dec 1, 2026: $10,060.00 to Westlake Floor Plan.'),
+    ).toBeDefined()
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Mark as sold' }))
+    await waitFor(() => {
+      expect(toast()).toBe('Marked as sold')
+    })
+    expect(sentBody(fetchMock, 'POST /api/cars/1/sale')).toMatchObject({
+      sale_price_cents: 1500000,
+      sale_date: '2026-12-01',
+      pay_off_loans: true,
+    })
+  })
+
+  it('shows no amount when the payoff cannot be worked out, and can leave the loan open', async () => {
+    const replies = sellingStubs()
+    replies[`GET ${url('2026-12-01')}`] = () => jsonResponse(500, {})
+    replies['POST /api/cars/1/sale'] = () => jsonResponse(200, { ...camry, stage: 'sold' })
+    const fetchMock = stubApi(replies)
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as sold' }))
+    const sheet = screen.getByRole('dialog', { name: 'Mark as sold' })
+    type('Sale price', '15,000', sheet)
+    await within(sheet).findByText('Cash left $4,884.00')
+    type('Sale date', '2026-12-01', sheet)
+
+    expect(await within(sheet).findByText(/Could not work out the payoff/)).toBeDefined()
+    expect(within(sheet).queryByText(/Cash left/)).toBeNull()
+    expect(within(sheet).queryByText(/\$10,116\.00/)).toBeNull()
+
+    fireEvent.click(within(sheet).getByLabelText('Pay off this car’s loan from the sale'))
+    expect(within(sheet).getByText(/The loan stays open/)).toBeDefined()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Mark as sold' }))
+    await waitFor(() => {
+      expect(toast()).toBe('Marked as sold')
+    })
+    expect(sentBody(fetchMock, 'POST /api/cars/1/sale')).toMatchObject({ pay_off_loans: false })
+  })
+
+  const sold = makeCar({
+    ...camry,
+    stage: 'sold',
+    sale_price_cents: 1500000,
+    sale_date: '2026-12-20',
+  })
+  const soldResults = makeResults({
+    profit_cents: 400000,
+    return_basis_points: 4000,
+    money_tied_up_cents: null,
+    cash_left_cents: 488400,
+  })
+  const withPayoff = makeLoan({
+    payments: [
+      {
+        id: 9,
+        loan_id: 5,
+        date: '2026-12-20',
+        amount_cents: 1011600,
+        car_id: 1,
+        notes: null,
+        with_sale: true,
+        interest_cents: 11600,
+        principal_cents: 1000000,
+        overpaid_cents: 0,
+      },
+    ],
+  })
+
+  it('says which payoffs undoing the sale deletes', async () => {
+    const fetchMock = stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, sold),
+      'GET /api/cars/1/results': () => jsonResponse(200, soldResults),
+      'GET /api/cars/1/expenses': noExpenses,
+      'GET /api/loans': () => jsonResponse(200, listOf(withPayoff)),
+      'GET /api/loans/5': () => jsonResponse(200, withPayoff),
+      'DELETE /api/cars/1/sale': () =>
+        jsonResponse(200, {
+          ...camry,
+          deleted_payoffs: [{ loan_id: 5, lender: 'Westlake Floor Plan', amount_cents: 1011600 }],
+        }),
+    })
+    open('/cars/1')
+
+    const result = await screen.findByRole('region', { name: 'Result' })
+    expect(await within(result).findByText('$4,884.00')).toBeDefined()
+    fireEvent.click(within(result).getByRole('button', { name: 'Undo sale' }))
+    const dialog = screen.getByRole('dialog', { name: 'Undo this sale?' })
+    expect(
+      await within(dialog).findByText(
+        /recorded with the sale is deleted too: \$10,116\.00 to Westlake Floor Plan/,
+      ),
+    ).toBeDefined()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Undo sale' }))
+
+    await waitFor(() => {
+      expect(toast()).toBe(
+        'Sale undone. Deleted the loan payoff of $10,116.00 to Westlake Floor Plan.',
+      )
+    })
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true)
+  })
+
+  it('says what a new sale date did to the payoffs', async () => {
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, sold),
+      'GET /api/cars/1/results': () => jsonResponse(200, soldResults),
+      'GET /api/cars/1/expenses': noExpenses,
+      'GET /api/loans': () => jsonResponse(200, listOf(withPayoff)),
+      'GET /api/loans/5': () => jsonResponse(200, withPayoff),
+      'PATCH /api/cars/1/sale': () =>
+        jsonResponse(200, {
+          ...sold,
+          sale_date: '2026-12-18',
+          moved_payoffs: [
+            {
+              loan_id: 5,
+              lender: 'Westlake Floor Plan',
+              old_date: '2026-12-20',
+              old_amount_cents: 1011600,
+              new_date: '2026-12-18',
+              new_amount_cents: 1011200,
+            },
+          ],
+          deleted_payoffs: [],
+          kept_payoffs: [
+            { loan_id: 6, lender: 'Credit Union', date: '2026-12-21', amount_cents: 150000 },
+          ],
+        }),
+    })
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit sale' }))
+    const sheet = screen.getByRole('dialog', { name: 'Edit sale' })
+    // Editing a sale offers no new payoff.
+    expect(within(sheet).queryByLabelText(/Pay off/)).toBeNull()
+    type('Sale date', '2026-12-18', sheet)
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(toast()).toBe(
+        'Sale saved. Moved the Westlake Floor Plan payoff to Dec 18, 2026: $10,112.00, was ' +
+          '$10,116.00. Left the Credit Union payoff of $1,500.00 on Dec 21, 2026 as you changed it.',
+      )
+    })
+  })
+})
+
+describe('loan helpers', () => {
+  it.each([
+    [1_000_000, 730, 200],
+    // 1,825,000 / 3,650,000 is exactly half a cent, which rounds up.
+    [2_500, 730, 1],
+    [2_499, 730, 0],
+    [1_000_000, 0, 0],
+  ])('interest a day on %i at %i is %i cents', (principal, apr, cents) => {
+    expect(interestPerDayCents(principal, apr)).toBe(cents)
+  })
+
+  it.each([
+    ['2026-01-31', 1, '2026-02-28'],
+    ['2028-01-31', 1, '2028-02-29'],
+    ['2026-12-15', 1, '2027-01-15'],
+    ['2026-03-31', 13, '2027-04-30'],
+  ])('%s and %i months is %s', (date, months, result) => {
+    expect(addMonths(date, months)).toBe(result)
+  })
+
+  it('puts overdue loans first, then by the next due date, and finished ones last', () => {
+    const due = (id: number, date: string | null, overdue = 0) =>
+      makeLoan({
+        id,
+        overdue_cents: overdue,
+        next_due: date === null ? null : { date, amount_cents: 1 },
+      })
+    const order = inOrder([
+      due(1, null),
+      due(2, '2027-03-01'),
+      due(3, '2027-02-01'),
+      due(4, null, 500),
+      due(5, '2027-04-01', 100),
+    ]).map((loan) => loan.id)
+    expect(order).toEqual([4, 5, 3, 2, 1])
+  })
+})

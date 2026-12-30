@@ -1,11 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CarDetail } from '../api/cars.ts'
-import type { Results } from '../api/results.ts'
 import type { Expense, ExpenseList } from '../api/expenses.ts'
 import App from '../App.tsx'
 import { today } from '../format/date.ts'
-import { jsonResponse, stubApi } from '../testing.ts'
+import { jsonResponse, makeCar, makeResults, sentBody, stubApi } from '../testing.ts'
 
 afterEach(() => {
   cleanup()
@@ -14,67 +12,6 @@ afterEach(() => {
 })
 
 const loggedIn = () => jsonResponse(200, { email: 'owner@example.com' })
-
-function makeCar(fields: Partial<CarDetail> = {}): CarDetail {
-  const car: CarDetail = {
-    id: 1,
-    year: 2018,
-    make: 'Toyota',
-    model: 'Camry',
-    trim: null,
-    vin: null,
-    color: null,
-    mileage: null,
-    body_type: null,
-    title_type: null,
-    auction_source: null,
-    lot_number: null,
-    location: null,
-    link: null,
-    damage_notes: null,
-    notes: null,
-    stage: 'bidding',
-    stage_date: '2026-03-02',
-    auction_date: null,
-    max_bid_cents: 600000,
-    purchase_price_cents: null,
-    purchase_date: null,
-    asking_price_cents: null,
-    listed_date: null,
-    listed_where: null,
-    sale_price_cents: null,
-    sale_date: null,
-    buyer_name: null,
-    lost_sold_for_cents: null,
-    created_at: '2026-03-02T15:00:00Z',
-    updated_at: '2026-03-02T15:00:00Z',
-    stage_changes: [{ id: 1, stage: 'bidding', date: '2026-03-02' }],
-    ...fields,
-  }
-  return car
-}
-
-/** The results of a bought car: $9,000 paid and $1,000 of repairs, held 30 days. */
-function makeResults(fields: Partial<Results> = {}): Results {
-  return {
-    total_cost_cents: 1000000,
-    cost_groups: [
-      { group: 'purchase', total_cents: 900000 },
-      { group: 'auction_fees', total_cents: 0 },
-      { group: 'shipping', total_cents: 0 },
-      { group: 'repairs', total_cents: 100000 },
-      { group: 'selling', total_cents: 0 },
-      { group: 'other', total_cents: 0 },
-      { group: 'loan', total_cents: 0 },
-    ],
-    break_even_cents: 1000000,
-    days_held: 30,
-    profit_cents: null,
-    return_basis_points: null,
-    money_tied_up_cents: 1000000,
-    ...fields,
-  }
-}
 
 function makeExpense(fields: Partial<Expense> = {}): Expense {
   return {
@@ -115,16 +52,6 @@ function open(path: string) {
 
 const type = (label: string, value: string) => {
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
-}
-
-/** The JSON body sent with the request, such as "POST /api/cars". */
-function sentBody(fetchMock: ReturnType<typeof stubApi>, request: string): unknown {
-  const [method, path] = request.split(' ')
-  const calls = fetchMock.mock.calls.filter(
-    ([callPath, init]) => callPath === path && (init?.method ?? 'GET') === method,
-  )
-  const init = calls.at(-1)?.[1]
-  return JSON.parse(init?.body as string)
 }
 
 describe('adding a car', () => {
@@ -368,6 +295,9 @@ describe('selling a car', () => {
       'GET /api/cars/1': () => jsonResponse(200, listed),
       'GET /api/cars/1/results': () => jsonResponse(200, makeResults()),
       'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
+      // No loan on the car.
+      [`GET /api/cars/1/payoffs?date=${today()}`]: () =>
+        jsonResponse(200, { date: today(), payoffs: [], total_cents: 0 }),
       'POST /api/cars/1/sale': () => jsonResponse(200, sold),
     }
     const fetchMock = stubApi(replies)
@@ -418,6 +348,8 @@ describe('selling a car', () => {
       sale_date: today(),
       buyer_name: 'Sam Rivera',
       selling_fees_cents: 30000,
+      // No loan was offered to pay off.
+      pay_off_loans: false,
     })
   })
 

@@ -1,0 +1,63 @@
+/* The loan screens, and loan parts of other screens. */
+
+.loan-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.loan-due {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* Said in words too, so the color only repeats it. */
+.loan-overdue {
+  margin: 0;
+  color: var(--error);
+  font-weight: 700;
+}
+
+.loan-progress {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.loan-tag {
+  padding: 0.125rem 0.625rem;
+  border: 1px solid currentcolor;
+  border-radius: 1rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.loan-split {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.loan-split legend {
+  padding: 0 0.25rem;
+  font-weight: 600;
+}
+
+.loan-split__row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.loan-split .link-button {
+  align-self: start;
+}

@@ -92,14 +92,17 @@ export function SubmitButton({
   children,
   variant,
   onClick,
+  disabled = false,
 }: {
   children: string
   variant?: 'primary' | 'secondary'
   onClick?: () => void
+  /** While something the form needs is not ready. Pressing Enter still submits: check there too. */
+  disabled?: boolean
 }) {
   const { saving } = useContext(FormContext)
   return (
-    <Button type="submit" variant={variant} disabled={saving} onClick={onClick}>
+    <Button type="submit" variant={variant} disabled={saving || disabled} onClick={onClick}>
       {saving ? 'Saving…' : children}
     </Button>
   )
