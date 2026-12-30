@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Button } from './Button.tsx'
@@ -12,18 +12,28 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function ToastButton({ options }: { options?: ToastOptions }) {
+function ToastButton({
+  label = 'Delete',
+  message = 'Expense deleted',
+  options,
+}: {
+  label?: string
+  message?: string
+  options?: ToastOptions
+}) {
   const showToast = useToast()
   return (
     <Button
       onClick={() => {
-        showToast('Expense deleted', options)
+        showToast(message, options)
       }}
     >
-      Delete
+      {label}
     </Button>
   )
 }
+
+const WARNING = 'Payment saved. It is more than the payoff.'
 
 describe('toast', () => {
   it('goes away by itself', () => {
@@ -38,6 +48,63 @@ describe('toast', () => {
     expect(screen.getByRole('status').textContent).toBe('Expense deleted')
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
 
+    act(() => {
+      vi.advanceTimersByTime(5000)
+    })
+    expect(screen.getByRole('status').textContent).toBe('')
+  })
+
+  it('with Undo goes away by itself, later', () => {
+    vi.useFakeTimers()
+    render(
+      <ToastProvider>
+        <ToastButton options={{ onUndo: () => Promise.resolve() }} />
+      </ToastProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
+    act(() => {
+      vi.advanceTimersByTime(5000)
+    })
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDefined()
+    act(() => {
+      vi.advanceTimersByTime(5000)
+    })
+    expect(screen.getByRole('status').textContent).toBe('')
+  })
+
+  it('with a warning stays until it is closed', () => {
+    vi.useFakeTimers()
+    render(
+      <ToastProvider>
+        <ToastButton label="Save" message={WARNING} options={{ stays: true }} />
+      </ToastProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    act(() => {
+      vi.advanceTimersByTime(60_000)
+    })
+    const status = screen.getByRole('status')
+    expect(status.textContent).toContain(WARNING)
+
+    fireEvent.click(within(status).getByRole('button', { name: 'Close' }))
+    expect(status.textContent).toBe('')
+  })
+
+  it('with a warning is replaced by a new one', () => {
+    vi.useFakeTimers()
+    render(
+      <ToastProvider>
+        <ToastButton label="Save" message={WARNING} options={{ stays: true }} />
+        <ToastButton />
+      </ToastProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(screen.getByRole('status').textContent).toBe('Expense deleted')
     act(() => {
       vi.advanceTimersByTime(5000)
     })

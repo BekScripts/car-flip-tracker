@@ -187,6 +187,18 @@ function Overlays() {
       >
         Show toast with Undo
       </Button>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          showToast(
+            'Sale saved. $500.00 paid to Westlake Floor Plan after Dec 1, 2026 is now above the ' +
+              'payoff and counts as loan cost. Check the sale date.',
+            { stays: true },
+          )
+        }}
+      >
+        Show toast that stays
+      </Button>
       {open === 'sheet' && (
         <Sheet title="Add expense" onClose={close}>
           <ExampleForm />

@@ -101,8 +101,11 @@ const type = (label: string, value: string, within_: HTMLElement = document.body
   fireEvent.change(within(within_).getByLabelText(label), { target: { value } })
 }
 
-/** The last thing the toast said. */
-const toast = () => screen.getAllByRole('status').at(-1)?.textContent
+/** The last thing the toast said, without its buttons. */
+const toast = () =>
+  screen.getAllByRole('status').at(-1)?.querySelector('.toast__message')?.textContent
+/** Whether the toast stays until it is closed. */
+const toastStays = () => screen.queryByRole('button', { name: 'Close' }) !== null
 
 describe('adding a loan', () => {
   it('for one car, from its page', async () => {
@@ -470,6 +473,7 @@ describe('the loans', () => {
     await waitFor(() => {
       expect(toast()).toBe('Recorded $865.00')
     })
+    expect(toastStays()).toBe(false)
     expect(sentBody(fetchMock, 'POST /api/loans/5/payments')).toEqual({
       date: today(),
       amount_cents: 86500,
@@ -503,6 +507,7 @@ describe('the loans', () => {
     await waitFor(() => {
       expect(toast()).toBe('Recorded $50.00. This is more than the payoff amount on that date.')
     })
+    expect(toastStays()).toBe(true)
   })
 
   it('shows on the car page what the loan costs a day', async () => {
@@ -592,6 +597,7 @@ describe('selling a car with a loan', () => {
     await waitFor(() => {
       expect(toast()).toBe('Marked as sold')
     })
+    expect(toastStays()).toBe(false)
     expect(sentBody(fetchMock, 'POST /api/cars/1/sale')).toMatchObject({ pay_off_loans: true })
   })
 
@@ -814,12 +820,18 @@ describe('selling a car with a loan', () => {
     ).toBeDefined()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Undo sale' }))
 
+    const undone = 'Sale undone. Deleted the loan payoff of $10,116.00 to Westlake Floor Plan.'
     await waitFor(() => {
-      expect(toast()).toBe(
-        'Sale undone. Deleted the loan payoff of $10,116.00 to Westlake Floor Plan.',
-      )
+      expect(toast()).toBe(undone)
     })
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true)
+
+    // It stays on another screen, until it is closed.
+    fireEvent.click(screen.getByRole('link', { name: 'Loans' }))
+    expect(await screen.findByRole('heading', { name: 'Loans' })).toBeDefined()
+    expect(toast()).toBe(undone)
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(toast()).toBeUndefined()
   })
 
   it('says what a new sale date did to the payoffs', async () => {
@@ -866,6 +878,7 @@ describe('selling a car with a loan', () => {
           '$10,116.00. Left the Credit Union payoff of $1,500.00 on Dec 21, 2026 as you changed it.',
       )
     })
+    expect(toastStays()).toBe(true)
   })
 })
 
@@ -917,6 +930,7 @@ describe('a new sale date before a later payment', () => {
           'payoff and counts as loan cost. Check the sale date.',
       )
     })
+    expect(toastStays()).toBe(true)
   })
 })
 

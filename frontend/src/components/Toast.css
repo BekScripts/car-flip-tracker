@@ -29,7 +29,8 @@
   overflow-wrap: anywhere;
 }
 
-.toast__undo {
+.toast__undo,
+.toast__close {
   flex: none;
   min-width: 2.75rem;
   min-height: 2.75rem;
@@ -45,7 +46,8 @@
   cursor: pointer;
 }
 
-.toast__undo:focus-visible {
+.toast__undo:focus-visible,
+.toast__close:focus-visible {
   outline-color: currentcolor;
   outline-offset: -4px;
 }

@@ -51,7 +51,7 @@ export function SaleSheet({ car, onClose }: { car: CarDetail; onClose: () => voi
         deleted: updated.deleted_payoffs,
         kept: updated.kept_payoffs,
       })
-      showToast(changes ? `Sale saved. ${changes}` : 'Sale saved')
+      showToast(changes ? `Sale saved. ${changes}` : 'Sale saved', { stays: changes !== '' })
       return
     }
     if (!loansChecked) {
