@@ -52,7 +52,7 @@ export default function AddCarPage() {
     return (
       <>
         <PageHeader title="Add a car" back={back} />
-        <section className="section">
+        <section className="section car-form">
           <h2>Where is the car now?</h2>
           <List>
             {STARTS.map((start) => (
@@ -81,27 +81,29 @@ export default function AddCarPage() {
   return (
     <>
       <PageHeader title="Add a car" back={back} />
-      <div className="stage-choice">
-        <span>
-          Where it is now: <StageBadge stage={stage} />
-        </span>
-        <Button
-          variant="quiet"
-          onClick={() => {
-            setStage(null)
-          }}
-        >
-          Change
-        </Button>
+      <div className="car-form">
+        <div className="stage-choice">
+          <span>
+            Where it is now: <StageBadge stage={stage} />
+          </span>
+          <Button
+            variant="quiet"
+            onClick={() => {
+              setStage(null)
+            }}
+          >
+            Change
+          </Button>
+        </div>
+        <Form onSubmit={() => submit(stage)}>
+          <NameFields draft={draft} set={set} />
+          {stage === 'bidding' && <BiddingFields draft={draft} set={set} />}
+          {stage !== 'bidding' && <PurchaseFields draft={draft} set={set} />}
+          {stage === 'listed' && <ListingFields draft={draft} set={set} />}
+          {stage === 'sold' && <SaleFields draft={draft} set={set} />}
+          <SubmitButton>Add car</SubmitButton>
+        </Form>
       </div>
-      <Form onSubmit={() => submit(stage)}>
-        <NameFields draft={draft} set={set} />
-        {stage === 'bidding' && <BiddingFields draft={draft} set={set} />}
-        {stage !== 'bidding' && <PurchaseFields draft={draft} set={set} />}
-        {stage === 'listed' && <ListingFields draft={draft} set={set} />}
-        {stage === 'sold' && <SaleFields draft={draft} set={set} />}
-        <SubmitButton>Add car</SubmitButton>
-      </Form>
     </>
   )
 }

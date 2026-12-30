@@ -15,7 +15,7 @@ Contrast is WCAG 2.2, measured for each pair by [contrast.py](contrast.py) (run 
 | Text | `#16191d` | surface `#ffffff` / page `#f4f5f6` | 17.6 / 16.2 |
 | Secondary text | `#545e69` | surface / page / raised `#eceef0` | 6.6 / 6.1 / 5.7 |
 | Accent text, links | `#0d6470` | surface / page | 6.8 / 6.3 |
-| Main button label | `#ffffff` | accent `#0d6470` | 6.8 |
+| Main button label, and the name, count and mark of a chosen filter | `#ffffff` | accent `#0d6470` | 6.8 |
 | Delete button in a confirmation, and "over your max" label | `#ffffff` | loss fill `#b3261e` | 6.5 |
 | Profit | `#17703a` | surface / profit band `#e8f5ec` | 6.2 / 5.5 |
 | Loss | `#b3261e` | surface / loss band `#fdecea` | 6.5 / 5.7 |
@@ -33,7 +33,7 @@ Contrast is WCAG 2.2, measured for each pair by [contrast.py](contrast.py) (run 
 | Text | `#ebeef1` | surface `#171a1e` / page `#0f1114` | 15.0 / 16.2 |
 | Secondary text | `#a1aab4` | surface / page / raised `#20252a` | 7.4 / 8.0 / 6.6 |
 | Accent text, links | `#6fcfd9` | surface / page | 9.7 / 10.5 |
-| Main button label | `#ffffff` | accent `#137d8a` | 4.9 |
+| Main button label, and the name, count and mark of a chosen filter | `#ffffff` | accent `#137d8a` | 4.9 |
 | Delete button in a confirmation, and "over your max" label | `#ffffff` | loss fill `#b3261e` | 6.5 |
 | Profit | `#5fd08b` | surface / profit band `#10301d` | 9.1 / 7.4 |
 | Loss | `#ff8f86` | surface / loss band `#3a1715` | 7.9 / 7.3 |

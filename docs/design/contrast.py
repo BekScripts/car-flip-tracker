@@ -39,7 +39,7 @@ CHECKS = [
     ("muted", "surface", 4.5, "secondary text"), ("muted", "bg", 4.5, "secondary text on page"),
     ("muted", "raised", 4.5, "secondary text on raised"),
     ("accent-text", "surface", 4.5, "links and accent text"), ("accent-text", "bg", 4.5, "links on page"),
-    ("on-accent", "accent", 4.5, "primary button label"),
+    ("on-accent", "accent", 4.5, "primary button label, chosen filter's name, count and mark"),
     ("on-accent", "loss-fill", 4.5, "delete in a confirmation, over-the-max label"),
     ("profit", "surface", 4.5, "profit figures"), ("loss", "surface", 4.5, "loss figures"),
     ("warning", "surface", 4.5, "overdue text"), ("warning", "warning-bg", 4.5, "overdue on its band"),
