@@ -264,7 +264,9 @@ def update_sale(car_id: int, body: SaleUpdate, session: CurrentSession, db: Db) 
                     leave_out={payment.id for payment in to_move},
                 )
             }
-        check_payoff_date([payment.loan for payment in to_move], change.date)
+        # Without a payoff to move, the new date is any sale date, as when recording the sale.
+        if to_move:
+            check_payoff_date([payment.loan for payment in to_move], change.date)
         for payment in to_move:
             db.delete(payment)
             if payment.loan_id not in amounts:
