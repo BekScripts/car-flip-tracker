@@ -1,6 +1,6 @@
 from fastapi import Depends, FastAPI
 
-from app.api import auth, health
+from app.api import auth, cars, health
 from app.api.security import check_origin, require_login
 from app.config import Settings, get_settings
 
@@ -21,6 +21,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.middleware("http")(check_origin)
     app.include_router(health.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
+    app.include_router(cars.router, prefix="/api")
     return app
 
 
