@@ -26,7 +26,7 @@ def check_move(current: str, target: str) -> None:
     if current == Stage.LOST and target != Stage.BIDDING:
         raise MoveRefused("A lost car can only go back to bidding.")
     if target == Stage.BIDDING and current != Stage.LOST:
-        raise MoveRefused("A bought car cannot go back to bidding.")
+        raise MoveRefused("Undo the win to move a bought car back to bidding.")
 
 
 def field_problems(car: Car) -> dict[str, str]:

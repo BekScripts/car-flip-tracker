@@ -292,6 +292,116 @@ describe('the car page', () => {
     })
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
   })
+
+  it('undoes a mistaken win after naming the purchase it removes, then wins again', async () => {
+    const listed = makeCar({
+      stage: 'listed',
+      stage_date: '2026-03-10',
+      purchase_price_cents: 850000,
+      purchase_date: '2026-03-03',
+      listed_date: '2026-03-10',
+    })
+    const bidding = makeCar({
+      stage_date: today(),
+      stage_changes: [
+        { id: 1, stage: 'listed', date: '2026-03-10' },
+        { id: 2, stage: 'bidding', date: today() },
+      ],
+    })
+    const replies = {
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, listed),
+      'GET /api/cars/1/results': () => jsonResponse(200, makeResults()),
+      'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
+      'DELETE /api/cars/1/purchase': () => jsonResponse(200, bidding),
+    }
+    const fetchMock = stubApi(replies)
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo the win' }))
+    const dialog = screen.getByRole('dialog', { name: 'Undo the win?' })
+    expect(dialog.textContent).toContain(
+      'The car goes back to bidding. This removes its purchase price of $8,500.00, purchase date' +
+        ' of Mar 3, 2026 and listed date of Mar 10, 2026. Its other details stay, including the' +
+        ' max bid.',
+    )
+    replies['GET /api/cars/1'] = () => jsonResponse(200, bidding)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Undo the win' }))
+
+    expect(await screen.findByRole('button', { name: 'I won it' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Didn’t get it' })).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Undo the win' })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getAllByRole('status').at(-1)?.textContent).toBe('Win undone. Back to bidding.')
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'I won it' }))
+    expect(screen.getByRole('dialog', { name: 'I won it' })).toBeDefined()
+    expect(screen.getByLabelText('Winning bid')).toBeDefined()
+  })
+
+  it('names only the purchase of a car that was not listed', async () => {
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () =>
+        jsonResponse(
+          200,
+          makeCar({ stage: 'repair', purchase_price_cents: 850000, purchase_date: '2026-03-03' }),
+        ),
+      'GET /api/cars/1/results': () => jsonResponse(200, makeResults()),
+      'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
+    })
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo the win' }))
+
+    expect(screen.getByRole('dialog', { name: 'Undo the win?' }).textContent).toContain(
+      'This removes its purchase price of $8,500.00 and purchase date of Mar 3, 2026.',
+    )
+  })
+
+  it('says what is in the way of undoing a win, and changes nothing', async () => {
+    const refusal = 'This car has 2 expenses. Delete them first.'
+    const bought = makeCar({
+      stage: 'bought',
+      purchase_price_cents: 850000,
+      purchase_date: '2026-03-03',
+    })
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, bought),
+      'GET /api/cars/1/results': () => jsonResponse(200, makeResults()),
+      'GET /api/cars/1/expenses': () => jsonResponse(200, brakePads),
+      'DELETE /api/cars/1/purchase': () => jsonResponse(409, { detail: refusal }),
+    })
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo the win' }))
+    const dialog = screen.getByRole('dialog', { name: 'Undo the win?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Undo the win' }))
+
+    expect(await within(dialog).findByText(refusal)).toBeDefined()
+    expect(screen.getByRole('button', { name: 'It’s on its way' })).toBeDefined()
+  })
+
+  it('offers to undo a win only for a car won and not sold', async () => {
+    const replies = {
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, makeCar()),
+    }
+    stubApi(replies)
+    open('/cars/1')
+
+    expect(await screen.findByRole('button', { name: 'I won it' })).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Undo the win' })).toBeNull()
+
+    cleanup()
+    replies['GET /api/cars/1'] = () => jsonResponse(200, makeCar({ stage: 'lost' }))
+    open('/cars/1')
+
+    expect(await screen.findByRole('button', { name: 'Bid on it again' })).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Undo the win' })).toBeNull()
+  })
 })
 
 describe('selling a car', () => {

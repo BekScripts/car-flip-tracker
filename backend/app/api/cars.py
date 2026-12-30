@@ -332,6 +332,49 @@ def move_car(car_id: int, body: StageMove, session: CurrentSession, db: Db) -> C
     return CarDetailResponse.model_validate(car)
 
 
+@router.delete("/{car_id}/purchase")
+def undo_win(car_id: int, session: CurrentSession, db: Db) -> CarDetailResponse:
+    """Move a car won by mistake back to bidding, and clear its purchase and listed date.
+
+    The rest of its details stay, including the maximum bid. Refused while the car has expenses
+    or is in a loan, because a car in bidding has neither.
+    """
+    car = get_owned_or_404(db, Car, car_id, session.user_id)
+    if car.stage == Stage.SOLD:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This car is sold. Undo the sale first, then the win."
+        )
+    if car.stage not in cars.WORKING_STAGES:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"A car in {car.stage} was not won, so there is no win to undo.",
+        )
+    # Everything in the way at once, so the screen does not reveal them one by one.
+    refusals = [
+        refusal for refusal in [expenses_refusal(car), deletion_refusal(db, car)] if refusal
+    ]
+    if refusals:
+        raise HTTPException(status.HTTP_409_CONFLICT, " ".join(refusals))
+
+    car.stage_changes.append(StageChange(stage=Stage.BIDDING, date=dates.today()))
+    car.stage = Stage.BIDDING
+    car.purchase_price_cents = car.purchase_date = car.listed_date = None
+    refuse(cars.field_problems(car))
+    commit(db)
+    db.refresh(car, ["stage_changes"])
+    return CarDetailResponse.model_validate(car)
+
+
+def expenses_refusal(car: Car) -> str | None:
+    """Expenses belong to a bought car, so they are deleted before its win is undone."""
+    count = len(car.expenses)
+    if count == 0:
+        return None
+    if count == 1:
+        return "This car has 1 expense. Delete it first."
+    return f"This car has {count} expenses. Delete them first."
+
+
 @router.get("/{car_id}/deletion")
 def preview_deletion(car_id: int, session: CurrentSession, db: Db) -> DeletionResponse:
     """What deleting the car would delete with it, so the screen can warn first."""
