@@ -5,6 +5,7 @@ Import models from here, so that every table is registered before it is used.
 
 from app.models.bids import BidDefaults, BidEstimate
 from app.models.cars import PURCHASED_STAGES, VIN_PATTERN, Car, Stage, StageChange, TitleType
+from app.models.dealer import DealerLicense
 from app.models.expenses import Expense, ExpenseCategory
 from app.models.loans import Loan, LoanPayment, LoanShare
 from app.models.overhead import Overhead, OverheadAmountChange, OverheadCategory, Repeat
@@ -16,6 +17,7 @@ __all__ = [
     "BidDefaults",
     "BidEstimate",
     "Car",
+    "DealerLicense",
     "Expense",
     "ExpenseCategory",
     "Loan",
