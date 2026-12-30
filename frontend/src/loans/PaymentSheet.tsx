@@ -101,8 +101,8 @@ export function PaymentSheet({
         )}
         {payment?.with_sale && (
           <p className="loan-note">
-            Recorded with the car’s sale. If you change its date or amount, such as to the lender’s
-            figure, a new sale date leaves it as it is.
+            Recorded with the car’s sale. If you change its date or amount, such as to the
+            lender’s figure, a new sale date leaves it as it is.
           </p>
         )}
         <TextField label="Notes" name="notes" value={draft.notes} onChange={set('notes')} />
