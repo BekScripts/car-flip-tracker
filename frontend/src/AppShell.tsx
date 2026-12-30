@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { Link, Route, Switch, useLocation } from 'wouter'
 import { ButtonLink } from './components/Button.tsx'
+import { Icon } from './components/Icon.tsx'
 import { PageHeader } from './components/PageHeader.tsx'
 import { EmptyState, LoadingState } from './components/States.tsx'
 import { SCREENS, TABS } from './screens.ts'
@@ -46,9 +47,7 @@ function TabBar() {
           const current = location === path || (path !== '/' && location.startsWith(`${path}/`))
           return (
             <Link key={path} to={path} className="tab" aria-current={current ? 'page' : undefined}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d={icon} />
-              </svg>
+              <Icon path={icon} />
               {label}
             </Link>
           )

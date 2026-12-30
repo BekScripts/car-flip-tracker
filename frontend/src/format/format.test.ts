@@ -33,13 +33,53 @@ describe('parseMoney', () => {
   })
 })
 
+describe('the minus sign', () => {
+  it('is the true minus, joined to the amount so no line breaks between them', () => {
+    // U+2060, the word joiner: a browser may otherwise break between − and $.
+    expect(formatMoney(-300)).toBe('\u2212\u2060$3.00')
+    expect(formatMoney(-8799900)).toBe('\u2212\u2060$87,999.00')
+    expect(formatProfit(-300)).toBe('\u2212\u2060$3.00')
+    expect(formatProfit(-8799900)).toBe('\u2212\u2060$87,999.00')
+    expect(formatPercent(-350)).toBe('\u22123.5%')
+  })
+
+  it('leaves amounts that are not negative as they were', () => {
+    expect(formatMoney(8799900)).toBe('$87,999.00')
+    expect(formatProfit(8799900)).toBe('+$87,999.00')
+    expect(formatProfit(0)).toBe('$0.00')
+  })
+
+  it.each([
+    ['\u2212\u2060$87,999.00', -8799900],
+    ['  \u2212\u2060$3.00 ', -300],
+    ['$87,999.00', 8799900],
+  ])('reads %j, as copied from the app and pasted', (pasted, cents) => {
+    expect(parseMoney(pasted)).toBe(cents)
+  })
+
+  it('reads back every negative amount it shows', () => {
+    for (const cents of [-5, -300, -8799900, -123456789012]) {
+      expect(parseMoney(formatMoney(cents))).toBe(cents)
+      expect(parseMoney(formatProfit(cents))).toBe(cents)
+    }
+  })
+
+  it.each([
+    ['-$3', '-3.5%'],
+    ['\u2212$3', '\u22123.5%'],
+  ])('may be typed as %j or %j', (money, percent) => {
+    expect(parseMoney(money)).toBe(-300)
+    expect(parsePercent(percent)).toBe(-350)
+  })
+})
+
 describe('formatMoney', () => {
   it.each([
     [0, '$0.00'],
     [5, '$0.05'],
     [125050, '$1,250.50'],
-    [-300, '-$3.00'],
-    [-5, '-$0.05'],
+    [-300, '−\u2060$3.00'],
+    [-5, '−\u2060$0.05'],
     [123456789012, '$1,234,567,890.12'],
     [Number.MAX_SAFE_INTEGER, '$90,071,992,547,409.91'],
   ])('shows %i', (cents, text) => {
@@ -55,7 +95,7 @@ describe('formatMoney', () => {
 describe('formatProfit', () => {
   it.each([
     [125050, '+$1,250.50'],
-    [-30000, '-$300.00'],
+    [-30000, '−\u2060$300.00'],
     [0, '$0.00'],
   ])('shows %i with its sign', (cents, text) => {
     expect(formatProfit(cents)).toBe(text)
@@ -95,7 +135,7 @@ describe('percentages', () => {
     [10000, '100%'],
     [5, '0.05%'],
     [0, '0%'],
-    [-1234, '-12.34%'],
+    [-1234, '−12.34%'],
   ])('shows %i', (basisPoints, text) => {
     expect(formatPercent(basisPoints)).toBe(text)
   })

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LoadedState } from '../components/States.tsx'
 import { jsonResponse, stubApi } from '../testing.ts'
-import { ApiError, getJson, sendJson } from './client.ts'
+import { ApiError, describeError, getJson, sendJson } from './client.ts'
 import { save, useLoad } from './data.ts'
 
 afterEach(() => {
@@ -95,6 +95,38 @@ describe('useLoad and save', () => {
   })
 })
 
+describe('describeError', () => {
+  // Without "try again": a save that timed out may have worked, so saving again could record it twice.
+  it.each([
+    [
+      'no connection',
+      new TypeError('Failed to fetch'),
+      'Could not reach the server. Check the connection.',
+    ],
+    [
+      'too slow',
+      new DOMException('signal timed out', 'TimeoutError'),
+      'The server did not respond in time.',
+    ],
+    [
+      'an unexpected answer',
+      new ApiError(jsonResponse(503, {})),
+      'The server had a problem (HTTP 503).',
+    ],
+  ])('says %s in plain words', (_, error, message) => {
+    expect(describeError(error)).toBe(message)
+    expect(message).not.toMatch(/API|try again/i)
+  })
+
+  it('gives the real HTTP status of a failed save', async () => {
+    stubApi({ 'POST /api/cars': () => jsonResponse(500, { detail: 'Traceback …' }) })
+
+    const saving = sendJson('POST', '/api/cars', { make: 'Ford' })
+
+    await expect(saving).rejects.toThrow('The server had a problem (HTTP 500).')
+  })
+})
+
 describe('ApiError', () => {
   it('reads the detail of a refused request', () => {
     const error = new ApiError(jsonResponse(409, {}), { detail: 'This car is already sold' })
@@ -106,7 +138,7 @@ describe('ApiError', () => {
   it('does not show the detail of a server error', () => {
     const error = new ApiError(jsonResponse(500, {}), { detail: 'Traceback …' })
 
-    expect(error.message).toBe('Unexpected response from API (HTTP 500)')
+    expect(error.message).toBe('The server had a problem (HTTP 500).')
   })
 
   it('reads validation errors by field, keeping the first of each', () => {

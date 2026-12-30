@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Loaded } from '../api/data.ts'
 import { Button } from './Button.tsx'
+import { Icon } from './Icon.tsx'
 import './States.css'
 
 export function LoadingState({ label = 'Loading…' }: { label?: string }) {
@@ -43,12 +44,15 @@ export function ErrorState({
 }) {
   return (
     <>
-      <div className="card card--error" role="alert">
-        {title !== undefined && <strong>{title}</strong>}
-        <p>{message}</p>
+      <div className="card card--error card--icon" role="alert">
+        <Icon name="warning" />
+        <div>
+          {title !== undefined && <strong>{title}</strong>}
+          <p>{message}</p>
+        </div>
       </div>
       {onRetry && (
-        <Button variant="secondary" onClick={onRetry}>
+        <Button variant="secondary" icon="retry" onClick={onRetry}>
           Try again
         </Button>
       )}

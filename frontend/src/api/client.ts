@@ -12,7 +12,7 @@ export class ApiError extends Error {
     super(
       typeof detail === 'string' && response.status < 500
         ? detail
-        : `Unexpected response from API (HTTP ${String(response.status)})`,
+        : `The server had a problem (HTTP ${String(response.status)}).`,
     )
     this.name = 'ApiError'
     this.status = response.status
@@ -87,11 +87,15 @@ export function sendJson(
   })
 }
 
+/**
+ * In plain words, without "try again": these also show after saving, and a save that timed out may
+ * have worked, so saving again could record it twice.
+ */
 export function describeError(error: unknown): string {
   if (error instanceof DOMException && error.name === 'TimeoutError') {
-    return 'The API did not respond in time.'
+    return 'The server did not respond in time.'
   }
-  if (error instanceof TypeError) return 'Could not reach the API.'
+  if (error instanceof TypeError) return 'Could not reach the server. Check the connection.'
   if (error instanceof Error) return error.message
   return 'Something went wrong.'
 }

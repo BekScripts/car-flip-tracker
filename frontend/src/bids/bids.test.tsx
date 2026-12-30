@@ -259,7 +259,7 @@ describe('only answers for what is on screen', () => {
     expect(screen.queryByText(/below your max/)).toBeNull()
     const error = await screen.findByRole('alert')
     expect(error.textContent).toContain('Could not work it out')
-    expect(error.textContent).toContain('Could not reach the API.')
+    expect(error.textContent).toContain('Could not reach the server. Check the connection.')
     expect(screen.queryByText(/below your max|Over your max/)).toBeNull()
 
     replies['POST /api/bid-calculation'] = () => jsonResponse(200, atBid(900_000, -30_000))

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Car } from '../api/cars.ts'
 import type { LoanInput } from '../api/loans.ts'
+import { Button } from '../components/Button.tsx'
 import {
   DateField,
   MoneyField,
@@ -100,15 +101,14 @@ export function LoanForm({
                 required
               />
               {shares.length > (editing ? 1 : 2) && (
-                <button
-                  type="button"
-                  className="link-button"
+                <Button
+                  variant="quiet"
                   onClick={() => {
                     setShares((previous) => previous.filter((_, i) => i !== index))
                   }}
                 >
                   Remove car {index + 1}
-                </button>
+                </Button>
               )}
             </div>
           ))}
@@ -122,22 +122,20 @@ export function LoanForm({
                   )} ${shared < draft.principal_cents ? 'short of' : 'more than'} the amount ` +
                   'borrowed.'}
           </p>
-          <button
-            type="button"
-            className="link-button"
+          <Button
+            variant="quiet"
             onClick={() => {
               setShares((previous) => [...previous, { car_id: null, principal_cents: null }])
             }}
           >
             Add another car
-          </button>
+          </Button>
         </fieldset>
       ) : (
         <>
           {carField(0, 'Car')}
-          <button
-            type="button"
-            className="link-button"
+          <Button
+            variant="quiet"
             onClick={() => {
               setSplit(true)
               setShares((previous) => [
@@ -147,7 +145,7 @@ export function LoanForm({
             }}
           >
             Split it over more cars
-          </button>
+          </Button>
         </>
       )}
       <PercentField
@@ -241,9 +239,9 @@ function PaymentFromBefore({
         This is still the monthly payment from before you changed the {what}. Keep it if it is the
         lender’s figure, or work it out again from the new terms.
       </p>
-      <button type="button" className="link-button" onClick={onWorkOut}>
+      <Button variant="quiet" onClick={onWorkOut}>
         Work out the monthly payment again
-      </button>
+      </Button>
     </div>
   )
 }

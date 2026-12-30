@@ -46,12 +46,6 @@
   gap: 0.25rem 0.5rem;
 }
 
-.car-row__price-label {
-  display: block;
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-
 .stage-choice,
 .car-summary__stage {
   display: flex;
@@ -82,7 +76,7 @@
   white-space: pre-line;
 }
 
-.next-step .link-button {
+.next-step .button--quiet {
   align-self: center;
 }
 

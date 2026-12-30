@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client.ts'
+import { formatMoney } from '../format/money.ts'
 import { jsonResponse } from '../testing.ts'
 import { MoneyField, PercentField, TextField } from './fields.tsx'
 import { Form, SubmitButton } from './Form.tsx'
@@ -58,6 +59,14 @@ describe('MoneyField', () => {
     expect(amountInput().value).toBe('1,250.50')
   })
 
+  it('reads an amount copied from the app and pasted', () => {
+    const onAmount = vi.fn()
+    render(<ExpenseForm onSubmit={() => Promise.resolve()} onAmount={onAmount} />)
+
+    type(amountInput(), formatMoney(8799900))
+    expect(onAmount).toHaveBeenLastCalledWith(8799900)
+  })
+
   it('shows a percentage from basis points', () => {
     render(<ExpenseForm onSubmit={() => Promise.resolve()} />)
 
@@ -78,6 +87,16 @@ describe('MoneyField', () => {
     expect(amountInput().getAttribute('aria-invalid')).toBe('true')
     expect(document.activeElement).toBe(amountInput())
     expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  // A money field takes no negative amount, as before, whether typed with either sign or pasted.
+  it.each(['\u22125', formatMoney(-500)])('refuses %j like any negative amount', (text) => {
+    const onAmount = vi.fn()
+    render(<ExpenseForm onSubmit={() => Promise.resolve()} onAmount={onAmount} />)
+
+    type(amountInput(), text)
+    expect(onAmount).toHaveBeenLastCalledWith(null)
+    expect(amountInput().validationMessage).toBe('Enter an amount like 1,250.50')
   })
 })
 
@@ -127,7 +146,7 @@ describe('Form', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('Not saved')
-    expect(alert.textContent).toContain('Could not reach the API.')
+    expect(alert.textContent).toContain('Could not reach the server. Check the connection.')
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await vi.waitFor(() => {

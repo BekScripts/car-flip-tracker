@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useLocation } from 'wouter'
 import { createCar } from '../api/cars.ts'
 import { save } from '../api/data.ts'
+import { Button } from '../components/Button.tsx'
 import { Form, SubmitButton } from '../components/Form.tsx'
 import { List, ListRow } from '../components/List.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
@@ -84,15 +85,14 @@ export default function AddCarPage() {
         <span>
           Where it is now: <StageBadge stage={stage} />
         </span>
-        <button
-          type="button"
-          className="link-button"
+        <Button
+          variant="quiet"
           onClick={() => {
             setStage(null)
           }}
         >
           Change
-        </button>
+        </Button>
       </div>
       <Form onSubmit={() => submit(stage)}>
         <NameFields draft={draft} set={set} />

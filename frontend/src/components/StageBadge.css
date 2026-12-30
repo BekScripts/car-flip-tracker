@@ -1,15 +1,22 @@
-/* The stage's name says it. The mark at the start and the tint only repeat it. */
+/* The stage's name says it. The bar before it only repeats it. */
 .stage-badge {
   --stage-color: var(--control);
-  display: inline-block;
-  padding: 0.125rem 0.625rem;
-  border-inline-start: 3px solid var(--stage-color);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--stage-color) 14%, var(--surface));
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
   color: var(--text);
   font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.stage-badge::before {
+  content: '';
+  flex: none;
+  width: 3px;
+  height: 0.875rem;
+  border-radius: 2px;
+  background: var(--stage-color);
 }
 
 .stage-badge--bidding {

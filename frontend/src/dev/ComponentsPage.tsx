@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { Loaded } from '../api/data.ts'
 import { ApiError } from '../api/client.ts'
+import { AlertRow } from '../components/AlertRow.tsx'
 import { Bars } from '../components/Bars.tsx'
 import { Button, ButtonLink } from '../components/Button.tsx'
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
@@ -14,18 +15,22 @@ import {
   TextField,
 } from '../components/fields.tsx'
 import { Form, SubmitButton } from '../components/Form.tsx'
+import { Icon } from '../components/Icon.tsx'
+import { ICONS, type IconName } from '../components/icons.ts'
+import { Ledger, LedgerRow } from '../components/Ledger.tsx'
 import { List, ListRow } from '../components/List.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { Profit } from '../components/Profit.tsx'
 import { Sheet } from '../components/Sheet.tsx'
 import { StageBadge } from '../components/StageBadge.tsx'
-import { Stat, StatGroup } from '../components/Stat.tsx'
+import { Figure, Stat, StatGroup } from '../components/Stat.tsx'
 import { EmptyState, ErrorState, LoadedState, LoadingState } from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
 import { STAGES, type Stage } from '../domain/stages.ts'
 import { formatDate } from '../format/date.ts'
 import { formatMoney } from '../format/money.ts'
 import { formatPercent } from '../format/percent.ts'
+import { TABS } from '../screens.ts'
 import { COLOR_TOKENS, TYPE_SIZES } from './tokens.ts'
 
 const stages = Object.keys(STAGES) as Stage[]
@@ -81,6 +86,29 @@ export default function ComponentsPage() {
         </ul>
       </Example>
 
+      <Example title="Icons">
+        <ul aria-label="Icons" style={iconGrid}>
+          {TABS.map(({ label, icon }) => (
+            <li key={label} style={iconCell}>
+              <Icon path={icon} />
+              {label} tab
+            </li>
+          ))}
+          {(Object.keys(ICONS) as IconName[]).map((name) => (
+            <li key={name} style={iconCell}>
+              <Icon name={name} />
+              {name}
+            </li>
+          ))}
+        </ul>
+      </Example>
+
+      <Example title="Figure">
+        <Figure label="Money tied up" cents={2794750} note="Your own cash in 3 unsold cars" />
+        <Figure label="A loss" cents={-65000} />
+        <Figure label="A very large amount" cents={123456789012} />
+      </Example>
+
       <Example title="Stats">
         <StatGroup>
           <Stat label="Money tied up" value={formatMoney(1845050)} note="In 3 cars" />
@@ -89,6 +117,50 @@ export default function ComponentsPage() {
           <Stat label="Loss" value={<Profit cents={-30000} />} />
           <Stat label="A very large amount" value={formatMoney(123456789012)} />
         </StatGroup>
+        <Stat label="A stat on its own" value={formatMoney(1234567)} note="Stays a panel" />
+      </Example>
+
+      <Example title="Ledger">
+        <Ledger total={{ label: 'Total cost so far', value: formatMoney(123657289) }}>
+          <LedgerRow label="Purchase price">{formatMoney(123456789)}</LedgerRow>
+          <LedgerRow label="Shipping">{formatMoney(65000)}</LedgerRow>
+          <LedgerRow label="Refunds, including parts sold off the car">
+            {formatMoney(-4500)}
+          </LedgerRow>
+          <LedgerRow label="Left out, because it has no value">{null}</LedgerRow>
+          <LedgerRow label="Loan cost">{formatMoney(140000)}</LedgerRow>
+        </Ledger>
+        <Ledger>
+          <LedgerRow label="Result">
+            <Profit cents={-65000} word />
+          </LedgerRow>
+          <LedgerRow label="Return">{formatPercent(-812)}</LedgerRow>
+        </Ledger>
+      </Example>
+
+      <Example title="Alert row">
+        <AlertRow
+          to="/dev/components"
+          title="Overdue loan payment"
+          detail="Westlake Floor Plan"
+          amount={formatMoney(213238)}
+        />
+        <AlertRow
+          to="/dev/components"
+          title="Overdue loan payment"
+          detail="A lender with a very long name, for 2016 Ford F-150 SuperCrew Lariat"
+          amount={formatMoney(123456789)}
+        />
+      </Example>
+
+      <Example title="Profit">
+        <p style={{ margin: 0 }}>
+          <Profit cents={283500} /> · <Profit cents={-65000} /> · <Profit cents={0} />
+        </p>
+        <p style={{ margin: 0 }}>
+          <Profit cents={283500} word /> · <Profit cents={-65000} word /> ·{' '}
+          <Profit cents={0} word />
+        </p>
       </Example>
 
       <Example title="Bars">
@@ -112,6 +184,17 @@ export default function ComponentsPage() {
             note={<StageBadge stage="repair" />}
           />
           <ListRow
+            to="/dev/components"
+            title="2016 Ford F-150 SuperCrew Lariat 4x4 5.5 ft Box FX4 Off-Road Sport Appearance Package, which opens the car and keeps to two lines"
+            subtitle={
+              <>
+                <StageBadge stage="listed" /> 3 days in this stage
+              </>
+            }
+            valueLabel="Asking"
+            value={formatMoney(135000000)}
+          />
+          <ListRow
             onClick={() => undefined}
             title="2014 Ford F-150 SuperCrew Lariat with a very long name that has to wrap"
             subtitle={`Sold ${formatDate('2026-12-29')}`}
@@ -119,6 +202,11 @@ export default function ComponentsPage() {
             note={<StageBadge stage="sold" />}
           />
           <ListRow title="Loan rate" subtitle="Only information" value={formatPercent(725)} />
+          <ListRow
+            title="A note that opens nothing is never cut: the whole of it shows, however long, because there is nowhere else to read the rest of it."
+            valueLabel="Paid"
+            value={formatMoney(1234567)}
+          />
         </List>
       </Example>
 
@@ -131,12 +219,19 @@ export default function ComponentsPage() {
       </Example>
 
       <Example title="Buttons">
-        <Button>Primary</Button>
-        <Button variant="secondary">Secondary</Button>
-        <Button variant="danger">Danger</Button>
+        <Button icon="plus">Primary</Button>
+        <Button variant="secondary" icon="edit">
+          Secondary
+        </Button>
+        <Button variant="quiet">Quiet</Button>
+        <Button variant="danger">Danger, outside a confirmation</Button>
+        <Button variant="danger-filled">Danger, the delete in a confirmation</Button>
         <Button disabled>Disabled</Button>
         <ButtonLink to="/" variant="secondary">
           Link to Home
+        </ButtonLink>
+        <ButtonLink to="/bid" variant="quiet" icon="gavel">
+          Bid calculator
         </ButtonLink>
       </Example>
 
@@ -155,7 +250,7 @@ export default function ComponentsPage() {
         </EmptyState>
         <ErrorState
           title="Could not load"
-          message="Could not reach the API."
+          message="Could not reach the server. Check the connection."
           onRetry={() => undefined}
         />
         <LoadedState result={staleResult}>
@@ -168,10 +263,21 @@ export default function ComponentsPage() {
 
 const staleResult: Loaded<string> = {
   data: 'Data that loaded before stays when loading it again fails.',
-  error: 'The API did not respond in time.',
+  error: 'The server did not respond in time.',
   loading: false,
   reload: () => undefined,
 }
+
+const iconGrid = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(9rem, 1fr))',
+  gap: '0.5rem',
+  margin: 0,
+  padding: 0,
+  listStyle: 'none',
+} as const
+
+const iconCell = { display: 'flex', alignItems: 'center', gap: '0.5rem' } as const
 
 function Example({ title, children }: { title: string; children: ReactNode }) {
   return (

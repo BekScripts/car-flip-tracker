@@ -129,14 +129,14 @@ describe('the home screen', () => {
     })
 
     expect(await screen.findByText('Profit 2026')).toBeDefined()
-    expect(stat('Profit 2026')).toBe('Profit 2026-$425.00')
+    expect(stat('Profit 2026')).toBe('Profit 2026−\u2060$425.00')
     expect(stat('Cars sold 2026')).toBe('Cars sold 20262')
-    expect(stat('Average profit per car')).toBe('Average profit per car-$212.50')
+    expect(stat('Average profit per car')).toBe('Average profit per car−\u2060$212.50')
     expect(stat('Average days held')).toBe('Average days held52')
 
     const sold = within(screen.getByRole('region', { name: 'Recently sold' })).getAllByRole('link')
     expect(sold.map((link) => link.textContent)).toEqual([
-      '2018 Toyota CamrySold May 15, 2026-$825.00',
+      '2018 Toyota CamrySold May 15, 2026−\u2060$825.00',
       '2018 Honda CamrySold Apr 2, 2026+$400.00',
     ])
     expect(sold[0]?.getAttribute('href')).toBe('/cars/4')

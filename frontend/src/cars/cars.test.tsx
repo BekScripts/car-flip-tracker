@@ -537,7 +537,7 @@ describe('selling a car', () => {
     expect(within(sheet).queryByLabelText('Selling fees')).toBeNull()
     type('Sale price', '9,500')
     await waitFor(() => {
-      expect(estimate(sheet)).toBe('Loss -$500.00, return -5%on a total cost of $10,000.00')
+      expect(estimate(sheet)).toBe('Loss −\u2060$500.00, return −5%on a total cost of $10,000.00')
     })
 
     replies['GET /api/cars/1'] = () => jsonResponse(200, { ...sold, sale_price_cents: 950000 })
@@ -549,9 +549,9 @@ describe('selling a car', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
 
     await waitFor(() => {
-      expect(results().textContent).toContain('Loss-$500.00')
+      expect(results().textContent).toContain('Loss−\u2060$500.00')
     })
-    expect(results().textContent).toContain('Return-5%')
+    expect(results().textContent).toContain('Return−5%')
     expect(sentBody(fetchMock, 'PATCH /api/cars/1/sale')).toEqual({
       sale_price_cents: 950000,
       sale_date: '2026-12-01',
@@ -731,7 +731,7 @@ describe('the costs of a car', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
 
     const row = await screen.findByRole('button', { name: /Old alternator/ })
-    expect(row.textContent).toContain('-$20.00')
+    expect(row.textContent).toContain('−\u2060$20.00')
     expect(row.textContent).toContain('Refund')
     expect(screen.getByRole('button', { name: /Brake pads/ }).textContent).not.toContain('Refund')
     expect(costs().textContent).toContain('Expenses so far$25.00$45.00 spent, $20.00 back')
