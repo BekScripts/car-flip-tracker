@@ -124,6 +124,25 @@ with this file, stop and ask. If a rule changes, change this file in the same PR
 - Each user has default auction fees and target profit. A car's estimates start from them, and keep
   their own values once saved.
 - Estimates are kept after the car is bought, to compare with what happened.
+- **Plan vs. actual** for a bought car compares its saved estimates with its cost groups so far:
+  auction fees, shipping, repairs, selling and other each have an estimate, an actual cost and a
+  difference (actual - estimate). The purchase price and the loan cost are actual amounts only.
+- The actual costs are the cost groups from "Costs of a car". Only **saved** estimates count, never
+  the user's defaults. Without saved ones there are only the actual amounts, and no differences.
+- The estimated auction fees are the saved percentage and fixed amount at the price paid.
+- A group is **over** when its actual cost is above its estimate. The same amount is not over, and
+  neither is a group below 0 because of refunds.
+- **Planned profit** = the expected profit at the price paid. Like every bid figure, it leaves out
+  loan cost. Once sold, the comparison shows the sale price and the profit next to the expected
+  sale price and the planned profit.
+- **Expected profit** while unsold = expected sale price - purchase price - loan cost so far - for
+  each group the larger of its estimate and its actual cost. Money spent over the plan lowers it,
+  and money not spent yet still counts.
+- Without an expected sale price, there is no planned or expected profit.
+- **Repairs figure**: over the sold cars with saved estimates whose repair estimate is above 0, the
+  average of actual - estimated repairs per car, and the total of those differences as a share of
+  the total of those estimates. A repair estimate of 0 does not count, because it is also what an
+  untouched field holds. Both figures are empty while fewer than 3 cars count.
 
 ## Exports
 
