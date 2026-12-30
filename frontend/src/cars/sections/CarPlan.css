@@ -1,0 +1,68 @@
+/*
+ * Plan vs. actual on the car page. Each row has its name with two amounts under it, and how far
+ * off they are on the right. Where a row is too narrow for both, the words under the name wrap
+ * between the amounts, and the right side goes under them. An amount never breaks.
+ */
+.plan-rows {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface);
+  list-style: none;
+}
+
+.plan-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  min-height: 3.75rem;
+  padding: 0.625rem 1rem;
+}
+
+.plan-row + .plan-row {
+  border-top: 1px solid var(--hairline);
+}
+
+/* Takes the room left beside the right side, but never less than its longest amount. */
+.plan-row__what {
+  flex: 1 1 8rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.plan-row__name {
+  font-weight: 600;
+}
+
+.plan-row__details {
+  color: var(--muted);
+  font-size: var(--font-size-detail);
+}
+
+.plan-row__amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.plan-row__difference {
+  flex: none;
+  margin-inline-start: auto;
+  font-weight: 600;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.plan-row__over {
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.plan-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-detail);
+}
