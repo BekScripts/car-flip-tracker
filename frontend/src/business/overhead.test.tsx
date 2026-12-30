@@ -25,6 +25,7 @@ const INSURANCE: Overhead = {
   amount_changes: [{ id: 5, starts_on: '2026-07-10', amount_cents: 15_000 }],
   amount_now_cents: 15_000,
   next_date: '2027-01-10',
+  next_amount_cents: 15_000,
   created_at: '2026-01-10T15:00:00Z',
   updated_at: '2026-01-10T15:00:00Z',
 }
@@ -41,6 +42,7 @@ const JACK: Overhead = {
   amount_changes: [],
   amount_now_cents: 89_900,
   next_date: null,
+  next_amount_cents: null,
 }
 
 const months = (cents: number[]) => cents.map((total, i) => ({ month: i + 1, total_cents: total }))
@@ -249,7 +251,7 @@ describe('the overhead screen', () => {
     const sheet = screen.getByRole('dialog', { name: 'Edit overhead' })
     expect(sheet.textContent).toContain('Deleting it takes away every payment, past ones too.')
 
-    replies['DELETE /api/overhead/1'] = () => new Response(null, { status: 204 })
+    replies['DELETE /api/overhead/1'] = () => jsonResponse(200, INSURANCE)
     fireEvent.click(within(sheet).getByRole('button', { name: 'Delete overhead' }))
     expect(await screen.findByText('Deleted Insurance')).toBeDefined()
 
@@ -268,5 +270,157 @@ describe('the overhead screen', () => {
         amount_changes: [{ starts_on: '2026-07-10', amount_cents: 15_000 }],
       })
     })
+  })
+
+  it('adds back what was deleted, with an amount change made in the same visit', async () => {
+    const { replies, fetchMock } = openOverhead()
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Insurance.*Every month · next Jan 10, 2027/ }),
+    )
+    const sheet = screen.getByRole('dialog', { name: 'Edit overhead' })
+    const changed: Overhead = {
+      ...INSURANCE,
+      amount_changes: [
+        ...INSURANCE.amount_changes,
+        { id: 6, starts_on: '2026-11-10', amount_cents: 16_500 },
+      ],
+    }
+    replies['POST /api/overhead/1/amounts'] = () => jsonResponse(200, changed)
+    type('New amount', '165')
+    type('From', '2026-11-10')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Change the amount' }))
+    await within(sheet).findByText('From Nov 10, 2026')
+
+    replies['DELETE /api/overhead/1'] = () => jsonResponse(200, changed)
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Delete overhead' }))
+    await screen.findByText('Deleted Insurance')
+    replies['POST /api/overhead'] = () => jsonResponse(201, { ...changed, id: 9 })
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+
+    await waitFor(() => {
+      expect(sentBody(fetchMock, 'POST /api/overhead')).toMatchObject({
+        amount_changes: [
+          { starts_on: '2026-07-10', amount_cents: 15_000 },
+          { starts_on: '2026-11-10', amount_cents: 16_500 },
+        ],
+      })
+    })
+  })
+
+  it('lists a cost still to come, without counting it, so it can be fixed', async () => {
+    const { replies } = openOverhead()
+    const license: Overhead = {
+      ...JACK,
+      id: 3,
+      date: '2027-01-15',
+      category: 'license_bond',
+      description: 'Dealer license renewal',
+      vendor: null,
+      amount_cents: 35_000,
+      amount_now_cents: 35_000,
+      next_date: '2027-01-15',
+      next_amount_cents: 35_000,
+    }
+    replies['GET /api/overhead'] = () => jsonResponse(200, [license, INSURANCE, JACK])
+    cleanup()
+    render(<App />)
+
+    const upcoming = await screen.findByRole('region', { name: 'Upcoming' })
+    expect(upcoming.textContent).toContain('Not counted until their date.')
+    const row = within(upcoming).getByRole('button', { name: /Dealer license renewal/ })
+    expect(row.textContent).toBe(
+      'Dealer license renewalLicense and bond · on Jan 15, 2027$350.00',
+    )
+    expect(screen.getByText('Overhead 2026').closest('dl')?.textContent).toContain('$2,519.00')
+
+    fireEvent.click(row)
+    expect(screen.getByRole('dialog', { name: 'Edit overhead' })).toBeDefined()
+    expect(screen.getByLabelText('Date')).toHaveProperty('value', '2027-01-15')
+  })
+
+  it('shows on the field that a two-digit year is refused', async () => {
+    const { replies } = openOverhead()
+    fireEvent.click(await screen.findByRole('button', { name: 'Add' }))
+    type('Amount', '50')
+    type('Category', 'other')
+    type('Date', '0026-03-01')
+    replies['POST /api/overhead'] = () =>
+      jsonResponse(422, {
+        detail: [{ loc: ['body', 'date'], msg: 'Value error, Must be in 2000 or later' }],
+      })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const message = await screen.findByText('Must be in 2000 or later')
+    expect(screen.getByLabelText('Date').getAttribute('aria-describedby')).toContain(message.id)
+    expect(screen.getByRole('dialog', { name: 'Add overhead' })).toBeDefined()
+  })
+
+  it('shows on "From" that a two-digit year is refused', async () => {
+    const { replies } = openOverhead()
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Insurance.*Every month · next Jan 10, 2027/ }),
+    )
+    type('New amount', '165')
+    type('From', '0026-07-10')
+    replies['POST /api/overhead/1/amounts'] = () =>
+      jsonResponse(422, {
+        detail: [{ loc: ['body', 'starts_on'], msg: 'Value error, Must be in 2000 or later' }],
+      })
+    fireEvent.click(screen.getByRole('button', { name: 'Change the amount' }))
+
+    const message = await screen.findByText('Must be in 2000 or later')
+    expect(screen.getByLabelText('From').getAttribute('aria-describedby')).toContain(message.id)
+  })
+
+  it('says before saving that another repeat or first date changes past payments', async () => {
+    const { replies, fetchMock } = openOverhead()
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Insurance.*Every month · next Jan 10, 2027/ }),
+    )
+    const sheet = screen.getByRole('dialog', { name: 'Edit overhead' })
+    expect(within(sheet).queryByRole('alert')).toBeNull()
+    expect(within(sheet).getByRole('button', { name: 'Save' })).toBeDefined()
+
+    type('Repeats', 'once')
+    expect(within(sheet).getByRole('alert').textContent).toBe(
+      'This changes its past payments too, not only the ones to come. To stop paying it, keep' +
+        ' it repeating and set an end date instead.',
+    )
+    expect(
+      within(sheet).getByRole('button', { name: 'Save and change past payments' }),
+    ).toBeDefined()
+
+    type('Repeats', 'monthly')
+    expect(within(sheet).queryByRole('alert')).toBeNull()
+    type('First date', '2026-02-10')
+    expect(within(sheet).getByRole('alert')).toBeDefined()
+
+    replies['PATCH /api/overhead/1'] = () => jsonResponse(200, INSURANCE)
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save and change past payments' }))
+    expect(await screen.findByText('Saved the overhead')).toBeDefined()
+    expect(sentBody(fetchMock, 'PATCH /api/overhead/1')).toMatchObject({ date: '2026-02-10' })
+  })
+
+  it('shows the amount of the next payment next to its date', async () => {
+    const { replies } = openOverhead()
+    // Paid on the 1st: the last payment was $120.00, and from Dec 10 on it is $150.00.
+    replies['GET /api/overhead'] = () =>
+      jsonResponse(200, [
+        {
+          ...INSURANCE,
+          date: '2026-01-01',
+          amount_changes: [{ id: 5, starts_on: '2026-12-10', amount_cents: 15_000 }],
+          amount_now_cents: 12_000,
+          next_date: '2027-01-01',
+          next_amount_cents: 15_000,
+        },
+      ])
+    cleanup()
+    render(<App />)
+
+    const repeating = await screen.findByRole('region', { name: 'Repeating' })
+    expect(within(repeating).getByRole('button').textContent).toBe(
+      'InsuranceEvery month · next Jan 1, 2027$150.00',
+    )
   })
 })

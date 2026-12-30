@@ -70,6 +70,9 @@ export function OverheadSheet({
     }
   // The amount of a saved repeating cost changes from a date on, below, so the past keeps its own.
   const repeatingAmounts = overhead?.repeat != null
+  // Another repeat or first date moves or takes away payments that were already made.
+  const changesPast =
+    overhead?.repeat != null && (draft.repeat !== overhead.repeat || draft.date !== overhead.date)
 
   async function submit() {
     const fields = {
@@ -162,7 +165,13 @@ export function OverheadSheet({
             min={draft.date ?? undefined}
           />
         )}
-        <SubmitButton>Save</SubmitButton>
+        {changesPast && (
+          <p className="sheet-warning" role="alert">
+            This changes its past payments too, not only the ones to come. To stop paying it, keep
+            it repeating and set an end date instead.
+          </p>
+        )}
+        <SubmitButton>{changesPast ? 'Save and change past payments' : 'Save'}</SubmitButton>
       </Form>
       {overhead?.repeat != null && <AmountChanges overhead={overhead} />}
       {overhead && <DeleteOverhead overhead={overhead} onDeleted={onClose} />}
@@ -263,17 +272,19 @@ function DeleteOverhead({ overhead, onDeleted }: { overhead: Overhead; onDeleted
   async function remove() {
     setBusy(true)
     setError(null)
+    let deleted: Overhead
     try {
-      await save(() => deleteOverhead(overhead.id))
+      // What the API deleted, with any amount change made since the sheet opened.
+      deleted = await save(() => deleteOverhead(overhead.id))
     } catch (caught) {
       setError(describeError(caught))
       setBusy(false)
       return
     }
     onDeleted()
-    showToast(`Deleted ${overheadName(overhead)}`, {
+    showToast(`Deleted ${overheadName(deleted)}`, {
       onUndo: async () => {
-        await save(() => createOverhead(inputOf(overhead)))
+        await save(() => createOverhead(inputOf(deleted)))
       },
     })
   }

@@ -21,12 +21,23 @@ router = APIRouter(prefix="/overhead")
 
 Db = Annotated[Session, Depends(get_db)]
 
+# A date typed with a two-digit year, such as 0026, is refused, as for loans.
+EARLIEST_DATE = dt.date(2000, 1, 1)
+TOO_EARLY = f"Must be in {EARLIEST_DATE.year} or later"
+
 
 class AmountChangeBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     starts_on: dt.date
     amount_cents: Cents
+
+    @field_validator("starts_on")
+    @classmethod
+    def not_too_early(cls, value: dt.date) -> dt.date:
+        if value < EARLIEST_DATE:
+            raise ValueError(TOO_EARLY)
+        return value
 
 
 class OverheadCreate(BaseModel):
@@ -44,6 +55,14 @@ class OverheadCreate(BaseModel):
     end_date: dt.date | None = None
     # Later amounts of a repeating cost, such as when adding a deleted one back.
     amount_changes: list[AmountChangeBody] = []
+
+    @field_validator("amount_changes")
+    @classmethod
+    def one_change_a_day(cls, value: list[AmountChangeBody]) -> list[AmountChangeBody]:
+        days = [change.starts_on for change in value]
+        if len(days) != len(set(days)):
+            raise ValueError("Only one amount change for each date")
+        return value
 
 
 class OverheadUpdate(BaseModel):
@@ -89,8 +108,10 @@ class OverheadResponse(BaseModel):
     amount_changes: list[AmountChangeResponse]
     # The amount paid on the last date up to today, or the first amount before that.
     amount_now_cents: int
-    # After today. Empty once it has ended, and for a cost paid once.
+    # After today. Empty once it has ended, and for a cost paid once on or before today.
     next_date: dt.date | None
+    # What is paid on the next date, after any amount change before it.
+    next_amount_cents: int | None
     created_at: dt.datetime
     updated_at: dt.datetime
 
@@ -142,6 +163,7 @@ def response(row: Overhead) -> OverheadResponse:
     today = dates.today()
     schedule = schedule_of(row)
     paid = overhead.paid_dates(schedule, today)
+    coming = overhead.next_date(schedule, today)
     return OverheadResponse(
         id=row.id,
         date=row.date,
@@ -153,16 +175,22 @@ def response(row: Overhead) -> OverheadResponse:
         end_date=row.end_date,
         amount_changes=[AmountChangeResponse.model_validate(c) for c in row.amount_changes],
         amount_now_cents=overhead.amount_on(schedule, paid[-1] if paid else row.date),
-        next_date=overhead.next_date(schedule, today),
+        next_date=coming,
+        next_amount_cents=None if coming is None else overhead.amount_on(schedule, coming),
         created_at=row.created_at,
         updated_at=row.updated_at,
     )
 
 
 def check_schedule(row: Overhead) -> None:
-    """The end date belongs to a repeating cost, and comes on or after its first date."""
+    """The dates are not too early. The end date belongs to a repeating cost, and comes on or
+    after its first date."""
     problems = {}
-    if row.end_date is not None and row.repeat is None:
+    if row.date < EARLIEST_DATE:
+        problems["date"] = TOO_EARLY
+    if row.end_date is not None and row.end_date < EARLIEST_DATE:
+        problems["end_date"] = TOO_EARLY
+    elif row.end_date is not None and row.repeat is None:
         problems["end_date"] = "Only a repeating cost has an end date"
     elif row.end_date is not None and row.end_date < row.date:
         problems["end_date"] = "Must be on or after the first date"
@@ -268,11 +296,17 @@ def update_overhead(
     return response(row)
 
 
-@router.delete("/{overhead_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_overhead(overhead_id: int, session: CurrentSession, db: Db) -> None:
-    """Deletes every payment of a repeating cost, past ones too. To stop one, set its end date."""
-    db.delete(get_owned_or_404(db, Overhead, overhead_id, session.user_id))
+@router.delete("/{overhead_id}")
+def delete_overhead(overhead_id: int, session: CurrentSession, db: Db) -> OverheadResponse:
+    """Deletes every payment of a repeating cost, past ones too. To stop one, set its end date.
+
+    Answers with what was deleted, as it was at that moment, so Undo can add exactly that back.
+    """
+    row = get_owned_or_404(db, Overhead, overhead_id, session.user_id)
+    deleted = response(row)
+    db.delete(row)
     db.commit()
+    return deleted
 
 
 @router.post("/{overhead_id}/amounts")

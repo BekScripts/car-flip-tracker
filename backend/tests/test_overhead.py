@@ -332,7 +332,8 @@ def test_delete_and_add_back_with_the_amount_changes(client: TestClient, owner: 
     client.post(f"{url}/amounts", json={"starts_on": "2026-07-10", "amount_cents": 15_000})
     before = year(client)
 
-    assert client.delete(url).status_code == 204
+    deleted = client.delete(url)
+    assert deleted.status_code == 200
     assert year(client)["total_cents"] == 0
     add(
         client,
@@ -372,3 +373,102 @@ def test_only_the_users_own_overhead(client: TestClient, owner: User, db: Sessio
 
 def test_needs_a_login(client: TestClient) -> None:
     assert client.get("/api/overhead/year").status_code == 401
+
+
+def test_deleting_answers_with_what_was_deleted_at_that_moment(
+    client: TestClient, owner: User
+) -> None:
+    # The change is made after the cost was first loaded. Undo must still get it back.
+    insurance = add(client, date="2026-01-01", repeat="monthly")
+    url = f"/api/overhead/{insurance['id']}"
+    client.post(f"{url}/amounts", json={"starts_on": "2026-07-01", "amount_cents": 15_000})
+
+    deleted = client.delete(url).json()
+
+    assert [(c["starts_on"], c["amount_cents"]) for c in deleted["amount_changes"]] == [
+        ("2026-07-01", 15_000)
+    ]
+    assert client.get(url).status_code == 404
+
+
+def test_a_cost_still_to_come_is_listed_but_not_counted(client: TestClient, owner: User) -> None:
+    upcoming = add(client, date="2027-01-15", category="license_bond", amount_cents=35_000)
+
+    assert (upcoming["next_date"], upcoming["next_amount_cents"]) == ("2027-01-15", 35_000)
+    assert [row["id"] for row in client.get("/api/overhead").json()] == [upcoming["id"]]
+    assert year(client)["total_cents"] == 0
+
+
+def test_the_next_payment_has_its_own_amount(client: TestClient, owner: User) -> None:
+    # Paid on the 1st. From Dec 10 on it is $150.00, so the Jan 1 payment is $150.00 while the
+    # last one, on Dec 1, was still $120.00.
+    insurance = add(client, date="2026-01-01", repeat="monthly")
+
+    changed = client.post(
+        f"/api/overhead/{insurance['id']}/amounts",
+        json={"starts_on": "2026-12-10", "amount_cents": 15_000},
+    ).json()
+
+    assert (changed["amount_now_cents"], changed["next_date"]) == (12_000, "2027-01-01")
+    assert changed["next_amount_cents"] == 15_000
+
+
+@pytest.mark.parametrize(
+    ("body", "field"),
+    [
+        ({"date": "0026-03-01"}, "date"),
+        ({"date": "1999-12-31"}, "date"),
+        ({"repeat": "monthly", "date": "2026-01-01", "end_date": "0026-12-01"}, "end_date"),
+        (
+            {
+                "repeat": "monthly",
+                "amount_changes": [{"starts_on": "0026-07-01", "amount_cents": 1}],
+            },
+            "amount_changes",
+        ),
+    ],
+)
+def test_refuses_two_digit_years(
+    client: TestClient, owner: User, body: dict[str, Any], field: str
+) -> None:
+    payload = {"date": "2026-03-01", "category": "insurance", "amount_cents": 1} | body
+
+    response = client.post("/api/overhead", json=payload)
+
+    assert response.status_code == 422
+    errors = {".".join(map(str, e["loc"][1:2])): e["msg"] for e in response.json()["detail"]}
+    assert field in errors
+    assert "2000 or later" in errors[field]
+
+
+def test_refuses_a_two_digit_year_when_editing_or_changing_the_amount(
+    client: TestClient, owner: User
+) -> None:
+    insurance = add(client, date="2026-01-10", repeat="monthly")
+    url = f"/api/overhead/{insurance['id']}"
+
+    edited = client.patch(url, json={"date": "0026-01-10"})
+    changed = client.post(f"{url}/amounts", json={"starts_on": "0026-07-10", "amount_cents": 1})
+
+    assert edited.status_code == changed.status_code == 422
+    assert edited.json()["detail"][0]["loc"] == ["body", "date"]
+    assert changed.json()["detail"][0]["loc"] == ["body", "starts_on"]
+    assert changed.json()["detail"][0]["msg"] == "Value error, Must be in 2000 or later"
+
+
+def test_two_amount_changes_on_the_same_date_are_refused(client: TestClient, owner: User) -> None:
+    same_day = {"starts_on": "2026-07-01", "amount_cents": 15_000}
+
+    response = client.post(
+        "/api/overhead",
+        json={
+            "date": "2026-01-01",
+            "category": "insurance",
+            "amount_cents": 12_000,
+            "repeat": "monthly",
+            "amount_changes": [same_day, same_day | {"amount_cents": 16_000}],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "amount_changes"]

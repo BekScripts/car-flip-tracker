@@ -23,8 +23,10 @@ export interface Overhead {
   amount_changes: AmountChange[]
   /** The amount of the last payment up to today, or the first amount before that. */
   amount_now_cents: number
-  /** After today. Null once it has ended, and for a cost paid once. */
+  /** After today. Null once it has ended, and for a cost paid once on or before today. */
   next_date: string | null
+  /** What is paid on the next date, after any amount change before it. */
+  next_amount_cents: number | null
   created_at: string
   updated_at: string
 }
@@ -84,9 +86,9 @@ export const updateOverhead = async (
 ) =>
   (await sendJson('PATCH', `/api/overhead/${String(id)}`, input)) as Overhead
 
-export const deleteOverhead = async (id: number) => {
-  await sendJson('DELETE', `/api/overhead/${String(id)}`)
-}
+/** Answers with what was deleted at that moment, so Undo can add exactly that back. */
+export const deleteOverhead = async (id: number) =>
+  (await sendJson('DELETE', `/api/overhead/${String(id)}`)) as Overhead
 
 /** A new amount from a date on. The payments before it keep theirs. */
 export const changeOverheadAmount = async (

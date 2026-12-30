@@ -35,3 +35,14 @@
 .sheet-done:empty {
   position: absolute;
 }
+
+/* Said before saving, because it cannot be told apart afterwards. */
+.sheet-warning {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--error);
+  border-radius: var(--radius);
+  background: var(--error-bg);
+  color: var(--fg);
+  font-weight: 600;
+}

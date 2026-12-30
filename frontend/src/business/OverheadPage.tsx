@@ -78,7 +78,12 @@ export default function OverheadPage() {
         {(data) => (
           <YearTotals data={data} onEdit={edit}>
             <LoadedState result={all}>
-              {(list) => <Repeating list={list} onEdit={setOpen} />}
+              {(list) => (
+                <>
+                  <Upcoming list={list} onEdit={setOpen} />
+                  <Repeating list={list} onEdit={setOpen} />
+                </>
+              )}
             </LoadedState>
           </YearTotals>
         )}
@@ -172,7 +177,39 @@ function YearTotals({
   )
 }
 
-/** Every repeating cost, with what it costs now and when it is paid next. */
+/** Costs paid once on a date after today. They count from that date, but can be fixed now. */
+function Upcoming({ list, onEdit }: { list: Overhead[]; onEdit: (overhead: Overhead) => void }) {
+  const upcoming = list
+    .filter((overhead) => overhead.repeat === null && overhead.next_date !== null)
+    .sort((a, b) => a.date.localeCompare(b.date))
+  if (upcoming.length === 0) return null
+  return (
+    <section className="section" aria-labelledby="upcoming-title">
+      <h2 id="upcoming-title">Upcoming</h2>
+      <p className="account">Not counted until their date.</p>
+      <List>
+        {upcoming.map((overhead) => (
+          <ListRow
+            key={overhead.id}
+            onClick={() => {
+              onEdit(overhead)
+            }}
+            title={overheadName(overhead)}
+            subtitle={[
+              overhead.description === null ? null : OVERHEAD_CATEGORIES[overhead.category],
+              `on ${formatDate(overhead.date)}`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            value={formatMoney(overhead.amount_cents)}
+          />
+        ))}
+      </List>
+    </section>
+  )
+}
+
+/** Every repeating cost, with when it is paid next and how much, or when it ended. */
 function Repeating({ list, onEdit }: { list: Overhead[]; onEdit: (overhead: Overhead) => void }) {
   const repeating = list.filter((overhead) => overhead.repeat !== null)
   if (repeating.length === 0) return null
@@ -195,7 +232,8 @@ function Repeating({ list, onEdit }: { list: Overhead[]; onEdit: (overhead: Over
             ]
               .filter(Boolean)
               .join(' · ')}
-            value={formatMoney(overhead.amount_now_cents)}
+            // The amount of that next payment, which an amount change may have made new.
+            value={formatMoney(overhead.next_amount_cents ?? overhead.amount_now_cents)}
           />
         ))}
       </List>
