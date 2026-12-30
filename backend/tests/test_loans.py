@@ -546,6 +546,54 @@ def test_parts_add_up_to_the_whole(seed: int) -> None:
         assert 0 < due.amount_cents <= follow(loan, known, due.date).payoff_cents
 
 
+def shared_history(rng: random.Random) -> tuple[Terms, list[Payment], dt.date]:
+    """A loan for 1 to 5 cars, with payments, some of them paying off one car's share."""
+    cars = rng.randrange(1, 6)
+    shares = {car: rng.randrange(1, 2_000_000) for car in range(1, cars + 1)}
+    principal = sum(shares.values())
+    apr = rng.choice([0, rng.randrange(1, 4_000)])
+    start = D(2024, 1, 1) + dt.timedelta(days=rng.randrange(0, 900))
+    loan = Terms(
+        start_date=start,
+        apr_basis_points=apr,
+        term_months=36,
+        monthly_payment_cents=monthly_payment(principal, apr, 36),
+        first_due_date=start + dt.timedelta(days=30),
+        fees_cents=rng.choice([0, rng.randrange(1, 100_000)]),
+        shares=shares,
+    )
+    payments: list[Payment] = []
+    day = start
+    for _ in range(rng.randrange(0, 12)):
+        day += dt.timedelta(days=rng.randrange(1, 60))
+        car = rng.choice(list(shares))
+        share = follow(loan, payments, day).shares[car]
+        if rng.random() < 0.4 and not share.paid_off:
+            # Paid off at the amount shown, as when the car sells.
+            payments.append(Payment(day, round_cents(share.payoff), car))
+        else:
+            amount = rng.randrange(1, loan.monthly_payment_cents * 2 + 2)
+            payments.append(Payment(day, amount, rng.choice([None, None, car])))
+    return loan, payments, day + dt.timedelta(days=rng.randrange(0, 90))
+
+
+# The cent goes wrong in about 1 loan in 500, so enough loans to catch it every time.
+@pytest.mark.parametrize("seed", range(2_000))
+def test_each_cars_loan_cost_is_its_cash_and_what_it_still_owes(seed: int) -> None:
+    rng = random.Random(seed)
+    loan, payments, on = shared_history(rng)
+
+    status = follow(loan, payments, on)
+
+    cost, cash, owed = status.loan_cost_by_car(), status.loan_cash_by_car(), status.payoff_by_car()
+    for car, share in status.shares.items():
+        # So the cash left after a sale minus the cash tied up is the profit, to the cent.
+        assert cost[car] == cash[car] + owed[car]
+        assert abs(cost[car] - share.loan_cost) < 1
+    exact = sum((share.cash_cents + share.owed for share in status.shares.values()), Fraction(0))
+    assert sum(cost.values()) == round_cents(exact)
+
+
 @pytest.mark.parametrize("seed", range(50))
 def test_the_order_of_different_days_does_not_matter(seed: int) -> None:
     rng = random.Random(seed)

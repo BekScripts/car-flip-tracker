@@ -250,16 +250,15 @@ class LoanStatus:
     def loan_cost_by_car(self) -> dict[int, int]:
         """Interest, lender fees and anything paid above the payoff amount.
 
-        A paid off share costs exactly the cash put into it, because the bit under half a cent
-        that was not owed is no cost. That is whole cents, which rounding the other shares never
-        moves, so the cash left after a sale minus the cash tied up is the profit to the cent.
+        Worked out as each car's cash put into the loan plus its part of the payoff shown, which
+        is the same amount: fees + payments - principal + principal left + unpaid interest. So it
+        is always the cash plus what is still owed, and the cash left after a sale minus the cash
+        tied up is the profit to the cent. Rounding each car's cost on its own could make it a
+        cent off from that when several cars share a loan. A paid off share owes nothing, so its
+        cost is exactly the cash put into it: the bit under half a cent left is not owed.
         """
-        return shown_parts(
-            {
-                car: Fraction(share.cash_cents) if share.paid_off else share.loan_cost
-                for car, share in self.shares.items()
-            }
-        )
+        owed = self.payoff_by_car()
+        return {car: share.cash_cents + owed[car] for car, share in self.shares.items()}
 
     def loan_cash_by_car(self) -> dict[int, int]:
         """Lender fees - loan principal received + loan payments made: the owner's own cash."""
