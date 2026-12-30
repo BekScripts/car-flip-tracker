@@ -75,8 +75,13 @@ check_repository() {
 
 # find_snapshot <snapshot ID or latest>: prints the short ID of that backup.
 find_snapshot() {
-  local args=(--compact --host "$snapshot_host" --path "$snapshot_dir") found
-  if [ "$1" = latest ]; then args+=(--latest 1); else args+=("$1"); fi
+  local args=(--compact) found
+  # restic refuses these filters together with a snapshot ID.
+  if [ "$1" = latest ]; then
+    args+=(--latest 1 --host "$snapshot_host" --path "$snapshot_dir")
+  else
+    args+=("$1")
+  fi
   found="$(restic snapshots "${args[@]}" | awk '$1 ~ /^[0-9a-f]{8}$/ { id = $1 } END { print id }')"
   [ -n "$found" ] || fail "there is no backup $1."
   echo "$found"
