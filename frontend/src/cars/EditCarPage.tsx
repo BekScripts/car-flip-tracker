@@ -43,7 +43,9 @@ export default function EditCarPage({ params }: { params: Record<string, string 
   return (
     <>
       <PageHeader title="Edit car" back={{ to: `/cars/${id}`, label: 'Car' }} />
-      <LoadedState result={car}>{(data) => <EditCarForm key={data.id} car={data} />}</LoadedState>
+      <div className="car-form">
+        <LoadedState result={car}>{(data) => <EditCarForm key={data.id} car={data} />}</LoadedState>
+      </div>
     </>
   )
 }

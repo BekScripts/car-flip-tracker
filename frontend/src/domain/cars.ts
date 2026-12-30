@@ -1,4 +1,5 @@
 import type { Car, TitleType } from '../api/cars.ts'
+import { daysBetween, formatDate, formatDays } from '../format/date.ts'
 
 export const TITLE_TYPES: Record<TitleType, string> = {
   clean: 'Clean',
@@ -26,6 +27,32 @@ export function keyPrice(car: Car): { label: string; cents: number } | null {
       return price('Went for', car.lost_sold_for_cents)
     default:
       return price('Paid', car.purchase_price_cents)
+  }
+}
+
+/**
+ * When the car did what, for the cars list: `short` after the stage's name in a row, `long` in the
+ * table's Timing column. "Auction Jan 6, 2027", "48 days in stage", "Sold Nov 18, 2026".
+ */
+export function carTiming(car: Car, today: string): { short: string; long: string } {
+  const both = (text: string) => ({ short: text, long: text })
+  const dated = (word: string, date: string) => {
+    const shown = formatDate(date)
+    return { short: shown, long: `${word} ${shown}` }
+  }
+  switch (car.stage) {
+    case 'sold':
+      // The database makes sure a sold car has its sale date.
+      return dated('Sold', car.sale_date ?? car.stage_date)
+    case 'lost':
+      return dated('Lost', car.stage_date)
+    default: {
+      if (car.stage === 'bidding' && car.auction_date !== null) {
+        return both(`Auction ${formatDate(car.auction_date)}`)
+      }
+      const days = formatDays(daysBetween(car.stage_date, today))
+      return { short: days, long: `${days} in stage` }
+    }
   }
 }
 

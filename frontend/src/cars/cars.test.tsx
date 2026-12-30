@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Expense, ExpenseList } from '../api/expenses.ts'
 import App from '../App.tsx'
 import { today } from '../format/date.ts'
@@ -818,42 +818,433 @@ describe('the costs of a car', () => {
   })
 })
 
+/** A phone, or a screen 900px wide or more. `cross` moves to the other one, as turning a tablet. */
+function screenWidth(desk: boolean) {
+  let wide = desk
+  const listeners = new Set<() => void>()
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    get matches() {
+      return wide && query === '(min-width: 56.25rem)'
+    },
+    media: query,
+    addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+  }))
+  return {
+    cross() {
+      wide = !wide
+      act(() => {
+        for (const listener of listeners) listener()
+      })
+    },
+  }
+}
+
+/**
+ * Whether the browser counts focus on this element as from the keyboard (`:focus-visible`) or from
+ * a pointer. jsdom does not tell them apart.
+ */
+function focusFrom(element: HTMLElement, source: 'keyboard' | 'pointer') {
+  const matches = element.matches.bind(element)
+  vi.spyOn(element, 'matches').mockImplementation((selector: string) =>
+    selector === ':focus-visible' ? source === 'keyboard' : matches(selector),
+  )
+}
+
+/** "2026-12-29" for 1. */
+function daysAgo(days: number) {
+  const date = new Date(`${today()}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() - days)
+  return date.toISOString().slice(0, 10)
+}
+
+/** One car in each stage, in an order the API could give. */
+const everyStage = () => [
+  makeCar({
+    id: 7,
+    make: 'Kia',
+    model: 'Forte',
+    stage: 'lost',
+    stage_date: '2026-12-12',
+    lost_sold_for_cents: 845000,
+  }),
+  makeCar({
+    id: 6,
+    make: 'Chevrolet',
+    model: 'Malibu',
+    stage: 'sold',
+    stage_date: '2026-11-20',
+    sale_date: '2026-11-18',
+    sale_price_cents: 760000,
+  }),
+  makeCar({
+    id: 4,
+    make: 'Ford',
+    model: 'F-150',
+    stage: 'repair',
+    stage_date: daysAgo(48),
+    purchase_price_cents: 999999999,
+  }),
+  makeCar({ id: 1, make: 'Honda', model: 'Civic', auction_date: '2027-01-06' }),
+  makeCar({
+    id: 5,
+    make: 'Nissan',
+    model: 'Altima',
+    stage: 'listed',
+    stage_date: daysAgo(1),
+    asking_price_cents: 1090000,
+    purchase_price_cents: 900000,
+  }),
+  makeCar({
+    id: 2,
+    make: 'Toyota',
+    model: 'RAV4',
+    stage: 'bought',
+    stage_date: daysAgo(10),
+    purchase_price_cents: 1140000,
+  }),
+  makeCar({
+    id: 3,
+    make: 'Subaru',
+    model: 'Outback',
+    stage: 'shipping',
+    stage_date: today(),
+    purchase_price_cents: 1200000,
+  }),
+]
+
+function openList(cars: unknown[] = everyStage(), path = '/cars') {
+  const replies: Record<string, () => Response> = {
+    'GET /api/auth/me': loggedIn,
+    'GET /api/cars': () => jsonResponse(200, cars),
+  }
+  const fetchMock = stubApi(replies)
+  open(path)
+  return { replies, fetchMock }
+}
+
+const rowsOf = (region: HTMLElement) =>
+  within(region)
+    .getAllByRole('link')
+    .map((link) => link.textContent)
+
 describe('the cars list', () => {
-  it('groups cars by stage with counts, and filters by stage', async () => {
-    stubApi({
-      'GET /api/auth/me': loggedIn,
-      'GET /api/cars': () =>
-        jsonResponse(200, [
-          makeCar({ id: 1 }),
-          makeCar({
-            id: 2,
-            make: 'Honda',
-            model: 'Accord',
-            stage: 'repair',
-            purchase_price_cents: 720000,
-          }),
-          makeCar({
-            id: 3,
-            make: 'Ford',
-            model: 'F-150',
-            stage: 'repair',
-            purchase_price_cents: 1500000,
-          }),
-        ]),
-    })
-    open('/cars')
+  beforeEach(() => {
+    screenWidth(false)
+  })
 
-    const repair = await screen.findByRole('region', { name: 'Repair 2' })
-    expect(
-      within(repair).getByRole('link', {
-        name: /Honda Accord.*Paid \$7,200\.00/,
-      }),
-    ).toBeDefined()
-    expect(screen.getByRole('region', { name: 'Bidding 1' }).textContent).toContain('Max bid')
+  it('has the cars in progress, then the sold and lost ones, each in stage order', async () => {
+    openList()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Repair 2' }))
+    const inProgress = await screen.findByRole('region', { name: 'In progress 5' })
+    expect(rowsOf(inProgress)).toEqual([
+      '2018 Honda CivicBiddingAuction Jan 6, 2027Max bid $6,000.00',
+      '2018 Toyota RAV4Bought10 daysPaid $11,400.00',
+      '2018 Subaru OutbackShippingless than a dayPaid $12,000.00',
+      '2018 Ford F-150Repair48 daysPaid $9,999,999.99',
+      '2018 Nissan AltimaListed1 dayAsking $10,900.00',
+    ])
+    expect(rowsOf(screen.getByRole('region', { name: 'Sold and lost 2' }))).toEqual([
+      '2018 Chevrolet MalibuSoldNov 18, 2026Sold for $7,600.00',
+      '2018 Kia ForteLostDec 12, 2026Went for $8,450.00',
+    ])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'In progress 5',
+      'Sold and lost 2',
+    ])
+  })
 
-    expect(screen.queryByRole('region', { name: 'Bidding 1' })).toBeNull()
+  it('keeps the order of the API within a stage, and leaves out an empty group', async () => {
+    openList([
+      makeCar({ id: 2, make: 'Honda', model: 'Accord', stage: 'repair' }),
+      makeCar({ id: 1, make: 'Ford', model: 'Focus', stage: 'repair' }),
+    ])
+
+    const inProgress = await screen.findByRole('region', { name: 'In progress 2' })
+    expect(rowsOf(inProgress).map((row) => row.split('Repair')[0])).toEqual([
+      '2018 Honda Accord',
+      '2018 Ford Focus',
+    ])
+    expect(screen.queryByRole('region', { name: /Sold and lost/ })).toBeNull()
+  })
+
+  it('shows no amount for a car without a price', async () => {
+    openList([makeCar({ max_bid_cents: null, stage_date: today() })])
+
+    const row = await screen.findByRole('link', { name: /Camry/ })
+    expect(row.textContent).toBe('2018 Toyota CamryBiddingless than a day')
+  })
+
+  it('filters by stage in the address, and pressing the chosen one again shows all', async () => {
+    openList()
+
+    const filters = await screen.findByRole('group', { name: 'Show stage' })
+    expect(within(filters).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'All 7',
+      'Bidding 1',
+      'Bought 1',
+      'Shipping 1',
+      'Repair 1',
+      'Listed 1',
+      'Sold 1',
+      'Lost 1',
+    ])
+    // Each stage has its mark before the name.
+    const repair = within(filters).getByRole('button', { name: 'Repair 1' })
+    expect(repair.firstElementChild?.className).toBe('stage-badge stage-badge--repair')
+
+    const pressed = (name: string) =>
+      screen.getByRole('button', { name }).getAttribute('aria-pressed')
+    fireEvent.click(repair)
     expect(window.location.search).toBe('?stage=repair')
+    expect(pressed('Repair 1')).toBe('true')
+    expect(pressed('All 7')).toBe('false')
+    expect(rowsOf(screen.getByRole('region', { name: 'In progress 1' }))).toHaveLength(1)
+    expect(screen.queryByRole('region', { name: /Sold and lost/ })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Repair 1' }))
+    expect(window.location.search).toBe('')
+    expect(screen.getByRole('region', { name: 'In progress 5' })).toBeDefined()
+  })
+
+  it('brings a whole filter and its focus ring into view for the keyboard', async () => {
+    openList()
+
+    const repair = await screen.findByRole('button', { name: 'Repair 1' })
+    focusFrom(repair, 'keyboard')
+    const scroll = vi.spyOn(repair, 'scrollIntoView')
+    repair.focus()
+
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' })
+  })
+
+  it('does not move the filters under a tap or a click, so the press counts', async () => {
+    openList()
+
+    const repair = await screen.findByRole('button', { name: 'Repair 1' })
+    focusFrom(repair, 'pointer')
+    const scroll = vi.spyOn(repair, 'scrollIntoView')
+    // A press gives the focus when it starts, before the click at its end.
+    fireEvent.pointerDown(repair)
+    fireEvent.mouseDown(repair)
+    repair.focus()
+    fireEvent.pointerUp(repair)
+    fireEvent.mouseUp(repair)
+    fireEvent.click(repair)
+
+    expect(scroll).not.toHaveBeenCalled()
+    expect(repair.getAttribute('aria-pressed')).toBe('true')
+    expect(window.location.search).toBe('?stage=repair')
+  })
+
+  it('keeps a chosen stage without cars, and says so', async () => {
+    openList([makeCar()], '/cars?stage=sold')
+
+    expect(await screen.findByText('No cars in this stage')).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Sold 0' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByRole('region')).toBeNull()
+  })
+
+  it('searches with the address, and says when nothing matches', async () => {
+    const { replies, fetchMock } = openList()
+    Object.assign(replies, { 'GET /api/cars?q=zzz': () => jsonResponse(200, []) })
+
+    await screen.findByRole('region', { name: 'In progress 5' })
+    type('Search cars', 'zzz')
+
+    expect(await screen.findByText('No cars match your search')).toBeDefined()
+    expect(window.location.search).toBe('?q=zzz')
+    expect(fetchMock.mock.calls.some(([path]) => path === '/api/cars?q=zzz')).toBe(true)
+    expect(screen.getByRole('button', { name: 'All 0' })).toBeDefined()
+  })
+
+  it('says when there are no cars yet', async () => {
+    openList([])
+
+    expect(await screen.findByText('No cars yet')).toBeDefined()
+    expect(screen.queryByRole('group', { name: 'Show stage' })).toBeNull()
+  })
+
+  it.each([
+    ['a phone', false],
+    ['a desk', true],
+  ])('has one list, one Add car and one Bid calculator on %s', async (_, desk) => {
+    screenWidth(desk)
+    openList()
+
+    await screen.findByRole('link', { name: /Honda Civic/ })
+    const add = screen.getByRole('link', { name: 'Add car' })
+    const bid = screen.getByRole('link', { name: 'Bid calculator' })
+    expect(screen.getAllByRole('link', { name: 'Add car' })).toHaveLength(1)
+    expect(screen.getAllByRole('link', { name: 'Bid calculator' })).toHaveLength(1)
+    expect(add.closest('header')).not.toBeNull()
+    expect(screen.queryAllByRole('table')).toHaveLength(desk ? 1 : 0)
+    expect(screen.queryAllByRole('list')).toHaveLength(desk ? 0 : 2)
+    expect(screen.getAllByRole('link', { name: /Honda Civic/ })).toHaveLength(1)
+    // The keyboard meets them where they are seen: beside Add car at a desk, under the filters
+    // on a phone.
+    const follows = (a: Element, b: Element) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(bid.closest('header')).toBe(desk ? add.closest('header') : null)
+    expect(follows(add, bid)).toBe(true)
+    expect(follows(screen.getByRole('group', { name: 'Show stage' }), bid)).toBe(!desk)
+  })
+
+  it('keeps the search, the filter and the focus when the screen crosses 900px', async () => {
+    const width = screenWidth(false)
+    const { replies } = openList(everyStage(), '/cars?stage=repair')
+    Object.assign(replies, { 'GET /api/cars?q=ford': () => jsonResponse(200, everyStage()) })
+
+    await screen.findByRole('region', { name: 'In progress 1' })
+    const search = screen.getByLabelText('Search cars')
+    search.focus()
+    type('Search cars', 'ford')
+    width.cross()
+
+    expect(await screen.findByRole('table')).toBeDefined()
+    expect(screen.getByLabelText('Search cars')).toBe(search)
+    expect(document.activeElement).toBe(search)
+    expect(search).toHaveProperty('value', 'ford')
+    const repair = screen.getByRole('button', { name: 'Repair 1' })
+    expect(repair.getAttribute('aria-pressed')).toBe('true')
+
+    width.cross()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(document.activeElement).toBe(search)
+    expect(search).toHaveProperty('value', 'ford')
+  })
+})
+
+describe('the cars table at a desk', () => {
+  /** What a screen reader says about a cell: its column, its group and its car. */
+  const headersOf = (cell: Element) =>
+    (cell.getAttribute('headers') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent)
+
+  it('has a header for each column, a row of each group, and the next step', async () => {
+    screenWidth(true)
+    openList()
+
+    const table = await screen.findByRole('table')
+    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
+      'Car',
+      'Stage',
+      'Timing',
+      'Amount',
+      'Next step',
+    ])
+    const rows = within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) =>
+        [...row.querySelectorAll('th, td')].map((cell) => cell.textContent).join(' | '),
+      )
+    expect(rows).toEqual([
+      'In progress 5',
+      '2018 Honda Civic | Bidding | Auction Jan 6, 2027 | Max bid $6,000.00 | I won it',
+      '2018 Toyota RAV4 | Bought | 10 days in stage | Paid $11,400.00 | It’s on its way',
+      '2018 Subaru Outback | Shipping | less than a day in stage | Paid $12,000.00 | It arrived',
+      '2018 Ford F-150 | Repair | 48 days in stage | Paid $9,999,999.99 | List it',
+      '2018 Nissan Altima | Listed | 1 day in stage | Asking $10,900.00 | Mark as sold',
+      'Sold and lost 2',
+      '2018 Chevrolet Malibu | Sold | Sold Nov 18, 2026 | Sold for $7,600.00 | ',
+      '2018 Kia Forte | Lost | Lost Dec 12, 2026 | Went for $8,450.00 | ',
+    ])
+
+    // The car's name is the only link in a row, and it opens the car.
+    const ford = within(table).getByRole('rowheader', { name: '2018 Ford F-150' })
+    const row = ford.closest('tr')
+    if (!row) throw new Error('No row')
+    expect(within(row).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/cars/4',
+    ])
+    expect(headersOf(ford)).toEqual(['Car', 'In progress 5'])
+    expect([...row.querySelectorAll('td')].map(headersOf)).toEqual(
+      ['Stage', 'Timing', 'Amount', 'Next step'].map((column) => [
+        column,
+        'In progress 5',
+        '2018 Ford F-150',
+      ]),
+    )
+    const kia = within(table).getByRole('rowheader', { name: '2018 Kia Forte' })
+    expect(headersOf(kia)).toEqual(['Car', 'Sold and lost 2'])
+  })
+
+  it('shows no amount for a car without a price', async () => {
+    screenWidth(true)
+    openList([makeCar({ max_bid_cents: null, stage_date: today() })])
+
+    const name = await screen.findByRole('rowheader', { name: '2018 Toyota Camry' })
+    expect(
+      [...(name.closest('tr')?.querySelectorAll('td') ?? [])].map((cell) => cell.textContent),
+    ).toEqual(['Bidding', 'less than a day in stage', '', 'I won it'])
+  })
+})
+
+describe('editing a car', () => {
+  it('shows an error at its field, keeps what was typed, and saves the same fields', async () => {
+    const car = makeCar({
+      stage: 'repair',
+      trim: 'SE',
+      purchase_price_cents: 720000,
+      purchase_date: '2026-12-01',
+    })
+    const replies: Record<string, () => Response> = {
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, car),
+      'GET /api/cars/1/results': () => jsonResponse(200, makeResults()),
+      'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
+      'PATCH /api/cars/1': () =>
+        jsonResponse(422, {
+          detail: [{ loc: ['body', 'year'], msg: 'Value error, Must be from 1900 to 2027' }],
+        }),
+    }
+    const fetchMock = stubApi(replies)
+    open('/cars/1/edit')
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: '2018 Toyota Camry SE' }),
+    ).toBeDefined()
+    type('Year', '2208')
+    type('Color', 'Blue')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Must be from 1900 to 2027')).toBeDefined()
+    expect(document.activeElement).toBe(screen.getByLabelText('Year'))
+    expect(screen.getByLabelText('Year')).toHaveProperty('value', '2208')
+    expect(screen.getByLabelText('Color')).toHaveProperty('value', 'Blue')
+
+    replies['PATCH /api/cars/1'] = () => jsonResponse(200, { ...car, color: 'Blue' })
+    type('Year', '2018')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/cars/1')
+    })
+    expect(sentBody(fetchMock, 'PATCH /api/cars/1')).toEqual({
+      year: 2018,
+      make: 'Toyota',
+      model: 'Camry',
+      trim: 'SE',
+      vin: '',
+      color: 'Blue',
+      mileage: null,
+      body_type: '',
+      title_type: null,
+      auction_source: '',
+      lot_number: '',
+      location: '',
+      link: '',
+      auction_date: null,
+      max_bid_cents: 600000,
+      damage_notes: '',
+      notes: '',
+      purchase_price_cents: 720000,
+      purchase_date: '2026-12-01',
+      asking_price_cents: null,
+      listed_date: null,
+      listed_where: '',
+    })
   })
 })

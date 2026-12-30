@@ -4,20 +4,17 @@ import { save } from '../../api/data.ts'
 import { Button } from '../../components/Button.tsx'
 import { ConfirmDialog } from '../../components/ConfirmDialog.tsx'
 import { useToast } from '../../components/toast.ts'
-import { movesFrom, WORKING_STAGES, type Stage } from '../../domain/stages.ts'
+import {
+  movesFrom,
+  NEXT_MOVES,
+  SELL_LABEL,
+  WORKING_STAGES,
+  type Stage,
+} from '../../domain/stages.ts'
 import { formatDate } from '../../format/date.ts'
 import { formatMoney } from '../../format/money.ts'
 import { MoveSheet } from '../MoveSheet.tsx'
 import { SaleSheet } from '../SaleSheet.tsx'
-
-/** The usual next step from each stage. Listed cars wait for a sale, which has its own sheet. */
-const NEXT: Partial<Record<Stage, { to: Stage; label: string }>> = {
-  bidding: { to: 'bought', label: 'I won it' },
-  bought: { to: 'shipping', label: 'It’s on its way' },
-  shipping: { to: 'repair', label: 'It arrived' },
-  repair: { to: 'listed', label: 'List it' },
-  lost: { to: 'bidding', label: 'Bid on it again' },
-}
 
 type Open = { to: Stage; title: string } | { to?: never; title: string } | null
 
@@ -26,7 +23,7 @@ export function NextStep({ car }: { car: CarDetail }) {
   const [open, setOpen] = useState<Open>(null)
   const [selling, setSelling] = useState(false)
   const [undoing, setUndoing] = useState(false)
-  const next = NEXT[car.stage]
+  const next = NEXT_MOVES[car.stage]
   const others = movesFrom(car.stage).filter((stage) => stage !== next?.to)
   // A car can be sold from any stage between bought and listed, such as as-is from repair.
   const sellable = (WORKING_STAGES as readonly Stage[]).includes(car.stage)
@@ -46,7 +43,7 @@ export function NextStep({ car }: { car: CarDetail }) {
           {next.label}
         </Button>
       )}
-      {car.stage === 'listed' && <Button onClick={sell}>Mark as sold</Button>}
+      {car.stage === 'listed' && <Button onClick={sell}>{SELL_LABEL}</Button>}
       {car.stage === 'bidding' && (
         <Button
           variant="secondary"
@@ -69,7 +66,7 @@ export function NextStep({ car }: { car: CarDetail }) {
       )}
       {sellable && car.stage !== 'listed' && (
         <Button variant="quiet" onClick={sell}>
-          Mark as sold
+          {SELL_LABEL}
         </Button>
       )}
       {/* Last, so a mistaken win is not undone by mistake too. Sellable cars are the won ones. */}
