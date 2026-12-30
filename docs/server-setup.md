@@ -1,7 +1,11 @@
 # Install on the home server
 
 Puts the app on a home Linux server and opens it on your phone from anywhere, over HTTPS, through
-[Tailscale](https://tailscale.com/docs) only. Nothing is opened to the home network or the internet.
+[Tailscale](https://tailscale.com/docs) only. The app joins your tailnet as its own machine, with its
+own address, and opens no port on the server. Nothing is opened to the home network or the internet.
+
+Already running it through the server's own `tailscale serve`? See
+[Move an existing install](#move-an-existing-install-to-its-own-machine).
 
 > **Two rules**
 >
@@ -50,31 +54,25 @@ Before 28.0.0, other devices on the home network could reach ports that Docker p
 
 ## 2. Set up Tailscale
 
-**Pick a neutral machine name first**, such as `homebox`. HTTPS certificates are listed in public
-logs, so anyone can see the machine name and the tailnet name. Do not use your name, your address or
-anything about cars.
+The app runs its own Tailscale in a container, so the server itself does not need Tailscale for it.
+Installing it on the server as well ([docs](https://tailscale.com/docs/install/linux)) is still handy
+to reach the server from elsewhere.
 
-On the server ([docs](https://tailscale.com/docs/install/linux)), with your own machine name:
+**Pick a neutral name for the app's machine first**, such as `homebox`. HTTPS certificates are listed
+in public logs, so anyone can see the machine name and the tailnet name. Do not use your name, your
+address or anything about cars.
 
-```sh
-curl -fsSL https://tailscale.com/install.sh | sh
-sudo systemctl enable --now tailscaled
-sudo tailscale up --hostname=homebox
-```
+In the [admin console](https://console.tailscale.com/admin), in a browser:
 
-Open the link it prints and log in.
-
-In the [admin console](https://console.tailscale.com/admin/machines), in a browser:
-
-1. **Machines**: check that the server has the neutral name. If not, open the menu at the end of its
-   row and choose **Edit machine name** ([docs](https://tailscale.com/kb/1098/machine-names)).
-2. In the same menu, choose **Disable key expiry**, or the server drops off Tailscale after some
-   months ([docs](https://tailscale.com/kb/1028/key-expiry)). Do this for the server only. Leave it on
-   for your phone, which is easier to lose.
-3. [**DNS**](https://console.tailscale.com/admin/dns): check that **MagicDNS** is on
+1. [**DNS**](https://console.tailscale.com/admin/dns): check that **MagicDNS** is on
    ([docs](https://tailscale.com/kb/1081/magicdns)).
-4. On the same page, under **HTTPS Certificates**, choose **Enable HTTPS**
+2. On the same page, under **HTTPS Certificates**, choose **Enable HTTPS**
    ([docs](https://tailscale.com/kb/1153/enabling-https)).
+3. [**Settings**, **Keys**](https://console.tailscale.com/admin/settings/keys): choose **Generate auth
+   key** ([docs](https://tailscale.com/kb/1085/auth-keys)). Leave **Reusable** off, so the key works
+   only once, and leave **Ephemeral** off, or the machine would be removed whenever it goes offline.
+   If your tailnet asks to approve new devices, turn on **Pre-approved**. Copy the key, which starts
+   with `tskey-auth-`. It is shown only once. Treat it like a password until it is used.
 
 On your phone, install Tailscale for [iPhone](https://tailscale.com/kb/1020/install-ios) or
 [Android](https://tailscale.com/kb/1079/install-android), log in with the same account and connect.
@@ -131,13 +129,19 @@ chmod 600 .env
 nano .env
 ```
 
-In the editor, set `APP_ORIGIN` to the address from step 2, with no slash at the end:
+In the editor, with your own machine name, tailnet and key:
 
 ```sh
 APP_ORIGIN=https://homebox.yak-bebop.ts.net
+COMPOSE_FILE=docker-compose.yml:docker-compose.tailscale.yml
+TS_HOSTNAME=homebox
+TS_AUTHKEY=tskey-auth-...
 ```
 
-If something else on the server already uses port 8080, change `WEB_PORT` too.
+- `APP_ORIGIN` is the address from step 2, with no slash at the end.
+- `COMPOSE_FILE` is already there with a `#` in front. Remove the `#`. It adds the Tailscale container
+  to every `docker compose` command run in this folder.
+- `WEB_PORT` is not used: the app publishes no port on the server.
 
 Do not change `POSTGRES_PASSWORD` after the first start. Postgres would keep the old one.
 
@@ -147,8 +151,29 @@ Do not change `POSTGRES_PASSWORD` after the first start. Postgres would keep the
 scripts/deploy.sh
 ```
 
-The first run takes a few minutes. It ends with `Deployed` and the commit. If it stops with an error,
-fix what it says and run it again.
+The first run takes a few minutes. It ends with `Deployed` and the commit, then
+`Tailscale machine connected:` and the app's address. If it stops with an error, fix what it says and
+run it again. If it warns that the machine is not connected, the Tailscale messages below the warning
+say why. A refused key means it was used before or has expired: create a new one as in step 2.
+
+Then, in the [admin console](https://console.tailscale.com/admin/machines):
+
+1. **Machines**: find the app's machine. Open the menu at the end of its row and choose **Disable key
+   expiry**, or it drops off Tailscale after some months
+   ([docs](https://tailscale.com/kb/1028/key-expiry)). Leave key expiry on for your phone, which is
+   easier to lose.
+2. Check that the machine has the name you picked. If it is taken, Tailscale adds a number, like
+   `homebox-1`. Then set `APP_ORIGIN` to that address and run `scripts/deploy.sh` again.
+
+The key is not needed anymore. Remove it from `.env`:
+
+```sh
+sed -i "s/^TS_AUTHKEY=.*/TS_AUTHKEY=/" .env
+```
+
+The machine keeps its identity in the Docker volume `car-flip-tracker-tailscale-state`, so restarts
+and updates keep the same machine and address. Never delete that volume. Without it, the app needs a
+new key and may get a different address.
 
 Create your user. It asks for a password of at least 12 characters:
 
@@ -156,27 +181,19 @@ Create your user. It asks for a password of at least 12 characters:
 docker compose exec api python -m app.cli create-user you@example.com
 ```
 
-## 6. Open it to your own devices
+## 6. Check that Funnel is off
 
-Use your `WEB_PORT` if it is not 8080 ([docs](https://tailscale.com/docs/reference/tailscale-cli/serve)):
-
-```sh
-sudo tailscale serve --bg 8080
-tailscale serve status
-```
-
-The status must show your `https://` address with `proxy http://127.0.0.1:8080`. This stays on after a
-reboot.
-
-Check that Funnel, which would make it public, is off
-([docs](https://tailscale.com/docs/reference/tailscale-cli/funnel)):
+`tailscale/serve.json` serves the app over HTTPS on port 443 to your own devices, and keeps Funnel,
+which would make it public, off ([docs](https://tailscale.com/docs/reference/tailscale-cli/funnel)):
 
 ```sh
-tailscale funnel status
+docker compose exec tailscale tailscale serve status
+docker compose exec tailscale tailscale funnel status
 ```
 
-It must not say `Funnel on` anywhere. If it does, run `sudo tailscale funnel reset`, then this step
-again.
+The first must show your `https://` address with `proxy http://127.0.0.1:80`. Neither may say
+`Funnel on` anywhere. If one does, run `docker compose exec tailscale tailscale funnel reset`, then
+`docker compose restart tailscale`, and check again.
 
 ## 7. Check it
 
@@ -184,8 +201,9 @@ again.
    The very first time can be slow while the certificate is made.
 2. **Not from outside:** turn Tailscale off on the phone and reload. The page must not open, both with
    Wi-Fi off and on your home Wi-Fi.
-3. **Not from the home network:** run `hostname -I` on the server to see its addresses. On a device on
-   the home Wi-Fi without Tailscale, open `http://<first address>:8080`. It must not open.
+3. **Not from the home network:** run `docker compose ps`. The `PORTS` column must be empty for every
+   container. Run `hostname -I` on the server to see its addresses. On a device on the home Wi-Fi
+   without Tailscale, open `http://<first address>:8080`. It must not open.
 4. **After a reboot:** run `sudo reboot`, wait a few minutes without logging in to the server, and open
    the app on the phone again.
 
@@ -295,6 +313,40 @@ folder with `install -m 600`, then run `scripts/restore.sh --replace-live` and s
 Only the database is backed up. To also back up a folder, such as uploaded files, add it to
 `backup_folders` in `scripts/backup-lib.sh`.
 
+## Move an existing install to its own machine
+
+For an install that still uses the server's own `tailscale serve` on port 8080. The app gets a new
+address, so it has to be added to the phone's home screen again.
+
+1. Create a one-time auth key, as in step 2, and pick a neutral name for the app's machine that is
+   not the server's.
+2. In `.env`, set `APP_ORIGIN`, `COMPOSE_FILE`, `TS_HOSTNAME` and `TS_AUTHKEY` as in step 4. If
+   `.env` has no `COMPOSE_FILE` line yet, add it.
+3. Run `scripts/deploy.sh`. It must end with `Tailscale machine connected:` and the new address. The
+   old address stops working now, because the app no longer publishes port 8080.
+4. Disable key expiry for the new machine and remove the key from `.env`, as in step 5.
+5. Check that Funnel is off, as in step 6.
+6. On the phone, open the new address and log in. Delete the old home screen icon and add the new
+   address as in step 8.
+7. Only once that works, stop the server's own Tailscale from serving the old address:
+
+   ```sh
+   sudo tailscale serve --https=443 off
+   tailscale serve status
+   ```
+
+**To go back** to the server's own `tailscale serve`: in `.env`, put a `#` in front of
+`COMPOSE_FILE` and set `APP_ORIGIN` to the old address. Then:
+
+```sh
+scripts/deploy.sh
+sudo tailscale serve --bg 8080
+```
+
+Add the old address to the home screen again. The app's machine stays in the admin console as
+offline, and its volume keeps its identity, so switching back later needs no new key. Remove the
+machine there if you will not use it again.
+
 ## Everyday use
 
 **Update** to the latest version. Your data stays:
@@ -318,11 +370,18 @@ docker compose start
 
 Never run `docker compose down -v`. It deletes the database.
 
-**Take it off Tailscale.** This removes everything this server shares with `tailscale serve`. To bring
-it back, repeat step 6:
+**Take it off Tailscale** for a while, and bring it back. The app keeps running, but no device can
+reach it:
 
 ```sh
-sudo tailscale serve reset
+docker compose stop tailscale
+docker compose start tailscale
+```
+
+**Check Tailscale** in the app's container:
+
+```sh
+docker compose exec tailscale tailscale status
 ```
 
 **Free disk space** from old versions of the app. This removes unused, untagged images of everything on
@@ -332,11 +391,22 @@ the server, and no data:
 docker image prune
 ```
 
+## What this does not protect against
+
+- Programs on the server can still reach the containers through Docker's own network on the server,
+  and anyone in the `docker` group controls every container. The setup keeps the app away from the
+  home network and the internet, not from the server itself.
+- Tailscale's access rules are one policy for the whole tailnet. By default, every device and user in
+  your tailnet can reach the app's machine. Limiting that is done in the admin console's
+  [access controls](https://tailscale.com/kb/1018/acls).
+- On the tailnet, the app's machine answers on port 443 with HTTPS, and on port 80 with plain HTTP
+  from nginx, where logging in does not work.
+
 ## If something is wrong
 
 | What you see | What to do |
 | --- | --- |
-| The page does not open on the phone | Check that Tailscale is connected on the phone, then run `tailscale status` and `tailscale serve status` on the server |
+| The page does not open on the phone | Check that Tailscale is connected on the phone, then run `scripts/deploy.sh`. It says whether the app's machine is connected, and why not |
 | The page opens, but logging in always fails | `APP_ORIGIN` must be exactly the address in the browser. Fix `.env` and run `scripts/deploy.sh` |
 | `deploy.sh` says the app did not start | Read the api logs it printed above the error |
 | `deploy.sh` says the backup failed | Read the messages above it, fix the problem and run `scripts/deploy.sh` again. The running version was not touched |
