@@ -3,15 +3,13 @@ import { useSearchParams } from 'wouter'
 import { fetchCars, type Car } from '../api/cars.ts'
 import { useLoad } from '../api/data.ts'
 import { ButtonLink } from '../components/Button.tsx'
-import { List, ListRow } from '../components/List.tsx'
+import { List } from '../components/List.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
-import { StageBadge } from '../components/StageBadge.tsx'
 import { EmptyState, LoadedState } from '../components/States.tsx'
-import { carName, keyPrice } from '../domain/cars.ts'
 import { STAGES, type Stage } from '../domain/stages.ts'
-import { daysBetween, formatDays, today } from '../format/date.ts'
-import { formatMoney } from '../format/money.ts'
+import { today } from '../format/date.ts'
 import '../components/Form.css'
+import { CarRow } from './CarRow.tsx'
 import './cars.css'
 
 const ALL_STAGES = Object.keys(STAGES) as Stage[]
@@ -169,30 +167,6 @@ function FilterChip({
     <button type="button" className="chip" aria-pressed={pressed} onClick={onClick}>
       {label} <span className="count">{count}</span>
     </button>
-  )
-}
-
-function CarRow({ car, today: now }: { car: Car; today: string }) {
-  const price = keyPrice(car)
-  const days = formatDays(daysBetween(car.stage_date, now))
-  return (
-    <ListRow
-      to={`/cars/${String(car.id)}`}
-      title={carName(car)}
-      subtitle={
-        <span className="car-row__stage">
-          <StageBadge stage={car.stage} />
-          <span>{days} in this stage</span>
-        </span>
-      }
-      value={
-        price && (
-          <>
-            <span className="car-row__price-label">{price.label}</span> {formatMoney(price.cents)}
-          </>
-        )
-      }
-    />
   )
 }
 
