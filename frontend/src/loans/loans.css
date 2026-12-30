@@ -11,17 +11,197 @@
   font-weight: 600;
 }
 
-/* Said in words too, so the color only repeats it. */
+/*
+ * The overdue amount on the warning band, with its icon and the word, so the color only repeats it.
+ * On its own on the loan page, and as the last row of a loan's panel.
+ */
 .loan-overdue {
+  border: 1px solid var(--warning);
+  border-radius: var(--radius);
+  background: var(--warning-bg);
+}
+
+.loan-overdue dl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
   margin: 0;
+  padding: 0.625rem 1rem;
+}
+
+.loan-overdue dt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
   color: var(--warning);
   font-weight: 700;
 }
 
-.loan-progress {
-  color: var(--muted);
-  font-size: 0.8125rem;
+/* Never broken inside the number. */
+.loan-overdue dd {
+  flex: none;
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* The loans list, and one loan. Both are up to 1,200px wide from 900px. */
+.loans,
+.loan,
+.loan__columns,
+.loan__column {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.loan__columns,
+.loan__column {
+  gap: 1.5rem;
+}
+
+/* One panel per loan, two side by side from 900px, in the same order from left to right. */
+.loan-panels {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.loan-panel {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.loan-panel__lender {
+  display: block;
+  padding: 0.75rem 1rem 0;
+  color: var(--accent-text);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+/* The link covers the whole panel, so pressing anywhere on it opens the loan. */
+.loan-panel__lender::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* The ring goes around the whole panel, which cuts off anything outside it. */
+.loan-panel__lender:focus-visible {
+  outline: none;
+}
+
+.loan-panel:has(.loan-panel__lender:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.loan-panel:active {
+  background: var(--hairline);
+}
+
+@media (hover: hover) {
+  .loan-panel:hover {
+    background: var(--raised);
+  }
+
+  .loan-panel:hover .loan-panel__lender {
+    text-decoration: underline;
+  }
+}
+
+.loan-panel__cars {
+  margin: 0;
+  padding: 0 1rem 0.75rem;
+  color: var(--muted);
+  font-size: var(--font-size-detail);
+  overflow-wrap: anywhere;
+}
+
+.loan-panel .ledger {
+  border: none;
+  border-top: 1px solid var(--hairline);
+  border-radius: 0;
+  background: none;
+}
+
+.loan-panel__line {
+  margin: 0;
+  padding: 0.625rem 1rem;
+  border-top: 1px solid var(--hairline);
+  color: var(--muted);
+}
+
+.loan-panel__line--status {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.loan-panel .loan-overdue {
+  border: none;
+  border-top: 1px solid var(--warning);
+  border-radius: 0;
+}
+
+/* Notes read from the left, under their label, with the lines as typed. */
+.loan .ledger__row:has(.loan-notes) {
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.loan .ledger__row:has(.loan-notes) dd {
+  max-width: none;
+  text-align: start;
+}
+
+.loan-notes {
+  margin: 0;
+  font-weight: 400;
+  white-space: pre-line;
+}
+
+@media (min-width: 56.25rem) {
+  .page--tabs:has(> :is(.loans, .loan)) {
+    max-width: 75rem;
+  }
+
+  .loan-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  /* About 60% for the loan and 40% for its payments. */
+  .loan__columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(20rem, 1fr);
+    align-items: start;
+  }
+}
+
+/* Adding and editing a loan. From 768px a form is at most 40rem wide, as for cars. */
+@media (min-width: 48rem) {
+  .loan-form {
+    max-width: 40rem;
+  }
+
+  /* A button as wide as the form is hard to read as a button. */
+  .loan-form .form > .button {
+    align-self: start;
+    width: auto;
+    min-width: 12rem;
+  }
 }
 
 .loan-tag {

@@ -110,7 +110,7 @@ export function PaymentSheet({
       </Form>
       {payment && (
         <Button
-          variant="secondary"
+          variant="danger"
           onClick={() => {
             setDeleting(true)
           }}

@@ -431,25 +431,6 @@ describe('deleting a loan', () => {
 })
 
 describe('the loans', () => {
-  it('lists overdue ones first, with what is owed and due', async () => {
-    const onTime = makeLoan({ id: 6, lender: 'Credit Union', overdue_cents: 0 })
-    const overdue = makeLoan()
-    stubApi({
-      'GET /api/auth/me': loggedIn,
-      'GET /api/loans': () => jsonResponse(200, listOf(onTime, overdue)),
-    })
-    open('/loans')
-
-    const links = await screen.findAllByRole('link', { name: /Floor Plan|Credit Union/ })
-    expect(links.map((link) => link.textContent)).toEqual([
-      expect.stringContaining('Overdue $865.00'),
-      expect.stringContaining('$865.00 due Jan 1, 2027'),
-    ])
-    expect(screen.getByText('Total owed').parentElement?.textContent).toContain('$20,232.00')
-    expect(screen.getByText(/Not every lender does this/)).toBeDefined()
-    expect(screen.getByText(/The lender’s statement is the final word/)).toBeDefined()
-  })
-
   it('records a payment with what is due and today’s date filled in', async () => {
     const loan = makeLoan()
     const replies = {
@@ -461,7 +442,8 @@ describe('the loans', () => {
     const fetchMock = stubApi(replies)
     open('/loans/5')
 
-    expect(await screen.findByText('Overdue: $865.00')).toBeDefined()
+    // On the warning band, and announced.
+    expect((await screen.findByRole('alert')).textContent).toBe('Overdue$865.00')
     fireEvent.click(screen.getByRole('button', { name: 'Record payment' }))
     const sheet = screen.getByRole('dialog', { name: 'Record payment' })
     expect(within(sheet).getByLabelText('Amount')).toHaveProperty('value', '865.00')
@@ -528,6 +510,282 @@ describe('the loans', () => {
     expect(section.textContent).toContain(
       'Payoff today$10,116.00Principal left$10,000.00Interest a day$2.00',
     )
+  })
+})
+
+describe('the loans list', () => {
+  const payment = {
+    id: 9,
+    loan_id: 5,
+    date: '2026-12-01',
+    amount_cents: 86500,
+    car_id: null,
+    notes: null,
+    with_sale: false,
+    interest_cents: 1800,
+    principal_cents: 84700,
+    overpaid_cents: 0,
+  }
+
+  it('shows a panel per loan: overdue first, then by the next due date, finished last', async () => {
+    const overdue = makeLoan({ progress_basis_points: 715 })
+    const later = makeLoan({
+      id: 6,
+      lender: 'Credit Union',
+      overdue_cents: 0,
+      next_due: { date: '2027-01-20', amount_cents: 41667 },
+    })
+    const sooner = makeLoan({
+      id: 7,
+      lender: 'Bank of the West',
+      overdue_cents: 0,
+      next_due: { date: '2027-01-05', amount_cents: 86500 },
+    })
+    const nothingDue = makeLoan({
+      id: 8,
+      lender: 'Ally',
+      overdue_cents: 0,
+      next_due: null,
+      payoff_cents: 120000,
+      progress_basis_points: 8800,
+    })
+    const paidOff = makeLoan({
+      id: 9,
+      lender: 'NextGear',
+      overdue_cents: 0,
+      next_due: null,
+      payoff_cents: 0,
+      progress_basis_points: 10000,
+    })
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/loans': () =>
+        jsonResponse(200, listOf(later, nothingDue, overdue, paidOff, sooner)),
+    })
+    open('/loans')
+
+    await screen.findByRole('link', { name: 'Westlake Floor Plan' })
+    expect(screen.getAllByRole('listitem').map((panel) => panel.textContent)).toEqual([
+      'Westlake Floor Plan2018 Toyota CamryPayoff today$10,116.007.15% paid offOverdue$865.00',
+      'Bank of the West2018 Toyota CamryPayoff today$10,116.00Due Jan 5, 2027$865.000% paid off',
+      'Credit Union2018 Toyota CamryPayoff today$10,116.00Due Jan 20, 2027$416.670% paid off',
+      'Ally2018 Toyota CamryPayoff today$1,200.00Nothing more due88% paid off',
+      'NextGear2018 Toyota CamryPaid off',
+    ])
+    expect(screen.getByText('Total owed').parentElement?.textContent).toContain('$31,548.00')
+    expect(screen.getByText(/Not every lender does this/)).toBeDefined()
+    expect(screen.getByText(/The lender’s statement is the final word/)).toBeDefined()
+  })
+
+  it('has one link per loan, named by the lender', async () => {
+    const shared = makeLoan({ cars: [loanCar(camry), loanCar(civic)] })
+    const onTime = makeLoan({ id: 6, lender: 'Credit Union', overdue_cents: 0 })
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/loans': () => jsonResponse(200, listOf(onTime, shared)),
+    })
+    open('/loans')
+
+    const panels = await screen.findAllByRole('listitem')
+    const links = panels.map((panel) => within(panel).getAllByRole('link'))
+    expect(links.map((each) => each.map((link) => link.textContent))).toEqual([
+      ['Westlake Floor Plan'],
+      ['Credit Union'],
+    ])
+    expect(links.map(([link]) => link?.getAttribute('href'))).toEqual(['/loans/5', '/loans/6'])
+    // Every car of a shared loan, by name.
+    expect(panels[0]?.textContent).toContain('2018 Toyota Camry, 2018 Honda Civic')
+    expect(screen.getByRole('link', { name: 'Add loan' }).querySelector('svg')).not.toBeNull()
+  })
+
+  it('shows a loan’s parts in order, with what was agreed and what was paid', async () => {
+    const loan = makeLoan({
+      fees_cents: 15000,
+      notes: 'Call before the 5th.',
+      paid_cents: 86500,
+      paid_principal_cents: 84700,
+      paid_interest_cents: 1800,
+      payments: [payment],
+    })
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/loans/5': () => jsonResponse(200, loan),
+    })
+    open('/loans/5')
+
+    const due = await screen.findByRole('region', { name: 'Due' })
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Due',
+      'Loan',
+      'Car',
+      'Payments',
+    ])
+    const parts = [
+      screen.getByText('Payoff today', { selector: '.stat dt' }),
+      due,
+      screen.getByRole('region', { name: 'Loan' }),
+      screen.getByRole('region', { name: 'Car' }),
+      screen.getByRole('region', { name: 'Payments' }),
+      screen.getByRole('button', { name: 'Delete loan' }),
+    ]
+    // Each part comes after the one before it in the page.
+    expect(
+      parts.slice(1).map((part, i) => parts[i]?.compareDocumentPosition(part)),
+    ).toEqual(parts.slice(1).map(() => Node.DOCUMENT_POSITION_FOLLOWING))
+
+    expect(within(due).getByRole('alert').textContent).toBe('Overdue$865.00')
+    expect(due.textContent).toContain('Next payment: $865.00 on Jan 1, 2027')
+    expect(due.textContent).toContain('Not every lender does this.')
+    expect(within(due).getByRole('button', { name: 'Record payment' }).className).toBe(
+      'button button--primary',
+    )
+    const [agreed, paid, notes] = screen
+      .getByRole('region', { name: 'Loan' })
+      .querySelectorAll('.ledger')
+    expect(agreed?.textContent).toBe(
+      'Amount$10,000.00Rate7.3% APRMonthly payment$865.00Term12 monthsStartedNov 1, 2026' +
+        'First dueDec 1, 2026Lender fees$150.00',
+    )
+    expect(paid?.textContent).toBe('To principal$847.00To interest$18.00Paid so far$865.00')
+    expect(notes?.textContent).toBe('NotesCall before the 5th.')
+    expect(screen.getByRole('region', { name: 'Car' }).textContent).toBe(
+      'Car2018 Toyota Camry$10,000.00 of the loan, $10,000.00 leftPayoff today $10,116.00',
+    )
+    expect(screen.getByRole('region', { name: 'Payments' }).textContent).toContain(
+      'Dec 1, 2026$847.00 principal, $18.00 interest$865.00',
+    )
+    expect(screen.getByRole('link', { name: 'Edit' }).querySelector('svg')).not.toBeNull()
+    expect(parts.at(-1)?.className).toBe('button button--danger')
+
+    fireEvent.click(screen.getByRole('button', { name: /^Dec 1, 2026/ }))
+    const sheet = screen.getByRole('dialog', { name: 'Edit payment' })
+    const deletePayment = within(sheet).getByRole('button', { name: 'Delete payment' })
+    expect(deletePayment.className).toBe('button button--danger')
+    fireEvent.click(deletePayment)
+    expect(screen.getByRole('dialog', { name: 'Delete this payment?' }).textContent).toContain(
+      '$865.00 paid on Dec 1, 2026. Every later payment is split again.',
+    )
+  })
+
+  it('leaves out what is empty, and shows a payment above the payoff as a paid part', async () => {
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/loans/5': () => jsonResponse(200, makeLoan()),
+      'GET /api/loans/6': () =>
+        jsonResponse(
+          200,
+          makeLoan({
+            id: 6,
+            overdue_cents: 0,
+            next_due: null,
+            payoff_cents: 0,
+            balance_cents: 0,
+            paid_cents: 1021600,
+            paid_principal_cents: 1000000,
+            paid_interest_cents: 16600,
+            paid_overpaid_cents: 5000,
+            shares: makeLoan().shares.map((share) => ({
+              ...share,
+              balance_cents: 0,
+              payoff_cents: 0,
+            })),
+          }),
+        ),
+    })
+    open('/loans/5')
+
+    const terms = await screen.findByRole('region', { name: 'Loan' })
+    expect(terms.textContent).not.toContain('Lender fees')
+    expect(terms.textContent).not.toContain('Notes')
+    expect(terms.querySelectorAll('.ledger')[1]?.textContent).toBe(
+      'To principal$0.00To interest$0.00Paid so far$0.00',
+    )
+    cleanup()
+
+    open('/loans/6')
+    expect(await screen.findByText('Paid off. Nothing more is due.')).toBeDefined()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(
+      screen.getByRole('region', { name: 'Loan' }).querySelectorAll('.ledger')[1]?.textContent,
+    ).toBe('To principal$10,000.00To interest$166.00Above payoff$50.00Paid so far$10,216.00')
+    expect(screen.getByRole('region', { name: 'Car' }).textContent).toBe(
+      'Car2018 Toyota Camry$10,000.00 of the loan, $0.00 leftPaid off',
+    )
+  })
+
+  it('shows each car of a loan shared by two cars', async () => {
+    const share = (car: CarDetail, principal: number, payoff: number) => ({
+      car: loanCar(car),
+      principal_cents: principal,
+      fees_cents: 0,
+      balance_cents: principal,
+      payoff_cents: payoff,
+      interest_cents: payoff - principal,
+      paid_cents: 0,
+    })
+    const loan = makeLoan({
+      cars: [loanCar(camry), loanCar(civic)],
+      shares: [share(camry, 600000, 606960), share(civic, 400000, 404640)],
+      payments: [{ ...payment, car_id: 2, with_sale: true }],
+    })
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/loans/5': () => jsonResponse(200, loan),
+    })
+    open('/loans/5')
+
+    const cars = await screen.findByRole('region', { name: 'Cars' })
+    expect(
+      within(cars)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent),
+    ).toEqual([
+      '2018 Toyota Camry$6,000.00 of the loan, $6,000.00 leftPayoff today $6,069.60',
+      '2018 Honda Civic$4,000.00 of the loan, $4,000.00 leftPayoff today $4,046.40',
+    ])
+    expect(screen.getByRole('region', { name: 'Payments' }).textContent).toContain(
+      'Dec 1, 20262018 Honda Civic only · $847.00 principal, $18.00 interest$865.00With sale',
+    )
+  })
+})
+
+describe('the focus, when a button goes away as it is pressed', () => {
+  it('goes to car 2 when a loan is split, and to the car in the place of a removed one', async () => {
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars': () => jsonResponse(200, [camry, civic]),
+    })
+    open('/loans/new')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Split it over more cars' }))
+    expect(document.activeElement).toBe(screen.getByLabelText('Car 2'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add another car' }))
+    type('Part for car 3', '1,000')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove car 2' }))
+    // The third car moved up into its place.
+    expect(document.activeElement).toBe(screen.getByLabelText('Car 2'))
+    expect(screen.getByLabelText('Part for car 2')).toHaveProperty('value', '1,000.00')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add another car' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove car 3' }))
+    // Nothing took the place of the last one, so the one before it.
+    expect(document.activeElement).toBe(screen.getByLabelText('Car 2'))
+    expect(screen.queryByLabelText('Car 3')).toBeNull()
+  })
+
+  it('goes to the monthly payment when it is to be worked out again', async () => {
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/loans/5': () => jsonResponse(200, makeLoan()),
+      'GET /api/cars': () => jsonResponse(200, [camry, civic]),
+    })
+    open('/loans/5/edit')
+
+    await screen.findByLabelText('Amount borrowed')
+    type('Amount borrowed', '15,000')
+    fireEvent.click(screen.getByRole('button', { name: 'Work out the monthly payment again' }))
+    expect(document.activeElement).toBe(screen.getByLabelText('Monthly payment'))
   })
 })
 

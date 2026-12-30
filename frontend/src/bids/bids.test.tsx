@@ -301,6 +301,32 @@ describe('only answers for what is on screen', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('✕ Over your max by $1.00. Stop.')
   })
 
+  it('keeps the room of the last answer while a new one is worked out', async () => {
+    // The browser measures the answer. Here it is 180px tall.
+    const height = vi
+      .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('bid-answer') && this.textContent.includes('below')
+          ? 180
+          : 0
+      })
+    const { replies } = openCalculator()
+    replies['POST /api/bid-calculation'] = () => jsonResponse(200, atBid(650_000, 250_000))
+    await screen.findByLabelText('Current bid')
+    typeEstimates()
+    type('Current bid', '6,500')
+    expect(await screen.findByText(/\$45\.00 below your max/)).toBeDefined()
+
+    replies['POST /api/bid-calculation'] = () => new Promise<Response>(() => undefined)
+    type('Repairs', '1,600')
+
+    const working = screen.getByText('Working it out…', { selector: '.bid-verdict' })
+    expect(working.parentElement?.style.minHeight).toBe('180px')
+    // Only its room: nothing of the old answer.
+    expect(screen.queryByText(/below your max|Expected profit at/)).toBeNull()
+    height.mockRestore()
+  })
+
   it('works out nothing while a cost cannot be read', async () => {
     const { fetchMock } = openCalculator()
     await screen.findByLabelText('Current bid')
@@ -375,6 +401,126 @@ describe('only answers for what is on screen', () => {
   })
 })
 
+describe('the fees and target', () => {
+  function openWith(defaults: BidDefaults) {
+    const fetchMock = stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/bid-defaults': () => jsonResponse(200, defaults),
+      'POST /api/bid-calculation': () => jsonResponse(200, CALCULATED),
+    })
+    window.history.replaceState(null, '', '/bid')
+    render(<App />)
+    return fetchMock
+  }
+  const fold = () => screen.getByRole('button', { name: /^(Fees|No fees) .* · / })
+
+  it.each([
+    [DEFAULTS, 'Fees 10% + $100.00 · Target 25% of the cost'],
+    [{ ...DEFAULTS, auction_fee_fixed_cents: 0 }, 'Fees 10% · Target 25% of the cost'],
+    [{ ...DEFAULTS, auction_fee_basis_points: 0 }, 'Fees $100.00 · Target 25% of the cost'],
+    [
+      { ...DEFAULTS, target_profit_cents: 200_000, target_profit_basis_points: null },
+      'Fees 10% + $100.00 · Target $2,000.00',
+    ],
+    [
+      { ...DEFAULTS, auction_fee_basis_points: 0, auction_fee_fixed_cents: 0 },
+      'No fees · Target 25% of the cost',
+    ],
+    [{ ...DEFAULTS, target_profit_basis_points: 0 }, 'Fees 10% + $100.00 · No target'],
+  ])('fold into one closed line: %o is "%s"', async (defaults, line) => {
+    openWith(defaults)
+
+    expect((await screen.findByRole('button', { name: line })).getAttribute('aria-expanded')).toBe(
+      'false',
+    )
+    // Out of sight, and so out of the keyboard's way.
+    expect(screen.getByLabelText('Auction fee').closest('[hidden]')).not.toBeNull()
+  })
+
+  it('start open when there are no fees and no target', async () => {
+    openWith({
+      auction_fee_basis_points: 0,
+      auction_fee_fixed_cents: 0,
+      target_profit_cents: 0,
+      target_profit_basis_points: null,
+    })
+
+    const line = await screen.findByRole('button', { name: 'No fees · No target' })
+    expect(line.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByLabelText('Auction fee').closest('[hidden]')).toBeNull()
+  })
+
+  it('open and close, keeping what was typed, and say what is on screen', async () => {
+    const fetchMock = openWith(DEFAULTS)
+    await screen.findByLabelText('Current bid')
+    typeEstimates()
+
+    fireEvent.click(fold())
+    expect(fold().getAttribute('aria-expanded')).toBe('true')
+    const fields = document.getElementById(fold().getAttribute('aria-controls') ?? '')
+    expect(fields?.contains(screen.getByLabelText('Auction fee'))).toBe(true)
+    type('Auction fee', '12.5')
+    type('Target profit as', 'amount')
+    type('Target profit', '1,500')
+    expect(fold().textContent).toBe('Fees 12.5% + $100.00 · Target $1,500.00')
+
+    fireEvent.click(fold())
+    expect(fold().getAttribute('aria-expanded')).toBe('false')
+    expect(screen.getByLabelText('Auction fee').closest('[hidden]')).not.toBeNull()
+    fireEvent.click(fold())
+    expect(screen.getByLabelText('Auction fee')).toHaveProperty('value', '12.5')
+    expect(screen.getByLabelText('Target profit')).toHaveProperty('value', '1,500')
+    // Still what is worked out with.
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls
+          .filter(([path]) => path === '/api/bid-calculation')
+          .map(([, init]) => JSON.parse(init?.body as string) as Record<string, unknown>)
+          .at(-1),
+      ).toMatchObject({
+        auction_fee_basis_points: 1_250,
+        target_profit_cents: 150_000,
+        target_profit_basis_points: null,
+      })
+    })
+  })
+
+  it('stay open while one of their amounts cannot be read', async () => {
+    openWith(DEFAULTS)
+    await screen.findByLabelText('Current bid')
+    typeEstimates()
+    fireEvent.click(fold())
+    type('Fixed auction fee', '1oo')
+
+    expect(maxBid().textContent).toContain('An amount cannot be read')
+    expect(fold().textContent).toBe('Fees cannot be read · Target 25% of the cost')
+    expect(fold().getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(fold())
+    expect(fold().getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByLabelText('Fixed auction fee').closest('[hidden]')).toBeNull()
+
+    type('Fixed auction fee', '100')
+    expect(fold().getAttribute('aria-disabled')).toBeNull()
+    fireEvent.click(fold())
+    expect(fold().getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('are all open in the bidding defaults under More', async () => {
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/health': () => jsonResponse(200, { status: 'ok', database: 'ok' }),
+      'GET /api/bid-defaults': () => jsonResponse(200, DEFAULTS),
+    })
+    window.history.replaceState(null, '', '/more')
+    render(<App />)
+
+    const section = await screen.findByRole('region', { name: 'Bidding' })
+    await within(section).findByLabelText('Auction fee')
+    expect(within(section).queryByRole('button', { expanded: false })).toBeNull()
+    expect(section.querySelector('[hidden]')).toBeNull()
+  })
+})
+
 describe('the bid on the car page', () => {
   function openCar(car: CarDetail, estimates: SavedEstimates) {
     const replies: Record<string, () => Response> = {
@@ -428,6 +574,8 @@ describe('the bid on the car page', () => {
     expect(section.textContent).toContain('Some amounts cannot be read. Fix them to save.')
     const saveButton = within(section).getByRole('button', { name: 'Save estimates' })
     expect(saveButton).toHaveProperty('disabled', true)
+    // "I won it" is the main button of the car page.
+    expect(saveButton.className).toBe('button button--secondary')
     fireEvent.click(saveButton)
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
   })

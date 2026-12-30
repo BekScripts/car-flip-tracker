@@ -1,8 +1,17 @@
-import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from 'react'
 import { calculateBid, type AtBid, type Estimates, type MaxBid } from '../api/bids.ts'
 import { useLoad } from '../api/data.ts'
 import { MoneyField, PercentField, SelectField } from '../components/fields.tsx'
 import { FormContext } from '../components/form-context.ts'
+import { Icon } from '../components/Icon.tsx'
 import { Profit } from '../components/Profit.tsx'
 import { ErrorState } from '../components/States.tsx'
 import { formatDollars, formatMoney } from '../format/money.ts'
@@ -38,6 +47,13 @@ export interface BidFigures {
 }
 
 const TARGET_FIELDS = ['target_profit_cents', 'target_profit_basis_points']
+const FEE_FIELDS = ['auction_fee_basis_points', 'auction_fee_fixed_cents']
+
+// A chevron, pointing down while the fold is closed.
+const CHEVRON = 'm6 9 6 6 6-6'
+
+// From $1,000,000 the maximum takes more room than the box has at the size of a smaller one.
+const LONG_MAX_BID_CENTS = 100_000_000
 
 function withoutProblems(
   problems: BidDraft['problems'],
@@ -131,7 +147,7 @@ export function BidCalculator({
           value={draft.other_costs_cents}
           onChange={set('other_costs_cents')}
         />
-        <FeeAndTargetFields draft={draft} onChange={onChange} />
+        <FeeAndTargetFold draft={draft} onChange={onChange} />
       </FormContext>
       {children?.(figures)}
     </div>
@@ -194,6 +210,93 @@ export function FeeAndTargetFields({ draft, onChange }: { draft: BidDraft; onCha
 }
 
 /**
+ * The fees and target folded into one line, which opens to change them. It always says what is on
+ * screen, saved or not. It starts open when there are no fees and no target, because the maximum
+ * is then higher than it may seem. Closing it keeps what was typed, out of the keyboard's way.
+ */
+function FeeAndTargetFold({ draft, onChange }: { draft: BidDraft; onChange: SetDraft }) {
+  const id = useId()
+  const [open, setOpen] = useState(
+    () =>
+      (draft.auction_fee_basis_points ?? 0) === 0 &&
+      (draft.auction_fee_fixed_cents ?? 0) === 0 &&
+      (targetOf(draft) ?? 0) === 0,
+  )
+  // An amount that cannot be read is never hidden, so the note about it never points at nothing.
+  const unreadable = Object.keys(problemsOf(draft)).some(
+    (field) => FEE_FIELDS.includes(field) || TARGET_FIELDS.includes(field),
+  )
+  if (unreadable && !open) setOpen(true)
+  return (
+    <div className="bid-fold">
+      <button
+        type="button"
+        className="bid-fold__line"
+        aria-expanded={open}
+        aria-controls={id}
+        aria-disabled={unreadable || undefined}
+        onClick={() => {
+          if (!unreadable) setOpen(!open)
+        }}
+      >
+        <span>{foldLine(draft)}</span>
+        {!unreadable && <Icon path={CHEVRON} />}
+      </button>
+      <div id={id} className="bid-fold__fields" hidden={!open}>
+        <FeeAndTargetFields draft={draft} onChange={onChange} />
+      </div>
+    </div>
+  )
+}
+
+/** "Fees 10% + $100.00 · Target 25% of the cost", for what is typed. */
+function foldLine(draft: BidDraft): string {
+  const problems = Object.keys(problemsOf(draft))
+  const percent = draft.auction_fee_basis_points ?? 0
+  const fixed = draft.auction_fee_fixed_cents ?? 0
+  const parts = [
+    ...(percent > 0 ? [formatPercent(percent)] : []),
+    ...(fixed > 0 ? [formatMoney(fixed)] : []),
+  ]
+  let fees = parts.length === 0 ? 'No fees' : `Fees ${parts.join(' + ')}`
+  if (problems.some((field) => FEE_FIELDS.includes(field))) fees = 'Fees cannot be read'
+
+  const amount = targetOf(draft) ?? 0
+  let target = 'No target'
+  if (problems.some((field) => TARGET_FIELDS.includes(field))) target = 'Target cannot be read'
+  else if (amount > 0 && draft.target_kind === 'amount') target = `Target ${formatMoney(amount)}`
+  else if (amount > 0) target = `Target ${formatPercent(amount)} of the cost`
+  return `${fees} · ${target}`
+}
+
+/** The target profit of the kind chosen: cents, or basis points of the total cost. */
+function targetOf(draft: BidDraft): number | null {
+  return draft.target_kind === 'amount'
+    ? draft.target_profit_cents
+    : draft.target_profit_basis_points
+}
+
+/**
+ * While a new answer is worked out, keeps the room the last one took, so the fields under it do
+ * not jump as an estimate is typed. Only its height is kept, never the old answer.
+ */
+function useSteadyRoom<T extends HTMLElement>(working: boolean) {
+  const ref = useRef<T>(null)
+  const room = useRef(0)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (element === null) return
+    if (working) {
+      element.style.minHeight = room.current > 0 ? `${String(room.current)}px` : ''
+    } else {
+      element.style.minHeight = ''
+      room.current = element.offsetHeight
+    }
+  })
+  return ref
+}
+
+/**
  * Work out the figures for what is on screen. Each answer is kept with the estimates and bid it
  * was worked out for, and only used while they are still the ones on screen.
  */
@@ -237,6 +340,7 @@ function MaxBidPanel({ figures }: { figures: BidFigures }) {
   let value = '…'
   let note: ReactNode = 'Working it out…'
   let none = false
+  let long = false
   if (figures.unreadable) {
     value = '—'
     note = 'An amount cannot be read. Fix it to see the maximum.'
@@ -253,6 +357,7 @@ function MaxBidPanel({ figures }: { figures: BidFigures }) {
   } else if (maxBid?.max_bid_cents != null && maxBid.at_max_bid) {
     const { profit_cents: profit, return_basis_points: ratio } = maxBid.at_max_bid
     value = formatDollars(maxBid.max_bid_cents)
+    long = maxBid.max_bid_cents >= LONG_MAX_BID_CENTS
     note = (
       <>
         Profit <Profit cents={profit} />
@@ -260,12 +365,17 @@ function MaxBidPanel({ figures }: { figures: BidFigures }) {
       </>
     )
   }
+  const ref = useSteadyRoom<HTMLElement>(value === '…')
   return (
-    <section className={none ? 'max-bid max-bid--none' : 'max-bid'} aria-label="Maximum bid">
+    <section
+      ref={ref}
+      className={none ? 'max-bid max-bid--none' : 'max-bid'}
+      aria-label="Maximum bid"
+    >
       <p className="max-bid__label" aria-hidden="true">
         Maximum bid
       </p>
-      <p className="max-bid__value">{value}</p>
+      <p className={long ? 'max-bid__value max-bid__value--long' : 'max-bid__value'}>{value}</p>
       <p className="max-bid__note">{note}</p>
     </section>
   )
@@ -277,38 +387,45 @@ function MaxBidPanel({ figures }: { figures: BidFigures }) {
  */
 function Verdict({ figures, bidEntered }: { figures: BidFigures; bidEntered: boolean }) {
   const { atBid, maxBid, error } = figures
+  const shown = error === null && bidEntered && !figures.unreadable
+  const working = shown && (!atBid || maxBid === undefined)
+  const ref = useSteadyRoom<HTMLDivElement>(working)
+  let answer: ReactNode = null
   if (error !== null) {
-    return <ErrorState title="Could not work it out" message={error} onRetry={figures.retry} />
-  }
-  if (!bidEntered || figures.unreadable) return null
-  if (!atBid || maxBid === undefined) {
-    return (
+    answer = <ErrorState title="Could not work it out" message={error} onRetry={figures.retry} />
+  } else if (working) {
+    answer = (
       <p className="bid-verdict bid-verdict--working" role="status">
         Working it out…
       </p>
     )
+  } else if (shown && atBid && maxBid) {
+    const max = maxBid.max_bid_cents
+    const over = max === null || atBid.bid_cents > max
+    answer = (
+      <>
+        <p
+          className={over ? 'bid-verdict bid-verdict--over' : 'bid-verdict bid-verdict--ok'}
+          role={over ? 'alert' : 'status'}
+        >
+          <span aria-hidden="true">{over ? '✕ ' : '✓ '}</span>
+          {verdictOf(atBid.bid_cents, max)}
+        </p>
+        <p className="bid-profit">
+          Expected profit at {formatMoney(atBid.bid_cents)}: <Profit cents={atBid.profit_cents} />
+          {atBid.return_basis_points !== null && ` (${formatPercent(atBid.return_basis_points)})`}
+          <span className="bid-profit__fees">
+            Auction fees {formatMoney(atBid.auction_fees_cents)}, total cost{' '}
+            {formatMoney(atBid.total_cost_cents)}
+          </span>
+        </p>
+      </>
+    )
   }
-  if (maxBid === null) return null
-  const max = maxBid.max_bid_cents
-  const over = max === null || atBid.bid_cents > max
   return (
-    <>
-      <p
-        className={over ? 'bid-verdict bid-verdict--over' : 'bid-verdict bid-verdict--ok'}
-        role={over ? 'alert' : 'status'}
-      >
-        <span aria-hidden="true">{over ? '✕ ' : '✓ '}</span>
-        {verdictOf(atBid.bid_cents, max)}
-      </p>
-      <p className="bid-profit">
-        Expected profit at {formatMoney(atBid.bid_cents)}: <Profit cents={atBid.profit_cents} />
-        {atBid.return_basis_points !== null && ` (${formatPercent(atBid.return_basis_points)})`}
-        <span className="bid-profit__fees">
-          Auction fees {formatMoney(atBid.auction_fees_cents)}, total cost{' '}
-          {formatMoney(atBid.total_cost_cents)}
-        </span>
-      </p>
-    </>
+    <div ref={ref} className="bid-answer">
+      {answer}
+    </div>
   )
 }
 
