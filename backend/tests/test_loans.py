@@ -352,6 +352,51 @@ def test_final_payment_is_slightly_off() -> None:
     assert status.loan_cost_by_car() == status.loan_cash_by_car() == {1: 1_202}
 
 
+def test_shares_paid_off_at_the_amount_shown_owe_nothing_together() -> None:
+    loan = terms(
+        shares={1: 687_087, 2: 290_676},
+        apr=777,
+        payment=75_000,
+        term=12,
+        start=D(2026, 3, 3),
+        first_due=D(2026, 4, 3),
+    )
+    # Each payment is the payoff shown for one share. Each leaves under half a cent, which is not
+    # owed, but together they are more than half a cent.
+    payments = [
+        Payment(D(2026, 4, 18), 693_815, car_id=1),
+        Payment(D(2026, 5, 12), 295_007, car_id=2),
+    ]
+
+    status = follow(loan, payments, D(2026, 6, 15))
+
+    assert all(share.paid_off for share in status.shares.values())
+    assert sum(share.payoff for share in status.shares.values()) >= Fraction(1, 2)
+    assert status.payoff_cents == 0
+    assert status.payoff_by_car() == {1: 0, 2: 0}
+    assert next_due(loan, payments, D(2026, 6, 15)) is None
+    assert overdue_cents(loan, payments, D(2027, 6, 15)) == 0
+
+
+def test_a_paid_off_share_costs_its_cash_next_to_an_open_one() -> None:
+    loan = terms(
+        shares={1: 879_245, 2: 448_856},
+        apr=777,
+        payment=75_000,
+        term=12,
+        fees=15_000,
+        start=D(2026, 3, 3),
+        first_due=D(2026, 4, 3),
+    )
+    # Car 1 sells on May 26 and its share is paid off at the payoff shown, leaving 0.3459 cents.
+    payments = [Payment(D(2026, 5, 26), 894_967, car_id=1)]
+
+    status = follow(loan, payments, D(2026, 6, 15))
+
+    # Split in proportion with car 2's cost, its exact cost would come out a cent too high.
+    assert status.loan_cost_by_car()[1] == status.loan_cash_by_car()[1] == 25_652
+
+
 def test_paying_more_than_the_payoff_is_a_loan_cost() -> None:
     loan = terms()
 

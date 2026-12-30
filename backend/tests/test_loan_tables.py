@@ -216,9 +216,13 @@ def test_car_loan_figures_add_up_every_loan_of_each_car(db: Session, owner: User
         car.id: CarLoanFigures(
             shared_status.loan_cost_by_car()[car.id] + second_status.loan_cost_by_car()[car.id],
             shared_status.loan_cash_by_car()[car.id] + second_status.loan_cash_by_car()[car.id],
+            owed_cents=shared_status.payoff_by_car()[car.id]
+            + second_status.payoff_by_car()[car.id],
         ),
         other.id: CarLoanFigures(
-            shared_status.loan_cost_by_car()[other.id], shared_status.loan_cash_by_car()[other.id]
+            shared_status.loan_cost_by_car()[other.id],
+            shared_status.loan_cash_by_car()[other.id],
+            owed_cents=shared_status.payoff_by_car()[other.id],
         ),
         without_loan.id: CarLoanFigures(0, 0),
     }

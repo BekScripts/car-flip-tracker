@@ -1,9 +1,13 @@
-"""Record, edit and undo the sale of a car. The rules are in "Stages" in docs/domain.md."""
+"""Record, edit and undo the sale of a car, and pay off its loans with it. The rules are in
+"Stages" and "Loans" in docs/domain.md.
+"""
 
 import datetime as dt
+from collections.abc import Collection, Iterable, Sequence
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, ConfigDict, field_validator
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import cars, dates
@@ -11,7 +15,8 @@ from app.api.cars import CarDetailResponse, Db, commit, refuse
 from app.api.fields import Cents, OptionalText
 from app.api.ownership import get_owned_or_404
 from app.api.security import CurrentSession
-from app.models import Car, Expense, ExpenseCategory, Stage, StageChange
+from app.loans import car_payoffs, loans_of_cars
+from app.models import Car, Expense, ExpenseCategory, Loan, LoanPayment, Stage, StageChange
 
 router = APIRouter(prefix="/cars")
 
@@ -26,6 +31,9 @@ class SaleCreate(BaseModel):
     buyer_name: OptionalText = None
     # Saved as a selling fees expense, dated the sale date. Edit or delete it like any expense.
     selling_fees_cents: Cents | None = None
+    # Also pay off the car's share of each of its loans, dated the sale date. The amounts are the
+    # ones GET /cars/{car_id}/payoffs gives for that date.
+    pay_off_loans: bool = False
 
 
 class SaleUpdate(BaseModel):
@@ -45,6 +53,61 @@ class SaleUpdate(BaseModel):
         return value
 
 
+class Payoff(BaseModel):
+    loan_id: int
+    lender: str
+    amount_cents: int
+
+
+class PayoffList(BaseModel):
+    date: dt.date
+    # One for each loan the car still owes on, the oldest loan first.
+    payoffs: list[Payoff]
+    total_cents: int
+
+
+class UndoneSale(CarDetailResponse):
+    # The payoffs that were recorded with the sale, and are deleted with it.
+    deleted_payoffs: list[Payoff]
+
+
+def payoffs_on(
+    loans: Sequence[Loan], car_id: int, on: dt.date, leave_out: Collection[int] = ()
+) -> list[tuple[Loan, int]]:
+    """What pays off the car's share of each loan on the date, as (loan, cents)."""
+    amounts = car_payoffs(loans, car_id, on, leave_out)
+    return [(loan, amounts[loan.id]) for loan in loans if loan.id in amounts]
+
+
+def check_payoff_date(loans: Iterable[Loan], on: dt.date) -> None:
+    """A payoff is a payment, so it is dated within the loan and not after today."""
+    problems = {}
+    if on > dates.today():
+        problems["sale_date"] = "Must not be in the future to pay off the loans with the sale"
+    for loan in loans:
+        if on < loan.start_date:
+            problems["sale_date"] = (
+                f"Before the loan with {loan.lender} started, so it cannot be paid off then"
+            )
+    refuse(problems)
+
+
+def payoff_payments(db: Session, change: StageChange) -> list[LoanPayment]:
+    """The payoffs recorded with a sale, by its move to sold."""
+    return list(
+        db.scalars(
+            select(LoanPayment)
+            .where(LoanPayment.sale_stage_change_id == change.id)
+            .order_by(LoanPayment.id)
+        )
+    )
+
+
+def sale_change(car: Car) -> StageChange:
+    """The move to sold of a sold car's sale: the last change made."""
+    return max(car.stage_changes, key=lambda change: change.id)
+
+
 def sold_car(db: Session, car_id: int, user_id: int) -> Car:
     car = get_owned_or_404(db, Car, car_id, user_id)
     if car.stage != Stage.SOLD:
@@ -52,11 +115,31 @@ def sold_car(db: Session, car_id: int, user_id: int) -> Car:
     return car
 
 
+@router.get("/{car_id}/payoffs")
+def get_payoffs(
+    car_id: int, session: CurrentSession, db: Db, date: dt.date | None = None
+) -> PayoffList:
+    """What pays off the car's loans on a date, today when left out, such as before a sale."""
+    car = get_owned_or_404(db, Car, car_id, session.user_id)
+    on = date or dates.today()
+    payoffs = [
+        Payoff(loan_id=loan.id, lender=loan.lender, amount_cents=cents)
+        for loan, cents in payoffs_on(loans_of_cars(db, [car.id]), car.id, on)
+    ]
+    return PayoffList(
+        date=on, payoffs=payoffs, total_cents=sum(payoff.amount_cents for payoff in payoffs)
+    )
+
+
 @router.post("/{car_id}/sale")
 def record_sale(
     car_id: int, body: SaleCreate, session: CurrentSession, db: Db
 ) -> CarDetailResponse:
-    """Sell a bought car, in any stage from bought to listed, and move it to sold."""
+    """Sell a bought car, in any stage from bought to listed, and move it to sold.
+
+    With pay_off_loans, the car's share of each loan is paid off on the sale date, in the same
+    transaction.
+    """
     car = get_owned_or_404(db, Car, car_id, session.user_id)
     if car.stage == Stage.SOLD:
         raise HTTPException(status.HTTP_409_CONFLICT, "The car is already sold. Edit the sale.")
@@ -67,12 +150,24 @@ def record_sale(
         )
 
     sale_date = body.sale_date or dates.today()
-    car.stage_changes.append(StageChange(stage=Stage.SOLD, date=sale_date))
+    change = StageChange(stage=Stage.SOLD, date=sale_date)
+    car.stage_changes.append(change)
     car.stage = Stage.SOLD
     car.sale_price_cents = body.sale_price_cents
     car.sale_date = sale_date
     car.buyer_name = body.buyer_name
     refuse(cars.field_problems(car))
+    if body.pay_off_loans:
+        # Without saving the sale first, so a refused payoff leaves nothing behind.
+        with db.no_autoflush:
+            payoffs = payoffs_on(loans_of_cars(db, [car.id]), car.id, sale_date)
+        check_payoff_date([loan for loan, _ in payoffs], sale_date)
+        for loan, cents in payoffs:
+            loan.payments.append(
+                LoanPayment(
+                    date=sale_date, amount_cents=cents, car_id=car.id, sale_stage_change=change
+                )
+            )
     if body.selling_fees_cents:
         car.expenses.append(
             Expense(
@@ -91,22 +186,58 @@ def record_sale(
 def update_sale(
     car_id: int, body: SaleUpdate, session: CurrentSession, db: Db
 ) -> CarDetailResponse:
-    """Change the price, date or buyer. A new date moves the change to sold along with it."""
+    """Change the price, date or buyer. A new date moves the change to sold along with it.
+
+    It also moves the payoffs recorded with the sale to the new date, at the payoff amount of that
+    date. A payoff that is no longer needed there, because other payments paid the share off,
+    is deleted.
+    """
     car = sold_car(db, car_id, session.user_id)
+    change = sale_change(car)
+    moved = payoff_payments(db, change)
+    old_date = car.sale_date
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(car, field, value)
     refuse(cars.field_problems(car))
-    # The last change made is the move to sold.
-    max(car.stage_changes, key=lambda change: change.id).date = car.sale_date
+    change.date = car.sale_date
+    if moved and car.sale_date != old_date:
+        with db.no_autoflush:
+            amounts = {
+                loan.id: cents
+                for loan, cents in payoffs_on(
+                    loans_of_cars(db, [car.id]),
+                    car.id,
+                    change.date,
+                    leave_out={payment.id for payment in moved},
+                )
+            }
+        check_payoff_date([payment.loan for payment in moved], change.date)
+        for payment in moved:
+            if payment.loan_id in amounts:
+                payment.date, payment.amount_cents = change.date, amounts[payment.loan_id]
+            else:
+                db.delete(payment)
     commit(db)
     db.refresh(car, ["stage_changes"])
     return CarDetailResponse.model_validate(car)
 
 
 @router.delete("/{car_id}/sale")
-def undo_sale(car_id: int, session: CurrentSession, db: Db) -> CarDetailResponse:
-    """Move a sold car back to listed and clear its sale. Its expenses stay."""
+def undo_sale(car_id: int, session: CurrentSession, db: Db) -> UndoneSale:
+    """Move a sold car back to listed and clear its sale. Its expenses stay.
+
+    The payoffs recorded with the sale are deleted, and the answer lists them.
+    """
     car = sold_car(db, car_id, session.user_id)
+    deleted = payoff_payments(db, sale_change(car))
+    deleted_payoffs = [
+        Payoff(
+            loan_id=payment.loan_id, lender=payment.loan.lender, amount_cents=payment.amount_cents
+        )
+        for payment in deleted
+    ]
+    for payment in deleted:
+        db.delete(payment)
     today = dates.today()
     # First, because loading the history saves pending changes, and a VIN conflict must come from
     # commit() to get its clear message.
@@ -120,4 +251,6 @@ def undo_sale(car_id: int, session: CurrentSession, db: Db) -> CarDetailResponse
         " undone. Sell, delete or change the VIN of the other car first.",
     )
     db.refresh(car, ["stage_changes"])
-    return CarDetailResponse.model_validate(car)
+    return UndoneSale(
+        **CarDetailResponse.model_validate(car).model_dump(), deleted_payoffs=deleted_payoffs
+    )

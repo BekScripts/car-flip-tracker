@@ -32,11 +32,15 @@ class ResultsResponse(BaseModel):
     return_basis_points: int | None
     # Only while unsold: the owner's own cash in the car.
     money_tied_up_cents: int | None
+    # Only once sold: the sale price less the expenses and loan payments dated from the sale date
+    # on, and what is still owed on the car's loans. Minus the money tied up just before the sale,
+    # it is the profit.
+    cash_left_cents: int | None
 
 
 @router.get("/{car_id}/results")
 def get_results(car_id: int, session: CurrentSession, db: Db) -> ResultsResponse:
-    """The figures of a bought car, sold or not. Loans are left out until Phase 2."""
+    """The figures of a bought car, sold or not, with the cost and cash of its loans."""
     car = get_owned_or_404(db, Car, car_id, session.user_id)
     if not has_results(car):
         raise HTTPException(
@@ -58,4 +62,5 @@ def get_results(car_id: int, session: CurrentSession, db: Db) -> ResultsResponse
         if result.return_on_cost is None
         else round_cents(result.return_on_cost * 10_000),
         money_tied_up_cents=result.money_tied_up_cents,
+        cash_left_cents=result.cash_left_cents,
     )

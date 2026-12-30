@@ -9,7 +9,7 @@ These are estimates. The lender's statement is the final word.
 
 import calendar
 import datetime as dt
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 
@@ -168,8 +168,18 @@ class ShareBalance:
         return round_cents(self.payoff) == 0
 
     @property
+    def owed(self) -> Fraction:
+        """The payoff, without the bit under half a cent that a paid off share does not owe."""
+        return Fraction(0) if self.paid_off else self.payoff
+
+    @property
     def loan_cost(self) -> Fraction:
         return self.fees_cents + self.interest + self.overpaid
+
+    @property
+    def cash_cents(self) -> int:
+        """Lender fees - principal received + payments made: the owner's own cash."""
+        return self.fees_cents - self.principal_cents + self.paid_cents
 
     def count_interest(self, apr_basis_points: int, day: dt.date) -> None:
         """Add the interest up to the day. Unpaid interest earns none, and a paid off share none."""
@@ -225,10 +235,10 @@ class LoanStatus:
     @property
     def payoff_cents(self) -> int:
         """What it takes to pay off the whole loan on this date."""
-        return round_cents(sum((share.payoff for share in self.shares.values()), Fraction(0)))
+        return round_cents(sum((share.owed for share in self.shares.values()), Fraction(0)))
 
     def payoff_by_car(self) -> dict[int, int]:
-        return shown_parts({car: share.payoff for car, share in self.shares.items()})
+        return shown_parts({car: share.owed for car, share in self.shares.items()})
 
     def principal_left_by_car(self) -> dict[int, int]:
         return shown_parts({car: share.principal_left for car, share in self.shares.items()})
@@ -238,15 +248,22 @@ class LoanStatus:
         return shown_parts({car: share.interest for car, share in self.shares.items()})
 
     def loan_cost_by_car(self) -> dict[int, int]:
-        """Interest, lender fees and anything paid above the payoff amount."""
-        return shown_parts({car: share.loan_cost for car, share in self.shares.items()})
+        """Interest, lender fees and anything paid above the payoff amount.
+
+        A paid off share costs exactly the cash put into it, because the bit under half a cent
+        that was not owed is no cost. That is whole cents, which rounding the other shares never
+        moves, so the cash left after a sale minus the cash tied up is the profit to the cent.
+        """
+        return shown_parts(
+            {
+                car: Fraction(share.cash_cents) if share.paid_off else share.loan_cost
+                for car, share in self.shares.items()
+            }
+        )
 
     def loan_cash_by_car(self) -> dict[int, int]:
         """Lender fees - loan principal received + loan payments made: the owner's own cash."""
-        return {
-            car: share.fees_cents - share.principal_cents + share.paid_cents
-            for car, share in self.shares.items()
-        }
+        return {car: share.cash_cents for car, share in self.shares.items()}
 
 
 def follow(terms: Terms, payments: Iterable[Payment], on: dt.date) -> LoanStatus:
@@ -358,6 +375,10 @@ class CarLoanFigures:
     loan_cost_cents: int = 0
     # Lender fees - loan principal received + loan payments made.
     loan_cash_cents: int = 0
+    # Paid toward the car's shares on or after its sale date. Only for a sold car.
+    paid_since_sale_cents: int = 0
+    # The payoff of the car's shares still owed on the date.
+    owed_cents: int = 0
 
 
 def terms_of(loan: Loan) -> Terms:
@@ -380,20 +401,66 @@ def payments_of(loan: Loan) -> list[Payment]:
     ]
 
 
-def car_loan_figures(db: Session, car_ids: Iterable[int], on: dt.date) -> dict[int, CarLoanFigures]:
-    """Loan cost and loan cash of each car on the date, over all its loans. Zero without a loan."""
-    wanted = set(car_ids)
-    figures = {car: CarLoanFigures() for car in wanted}
-    loans = db.scalars(
-        select(Loan)
-        .where(Loan.shares.any(LoanShare.car_id.in_(wanted)))
-        .options(selectinload(Loan.shares), selectinload(Loan.payments))
+def loans_of_cars(db: Session, car_ids: Iterable[int]) -> list[Loan]:
+    """Every loan with a share of one of the cars, with all shares and payments loaded."""
+    return list(
+        db.scalars(
+            select(Loan)
+            .where(Loan.shares.any(LoanShare.car_id.in_(list(car_ids))))
+            .order_by(Loan.start_date, Loan.id)
+            .options(selectinload(Loan.shares), selectinload(Loan.payments))
+        )
     )
-    for loan in loans:
+
+
+def car_loan_figures(
+    db: Session,
+    car_ids: Iterable[int],
+    on: dt.date,
+    sale_dates: Mapping[int, dt.date] | None = None,
+) -> dict[int, CarLoanFigures]:
+    """The loan figures of each car on the date, over all its loans. Zero without a loan.
+
+    Sale dates, by car id, are for what was paid toward a sold car's shares since its sale.
+    """
+    wanted = set(car_ids)
+    sale_dates = sale_dates or {}
+    totals = {car: [0, 0, 0, 0] for car in wanted}
+    for loan in loans_of_cars(db, wanted):
         status = follow(terms_of(loan), payments_of(loan), on)
-        cost, cash = status.loan_cost_by_car(), status.loan_cash_by_car()
+        cost, cash, owed = (
+            status.loan_cost_by_car(),
+            status.loan_cash_by_car(),
+            status.payoff_by_car(),
+        )
         for car in wanted & cost.keys():
-            figures[car] = CarLoanFigures(
-                figures[car].loan_cost_cents + cost[car], figures[car].loan_cash_cents + cash[car]
+            sold = sale_dates.get(car)
+            paid_since_sale = sum(
+                split.parts[car].amount_cents
+                for split in status.payments
+                if sold is not None and car in split.parts and split.payment.date >= sold
             )
-    return figures
+            for i, cents in enumerate([cost[car], cash[car], paid_since_sale, owed[car]]):
+                totals[car][i] += cents
+    return {car: CarLoanFigures(*values) for car, values in totals.items()}
+
+
+def car_payoffs(
+    loans: Iterable[Loan], car_id: int, on: dt.date, leave_out: Collection[int] = ()
+) -> dict[int, int]:
+    """What pays off the car's share of each loan on the date, by loan id. Only open shares.
+
+    Payments with an id in leave_out are not counted, such as a payoff that moves to another date.
+    Each share is rounded on its own, half up, so paying it always leaves the share paid off.
+    """
+    payoffs = {}
+    for loan in loans:
+        payments = [
+            Payment(payment.date, payment.amount_cents, payment.car_id)
+            for payment in sorted(loan.payments, key=lambda payment: (payment.date, payment.id))
+            if payment.id not in leave_out
+        ]
+        share = follow(terms_of(loan), payments, on).shares.get(car_id)
+        if share is not None and not share.paid_off:
+            payoffs[loan.id] = round_cents(share.payoff)
+    return payoffs
