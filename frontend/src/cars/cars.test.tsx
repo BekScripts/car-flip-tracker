@@ -1343,6 +1343,8 @@ function openCar(car = repairCar, loans: LoanDetail[] = [], results = makeResult
     'GET /api/cars/1': () => jsonResponse(200, car),
     'GET /api/cars/1/results': () => jsonResponse(200, results),
     'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
+    // Without saved estimates, so Plan vs. actual is not there. plan.test.tsx covers it.
+    'GET /api/cars/1/comparison': () => jsonResponse(200, { saved_estimates: false, groups: [] }),
     'GET /api/loans': () => jsonResponse(200, loanList(...loans)),
   }
   for (const loan of loans) {

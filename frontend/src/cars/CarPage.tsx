@@ -11,6 +11,7 @@ import { CarBid } from './sections/CarBid.tsx'
 import { CarCosts } from './sections/CarCosts.tsx'
 import { CarDetails } from './sections/CarDetails.tsx'
 import { CarLoans } from './sections/CarLoans.tsx'
+import { CarPlan } from './sections/CarPlan.tsx'
 import { CarResults } from './sections/CarResults.tsx'
 import { CarSummary } from './sections/CarSummary.tsx'
 import { DeleteCar } from './sections/DeleteCar.tsx'
@@ -31,7 +32,13 @@ export interface SectionProps {
  * bottom, then the right one. From 900px they stand side by side, by CSS only, so turning a phone
  * keeps an open sheet, what was typed and the focus.
  */
-const LEFT: readonly ComponentType<SectionProps>[] = [NextStep, CarBid, CarResults, CarCosts]
+const LEFT: readonly ComponentType<SectionProps>[] = [
+  NextStep,
+  CarBid,
+  CarResults,
+  CarPlan,
+  CarCosts,
+]
 const RIGHT: readonly ComponentType<SectionProps>[] = [
   CarLoans,
   StageTracker,
