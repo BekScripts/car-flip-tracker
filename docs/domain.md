@@ -58,6 +58,21 @@ with this file, stop and ask. If a rule changes, change this file in the same PR
   owed on its loans. Cash left minus the money tied up just before the sale is the profit.
 - Cars in `bidding` or `lost` never count in cost, profit or money tied up.
 
+## Overhead
+
+- Overhead is a cost of the business that is not tied to one car. It has a date, a category, a
+  description, a vendor and an amount.
+- Categories: `license_bond`, `insurance`, `rent_lot`, `tools_equipment`, `advertising`,
+  `software`, `fuel_travel`, `phone_internet`, `accounting_legal`, `lost_bids`, `other`.
+- A cost can repeat **monthly** or **yearly** from its date, until an optional end date. The end
+  date is the last day it can be paid on.
+- A repeating cost is paid on the same day of the month, or on the last day of a shorter month.
+  Each date counts from the first one, so a cost on the 31st is back on the 31st after February,
+  and a yearly cost on February 29 is paid on February 28 in other years.
+- Only dates up to today count. Later ones are planned, not spent yet.
+- A repeating amount can change from a date on. Payments before that date keep the amount they had.
+- Totals by category, month and year add up the payments dated in them.
+
 ## Loans
 
 - A loan has a lender, start date, APR, term in months, monthly payment, first due date and fees.

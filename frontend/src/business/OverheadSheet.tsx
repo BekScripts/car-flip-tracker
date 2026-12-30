@@ -1,0 +1,294 @@
+import { useState } from 'react'
+import { describeError } from '../api/client.ts'
+import { save } from '../api/data.ts'
+import {
+  changeOverheadAmount,
+  createOverhead,
+  deleteOverhead,
+  deleteOverheadAmountChange,
+  inputOf,
+  updateOverhead,
+  type Overhead,
+  type OverheadInput,
+} from '../api/overhead.ts'
+import { Button } from '../components/Button.tsx'
+import { DateField, MoneyField, SelectField, TextField } from '../components/fields.tsx'
+import { Form, SubmitButton } from '../components/Form.tsx'
+import { List, ListRow } from '../components/List.tsx'
+import { Sheet } from '../components/Sheet.tsx'
+import { ErrorState } from '../components/States.tsx'
+import { useToast } from '../components/toast.ts'
+import {
+  OVERHEAD_CATEGORIES,
+  overheadName,
+  REPEATS,
+  type OverheadCategory,
+  type Repeat,
+} from '../domain/overhead.ts'
+import { formatDate, today } from '../format/date.ts'
+import { formatMoney } from '../format/money.ts'
+
+const categoryOptions = (Object.keys(OVERHEAD_CATEGORIES) as OverheadCategory[]).map((value) => ({
+  value,
+  label: OVERHEAD_CATEGORIES[value],
+}))
+
+type RepeatChoice = Repeat | 'once'
+
+const repeatOptions: readonly { value: RepeatChoice; label: string }[] = [
+  { value: 'once', label: 'Once' },
+  ...(Object.keys(REPEATS) as Repeat[]).map((value) => ({ value, label: REPEATS[value] })),
+]
+
+/** Add an overhead cost, or edit or delete one. */
+export function OverheadSheet({
+  overhead,
+  onClose,
+}: {
+  /** The cost to edit. Without it, the sheet adds one. */
+  overhead?: Overhead
+  onClose: () => void
+}) {
+  const showToast = useToast()
+  const [draft, setDraft] = useState<OverheadInput>(
+    overhead
+      ? inputOf(overhead)
+      : {
+          date: today(),
+          category: null,
+          description: '',
+          vendor: '',
+          amount_cents: null,
+          repeat: null,
+          end_date: null,
+        },
+  )
+  const set =
+    <K extends keyof OverheadInput>(field: K) =>
+    (value: OverheadInput[K]) => {
+      setDraft((previous) => ({ ...previous, [field]: value }))
+    }
+  // The amount of a saved repeating cost changes from a date on, below, so the past keeps its own.
+  const repeatingAmounts = overhead?.repeat != null
+
+  async function submit() {
+    const fields = {
+      date: draft.date,
+      category: draft.category,
+      description: draft.description,
+      vendor: draft.vendor,
+      repeat: draft.repeat,
+      end_date: draft.end_date,
+    }
+    if (overhead) {
+      await save(() =>
+        updateOverhead(
+          overhead.id,
+          repeatingAmounts ? fields : { ...fields, amount_cents: draft.amount_cents },
+        ),
+      )
+      onClose()
+      showToast('Saved the overhead')
+      return
+    }
+    await save(() => createOverhead({ ...fields, amount_cents: draft.amount_cents }))
+    onClose()
+    showToast(`Added ${formatMoney(draft.amount_cents ?? 0)} of overhead`)
+  }
+
+  return (
+    <Sheet title={overhead ? 'Edit overhead' : 'Add overhead'} onClose={onClose}>
+      <Form onSubmit={submit}>
+        {!repeatingAmounts && (
+          <MoneyField
+            label="Amount"
+            name="amount_cents"
+            value={draft.amount_cents}
+            onChange={set('amount_cents')}
+            autoFocus={!overhead}
+            required
+          />
+        )}
+        <SelectField
+          label="Category"
+          name="category"
+          value={draft.category}
+          onChange={set('category')}
+          options={categoryOptions}
+          required
+        />
+        <TextField
+          label="Description"
+          name="description"
+          value={draft.description}
+          onChange={set('description')}
+          autoCapitalize="sentences"
+        />
+        <TextField
+          label="Vendor"
+          name="vendor"
+          value={draft.vendor}
+          onChange={set('vendor')}
+          autoCapitalize="words"
+        />
+        <DateField
+          label={draft.repeat ? 'First date' : 'Date'}
+          name="date"
+          value={draft.date}
+          onChange={set('date')}
+          required
+        />
+        <SelectField
+          label="Repeats"
+          name="repeat"
+          value={draft.repeat ?? 'once'}
+          onChange={(choice) => {
+            setDraft((previous) => ({
+              ...previous,
+              repeat: choice === 'once' || choice === null ? null : choice,
+              end_date: choice === 'once' ? null : previous.end_date,
+            }))
+          }}
+          options={repeatOptions}
+          required
+        />
+        {draft.repeat && (
+          <DateField
+            label="End date"
+            name="end_date"
+            hint="The last day it can be paid on. Leave it empty while it goes on."
+            value={draft.end_date}
+            onChange={set('end_date')}
+            min={draft.date ?? undefined}
+          />
+        )}
+        <SubmitButton>Save</SubmitButton>
+      </Form>
+      {overhead?.repeat != null && <AmountChanges overhead={overhead} />}
+      {overhead && <DeleteOverhead overhead={overhead} onDeleted={onClose} />}
+    </Sheet>
+  )
+}
+
+/** The amounts of a repeating cost over time, and a new one from a date on. */
+function AmountChanges({ overhead }: { overhead: Overhead }) {
+  const [amount, setAmount] = useState<number | null>(null)
+  const [from, setFrom] = useState<string | null>(today())
+  // The sheet keeps the overhead it opened with, so follow the changes made here.
+  const [current, setCurrent] = useState(overhead)
+  const [error, setError] = useState<string | null>(null)
+  // The sheet covers the toast, so what happened is said here.
+  const [done, setDone] = useState('')
+
+  async function remove(changeId: number) {
+    setError(null)
+    try {
+      setCurrent(await save(() => deleteOverheadAmountChange(overhead.id, changeId)))
+      setDone('Removed the amount change.')
+    } catch (caught) {
+      setError(describeError(caught))
+    }
+  }
+
+  return (
+    <section className="section" aria-labelledby="amounts-title">
+      <h3 id="amounts-title" className="sheet-heading">
+        Amounts
+      </h3>
+      <List>
+        <ListRow
+          title={formatMoney(current.amount_cents)}
+          subtitle={`From ${formatDate(current.date)}, the first amount`}
+        />
+        {current.amount_changes.map((change) => (
+          <ListRow
+            key={change.id}
+            title={formatMoney(change.amount_cents)}
+            subtitle={`From ${formatDate(change.starts_on)}`}
+            value={
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => void remove(change.id)}
+                aria-label={`Remove the change from ${formatDate(change.starts_on)}`}
+              >
+                Remove
+              </button>
+            }
+          />
+        ))}
+      </List>
+      <p className="sheet-done" role="status">
+        {done}
+      </p>
+      {error !== null && <ErrorState title="Not removed" message={error} />}
+      <Form
+        onSubmit={async () => {
+          setCurrent(
+            await save(() =>
+              changeOverheadAmount(overhead.id, { starts_on: from, amount_cents: amount }),
+            ),
+          )
+          setAmount(null)
+          setDone('Changed the amount. The payments before it keep theirs.')
+        }}
+      >
+        <MoneyField
+          label="New amount"
+          name="amount_cents"
+          value={amount}
+          onChange={setAmount}
+          required
+        />
+        <DateField
+          label="From"
+          name="starts_on"
+          hint="Payments before this date keep the amount they had."
+          value={from}
+          onChange={setFrom}
+          required
+        />
+        <SubmitButton variant="secondary">Change the amount</SubmitButton>
+      </Form>
+    </section>
+  )
+}
+
+/** Deletes right away, with Undo in the toast instead of a question first. */
+function DeleteOverhead({ overhead, onDeleted }: { overhead: Overhead; onDeleted: () => void }) {
+  const showToast = useToast()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function remove() {
+    setBusy(true)
+    setError(null)
+    try {
+      await save(() => deleteOverhead(overhead.id))
+    } catch (caught) {
+      setError(describeError(caught))
+      setBusy(false)
+      return
+    }
+    onDeleted()
+    showToast(`Deleted ${overheadName(overhead)}`, {
+      onUndo: async () => {
+        await save(() => createOverhead(inputOf(overhead)))
+      },
+    })
+  }
+
+  return (
+    <>
+      {error !== null && <ErrorState title="Not deleted" message={error} />}
+      {overhead.repeat !== null && (
+        <p className="sheet-note">
+          Deleting it takes away every payment, past ones too. To stop it, set an end date.
+        </p>
+      )}
+      <Button variant="danger" disabled={busy} onClick={() => void remove()}>
+        Delete overhead
+      </Button>
+    </>
+  )
+}

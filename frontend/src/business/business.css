@@ -1,0 +1,37 @@
+/* The business screens: overhead. */
+
+.year-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.year-switch strong {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-heading {
+  margin: 0.5rem 0 0;
+  font-size: 1.125rem;
+}
+
+.sheet-note,
+.sheet-done {
+  margin: 0;
+}
+
+.sheet-note {
+  color: var(--muted);
+}
+
+.sheet-done {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+/* Out of the way while empty, but still in the page, so a screen reader hears what it says. */
+.sheet-done:empty {
+  position: absolute;
+}
