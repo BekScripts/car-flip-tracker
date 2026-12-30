@@ -295,6 +295,9 @@ describe('selling a car', () => {
       'GET /api/cars/1': () => jsonResponse(200, listed),
       'GET /api/cars/1/results': () => jsonResponse(200, makeResults()),
       'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
+      // No loan on the car.
+      [`GET /api/cars/1/payoffs?date=${today()}`]: () =>
+        jsonResponse(200, { date: today(), payoffs: [], total_cents: 0 }),
       'POST /api/cars/1/sale': () => jsonResponse(200, sold),
     }
     const fetchMock = stubApi(replies)

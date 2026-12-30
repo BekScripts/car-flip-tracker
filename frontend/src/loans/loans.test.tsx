@@ -312,6 +312,108 @@ describe('selling a car with a loan', () => {
     } as Record<string, () => Response | Promise<Response>>
   }
 
+  const posted = (fetchMock: ReturnType<typeof stubApi>) =>
+    fetchMock.mock.calls.some(
+      ([path, init]) => path === '/api/cars/1/sale' && init?.method === 'POST',
+    )
+
+  it('saves no sale until the car’s loans are checked', async () => {
+    const replies = sellingStubs()
+    let answer: (response: Response) => void = () => undefined
+    replies[`GET ${url(today())}`] = () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve
+      })
+    replies['POST /api/cars/1/sale'] = () => jsonResponse(200, { ...camry, stage: 'sold' })
+    const fetchMock = stubApi(replies)
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as sold' }))
+    const sheet = screen.getByRole('dialog', { name: 'Mark as sold' })
+    type('Sale price', '15,000', sheet)
+
+    // In the place of the switch, while the check is slow.
+    expect(within(sheet).getByText('Checking this car’s loans…')).toBeDefined()
+    const button = within(sheet).getByRole('button', { name: 'Mark as sold' })
+    expect(button).toHaveProperty('disabled', true)
+    // Enter submits the form anyway, and is refused too.
+    const form = sheet.querySelector('form')
+    if (form) fireEvent.submit(form)
+    expect(await within(sheet).findByText(/loans are not checked yet/)).toBeDefined()
+    expect(posted(fetchMock)).toBe(false)
+
+    answer(jsonResponse(200, payoffsOn(today(), 1011600)))
+    const payOff = await within(sheet).findByLabelText('Pay off this car’s loan from the sale')
+    expect(payOff).toHaveProperty('checked', true)
+    expect(within(sheet).queryByText('Checking this car’s loans…')).toBeNull()
+    expect(button).toHaveProperty('disabled', false)
+    fireEvent.click(button)
+
+    await waitFor(() => {
+      expect(toast()).toBe('Marked as sold')
+    })
+    expect(sentBody(fetchMock, 'POST /api/cars/1/sale')).toMatchObject({ pay_off_loans: true })
+  })
+
+  it('says when the car’s loans could not be checked, and tries again', async () => {
+    const replies = sellingStubs()
+    replies[`GET ${url(today())}`] = () => jsonResponse(500, {})
+    replies['POST /api/cars/1/sale'] = () => jsonResponse(200, { ...camry, stage: 'sold' })
+    const fetchMock = stubApi(replies)
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as sold' }))
+    const sheet = screen.getByRole('dialog', { name: 'Mark as sold' })
+    type('Sale price', '15,000', sheet)
+
+    const alert = await within(sheet).findByRole('alert')
+    expect(alert.textContent).toContain('Could not check this car’s loans')
+    expect(within(sheet).getByRole('button', { name: 'Mark as sold' })).toHaveProperty(
+      'disabled',
+      true,
+    )
+    expect(within(sheet).queryByLabelText('Pay off this car’s loan from the sale')).toBeNull()
+
+    replies[`GET ${url(today())}`] = () => jsonResponse(200, payoffsOn(today(), 1011600))
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Try again' }))
+
+    expect(
+      await within(sheet).findByLabelText('Pay off this car’s loan from the sale'),
+    ).toHaveProperty('checked', true)
+    expect(within(sheet).queryByRole('alert')).toBeNull()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Mark as sold' }))
+    await waitFor(() => {
+      expect(toast()).toBe('Marked as sold')
+    })
+    expect(sentBody(fetchMock, 'POST /api/cars/1/sale')).toMatchObject({ pay_off_loans: true })
+  })
+
+  it('sells a car without a loan without asking about one', async () => {
+    const replies = sellingStubs()
+    replies[`GET ${url(today())}`] = () =>
+      jsonResponse(200, { date: today(), payoffs: [], total_cents: 0 })
+    replies['POST /api/cars/1/sale'] = () => jsonResponse(200, { ...camry, stage: 'sold' })
+    const fetchMock = stubApi(replies)
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as sold' }))
+    const sheet = screen.getByRole('dialog', { name: 'Mark as sold' })
+    type('Sale price', '15,000', sheet)
+    const button = within(sheet).getByRole('button', { name: 'Mark as sold' })
+    await waitFor(() => {
+      expect(button).toHaveProperty('disabled', false)
+    })
+
+    expect(within(sheet).queryByLabelText('Pay off this car’s loan from the sale')).toBeNull()
+    expect(within(sheet).queryByText(/Checking this car’s loans/)).toBeNull()
+    expect(within(sheet).queryByText(/Cash left/)).toBeNull()
+    fireEvent.click(button)
+    await waitFor(() => {
+      expect(toast()).toBe('Marked as sold')
+    })
+    expect(sentBody(fetchMock, 'POST /api/cars/1/sale')).toMatchObject({ pay_off_loans: false })
+  })
+
   it('pays off the car’s share by default, with the cash left for the date on screen', async () => {
     const replies = sellingStubs()
     let answer: (response: Response) => void = () => undefined

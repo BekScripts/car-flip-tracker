@@ -8,6 +8,7 @@ import { CheckboxField, DateField, MoneyField, TextField } from '../components/f
 import { Form, SubmitButton } from '../components/Form.tsx'
 import { Profit } from '../components/Profit.tsx'
 import { Sheet } from '../components/Sheet.tsx'
+import { ErrorState } from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
 import { payoffChanges, payoffsText } from '../domain/loans.ts'
 import { returnBasisPoints } from '../domain/results.ts'
@@ -31,8 +32,14 @@ export function SaleSheet({ car, onClose }: { car: CarDetail; onClose: () => voi
     editing ? 'no payoffs' : `payoffs of car ${String(car.id)} on ${now}`,
     (signal) => (editing ? Promise.resolve(null) : fetchPayoffs(car.id, now, signal)),
   )
-  // Only paid off when the switch was shown and left on.
+  // Only paid off when the switch was shown and left on. So a sale is not saved before the check
+  // is done, or a car with a loan could be sold without the owner seeing the switch.
   const owesOnLoan = (owed.data?.payoffs.length ?? 0) > 0
+  const loansChecked = editing || owed.data !== undefined
+  const checkFailed =
+    owed.error === null
+      ? null
+      : `${owed.error.replace(/\.?$/, '.')} The sale can be saved once they are checked.`
 
   async function submit() {
     const sale = { sale_price_cents: price, sale_date: date, buyer_name: buyer }
@@ -46,6 +53,9 @@ export function SaleSheet({ car, onClose }: { car: CarDetail; onClose: () => voi
       })
       showToast(changes ? `Sale saved. ${changes}` : 'Sale saved')
       return
+    }
+    if (!loansChecked) {
+      throw new Error('This car’s loans are not checked yet, so the sale is not saved.')
     }
     await save(() =>
       recordSale(car.id, {
@@ -84,6 +94,18 @@ export function SaleSheet({ car, onClose }: { car: CarDetail; onClose: () => voi
           onChange={setBuyer}
         />
         {!editing && <SellingFeesField carId={car.id} value={fees} onChange={setFees} />}
+        {!loansChecked &&
+          (checkFailed === null ? (
+            <p className="loan-note" aria-live="polite">
+              Checking this car’s loans…
+            </p>
+          ) : (
+            <ErrorState
+              title="Could not check this car’s loans"
+              message={checkFailed}
+              onRetry={owed.reload}
+            />
+          ))}
         {owesOnLoan && (
           <LoanPayoff
             carId={car.id}
@@ -94,7 +116,7 @@ export function SaleSheet({ car, onClose }: { car: CarDetail; onClose: () => voi
             onPayOffChange={setPayOff}
           />
         )}
-        <SubmitButton>{editing ? 'Save' : 'Mark as sold'}</SubmitButton>
+        <SubmitButton disabled={!loansChecked}>{editing ? 'Save' : 'Mark as sold'}</SubmitButton>
       </Form>
     </Sheet>
   )
