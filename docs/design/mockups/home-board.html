@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home · Lot board · Car Flip Tracker mockup</title>
+<link rel="stylesheet" href="board.css">
+</head>
+<body>
+<!-- Direction B. The same made-up data as home.html. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-cars" viewBox="0 0 24 24"><path d="M5 17H3v-5l2-5h14l2 5v5h-2M3 12h18M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0m6 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></symbol>
+  <symbol id="i-loans" viewBox="0 0 24 24"><path d="M3 7h18v10H3zM7 12h.01M17 12h.01M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5"/></symbol>
+  <symbol id="i-business" viewBox="0 0 24 24"><path d="M3 8h18v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM8 8V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3M3 13h18"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-gavel" viewBox="0 0 24 24"><path d="M14 4l6 6M11 7l6 6M12.5 5.5l-5 5M18.5 11.5l-5 5M10 13l-6 6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19zM12 10v4M12 17h.01"/></symbol>
+</svg>
+
+<main>
+  <header class="band">
+    <h1>Car Flip Tracker</h1>
+    <div class="label">Money tied up</div>
+    <div class="big money">$27,947.50</div>
+    <div class="row">
+      <a class="btn btn--accent" href="#"><svg class="icon"><use href="#i-plus"/></svg>Add car</a>
+      <a class="btn btn--ghost" href="#"><svg class="icon"><use href="#i-gavel"/></svg>Bid</a>
+    </div>
+  </header>
+
+  <a class="alert" href="#" style="color:inherit;text-decoration:none">
+    <svg class="icon"><use href="#i-alert"/></svg>
+    <span><small>Overdue</small>Westlake Floor Plan</span>
+    <span class="money">$2,132.38</span>
+  </a>
+
+  <h2>The lot</h2>
+  <div class="board">
+    <section class="lane" style="--lane:var(--stage-bidding)">
+      <h3>Bidding <span>1</span></h3>
+      <a class="tile" href="#"><strong>2019 Honda Civic EX</strong><span class="days">Auction Jan 6</span>
+        <span class="money"><small>Max bid</small>$8,200.00</span></a>
+    </section>
+    <section class="lane" style="--lane:var(--stage-bought)">
+      <h3>Bought <span>1</span></h3>
+      <a class="tile" href="#"><strong>2017 Toyota RAV4 XLE</strong><span class="days">10 days</span>
+        <span class="money"><small>Paid</small>$11,400.00</span></a>
+    </section>
+    <section class="lane" style="--lane:var(--stage-repair)">
+      <h3>Repair <span>1</span></h3>
+      <a class="tile" href="#"><strong>2016 Ford F-150 SuperCrew Lariat…</strong><span class="days">48 days</span>
+        <span class="money"><small>Paid</small>$16,900.00</span></a>
+    </section>
+    <section class="lane" style="--lane:var(--stage-listed)">
+      <h3>Listed <span>1</span></h3>
+      <a class="tile" href="#"><strong>2018 Nissan Altima 2.5 SV</strong><span class="days">32 days</span>
+        <span class="money"><small>Asking</small>$10,900.00</span></a>
+    </section>
+  </div>
+
+  <h2>2026 so far</h2>
+  <dl class="big-figures">
+    <div><dt>Profit</dt><dd class="money profit">+$2,185.00</dd></div>
+    <div><dt>Cars sold</dt><dd>2</dd></div>
+    <div><dt>Avg profit / car</dt><dd class="money profit">+$1,092.50</dd></div>
+    <div><dt>Avg days held</dt><dd>64</dd></div>
+  </dl>
+
+  <h2>Recently sold</h2>
+  <dl class="big-figures">
+    <div><dt>2014 Chevrolet Malibu LT</dt><dd class="money loss">−$650.00</dd></div>
+    <div><dt>2015 Mazda CX-5 Touring</dt><dd class="money profit">+$2,835.00</dd></div>
+  </dl>
+</main>
+
+<nav class="nav" aria-label="Main">
+  <a href="#" aria-current="page"><svg class="icon"><use href="#i-home"/></svg>Home</a>
+  <a href="#"><svg class="icon"><use href="#i-cars"/></svg>Cars</a>
+  <a href="#"><svg class="icon"><use href="#i-loans"/></svg>Loans</a>
+  <a href="#"><svg class="icon"><use href="#i-business"/></svg>Business</a>
+  <a href="#"><svg class="icon"><use href="#i-more"/></svg>More</a>
+</nav>
+</body>
+</html>
