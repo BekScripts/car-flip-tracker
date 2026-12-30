@@ -1,7 +1,7 @@
 .profit--gain {
-  color: var(--ok);
+  color: var(--profit);
 }
 
 .profit--loss {
-  color: var(--error);
+  color: var(--loss);
 }

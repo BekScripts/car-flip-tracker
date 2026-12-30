@@ -6,8 +6,9 @@
   width: 100%;
   padding: 0.5rem 1rem;
   border: 1px solid transparent;
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   font: inherit;
+  font-size: var(--font-size-label);
   font-weight: 600;
   text-align: center;
   text-decoration: none;
@@ -15,19 +16,19 @@
 }
 
 .button--primary {
-  background: var(--accent-fill);
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .button--secondary {
-  border-color: var(--control-border);
-  background: var(--card);
-  color: var(--fg);
+  border-color: var(--control);
+  background: var(--surface);
+  color: var(--text);
 }
 
 .button--danger {
-  background: var(--danger-fill);
-  color: #fff;
+  background: var(--loss-fill);
+  color: var(--on-accent);
 }
 
 .button:disabled {

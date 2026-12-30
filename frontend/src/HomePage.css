@@ -5,7 +5,8 @@
   gap: 0.5rem;
 }
 
+/* A step under the section's heading. */
 .home-stage h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--font-size-detail);
 }

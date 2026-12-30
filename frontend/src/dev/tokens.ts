@@ -1,0 +1,40 @@
+/** The color custom properties of index.css, as shown on the component page. */
+export const COLOR_TOKENS = [
+  'bg',
+  'surface',
+  'raised',
+  'text',
+  'muted',
+  'hairline',
+  'control',
+  'accent',
+  'accent-text',
+  'on-accent',
+  'profit',
+  'profit-bg',
+  'loss',
+  'loss-bg',
+  'loss-fill',
+  'warning',
+  'warning-bg',
+  'scrim',
+  'stage-bidding',
+  'stage-bought',
+  'stage-shipping',
+  'stage-repair',
+  'stage-listed',
+  'stage-sold',
+  'stage-lost',
+] as const
+
+/** The type sizes of index.css, with what each is for. */
+export const TYPE_SIZES = [
+  { token: 'font-size-hero', use: 'The one large figure of a screen, 34px' },
+  { token: 'font-size-title-desk', use: 'Page title on a desk, 26px' },
+  { token: 'font-size-title', use: 'Page title, 22px' },
+  { token: 'font-size-figure', use: 'Figures in a group, 20px' },
+  { token: 'font-size-body', use: 'Body, row titles and fields, 16px' },
+  { token: 'font-size-label', use: 'Section headings and button labels, 15px' },
+  { token: 'font-size-detail', use: 'Row details and notes, 14px' },
+  { token: 'font-size-small', use: 'Tab labels, the smallest size, 12px' },
+] as const

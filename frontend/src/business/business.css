@@ -27,7 +27,7 @@
 }
 
 .sheet-done {
-  color: var(--ok);
+  color: var(--profit);
   font-weight: 600;
 }
 
@@ -40,9 +40,9 @@
 .sheet-warning {
   margin: 0;
   padding: 0.75rem 1rem;
-  border: 2px solid var(--error);
+  border: 2px solid var(--loss);
   border-radius: var(--radius);
-  background: var(--error-bg);
-  color: var(--fg);
+  background: var(--loss-bg);
+  color: var(--text);
   font-weight: 600;
 }

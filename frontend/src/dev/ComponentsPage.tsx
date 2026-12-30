@@ -26,6 +26,7 @@ import { STAGES, type Stage } from '../domain/stages.ts'
 import { formatDate } from '../format/date.ts'
 import { formatMoney } from '../format/money.ts'
 import { formatPercent } from '../format/percent.ts'
+import { COLOR_TOKENS, TYPE_SIZES } from './tokens.ts'
 
 const stages = Object.keys(STAGES) as Stage[]
 const stageOptions = stages.map((stage) => ({ value: stage, label: STAGES[stage] }))
@@ -40,6 +41,45 @@ export default function ComponentsPage() {
         back={{ to: '/more', label: 'More' }}
         action={<Button>Add</Button>}
       />
+
+      <Example title="Tokens">
+        <ul
+          aria-label="Colors"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(9rem, 1fr))',
+            gap: '0.5rem',
+            margin: 0,
+            padding: 0,
+            listStyle: 'none',
+          }}
+        >
+          {COLOR_TOKENS.map((token) => (
+            <li key={token} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <span
+                style={{
+                  flex: 'none',
+                  width: '2rem',
+                  height: '2rem',
+                  border: '1px solid var(--hairline)',
+                  borderRadius: 'var(--radius-control)',
+                  background: `var(--${token})`,
+                }}
+              />
+              <code style={{ fontSize: 'var(--font-size-detail)', overflowWrap: 'anywhere' }}>
+                --{token}
+              </code>
+            </li>
+          ))}
+        </ul>
+        <ul aria-label="Type sizes" style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+          {TYPE_SIZES.map(({ token, use }) => (
+            <li key={token} style={{ fontSize: `var(--${token})`, overflowWrap: 'anywhere' }}>
+              {use}
+            </li>
+          ))}
+        </ul>
+      </Example>
 
       <Example title="Stats">
         <StatGroup>

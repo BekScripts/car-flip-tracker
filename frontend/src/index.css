@@ -1,45 +1,106 @@
+/*
+ * The Ledger look: colors, type, spacing and shapes. The rules and the contrast of each color pair
+ * are in docs/design/system.md, and `python3 docs/design/contrast.py` checks the colors in this file.
+ * Every other stylesheet takes its colors from here.
+ */
 :root {
   color-scheme: light dark;
-  --bg: #f8fafc;
-  --fg: #0f172a;
-  --muted: #475569;
-  --card: #ffffff;
-  --hover: #f1f5f9;
-  --border: #e2e8f0;
-  /* Darker than --border, because the edge of an input or button has to be easy to see. */
-  --control-border: #7c8aa0;
-  --ok: #15803d;
-  --ok-bg: #dcfce7;
-  --error: #b91c1c;
-  --error-bg: #fee2e2;
-  /* Links and marks on the page. The fills are for backgrounds under white text. */
-  --accent: #1d4ed8;
-  --accent-fill: #1d4ed8;
-  --danger-fill: #b91c1c;
-  --radius: 0.75rem;
+  --bg: #f4f5f6;
+  --surface: #ffffff;
+  /* Under a total row, a hovered row and the track of a bar. */
+  --raised: #eceef0;
+  --text: #16191d;
+  --muted: #545e69;
+  /* Between rows, and around panels. Never the only edge of a control. */
+  --hairline: #dfe3e7;
+  /* The edge of a field, button or filter. */
+  --control: #7d8792;
+  /* The fill of the main button, the focus ring and selected marks. */
+  --accent: #0d6470;
+  /* Links and accent words. */
+  --accent-text: #0d6470;
+  --on-accent: #ffffff;
+  --profit: #17703a;
+  --profit-bg: #e8f5ec;
+  --loss: #b3261e;
+  --loss-bg: #fdecea;
+  /* A fill under --on-accent text: the danger button and "over your max". */
+  --loss-fill: #b3261e;
+  --warning: #8f5200;
+  --warning-bg: #fff4e0;
+  /* Behind an open sheet. */
+  --scrim: rgb(0 0 0 / 0.5);
+
+  /* Each stage's mark. The stage's name always says it too. */
+  --stage-bidding: #7a4fb5;
+  --stage-bought: #2f64c2;
+  --stage-shipping: #13809a;
+  --stage-repair: #b86a0e;
+  --stage-listed: #5d7f12;
+  --stage-sold: #17703a;
+  --stage-lost: #7d8792;
+
+  /* Type: 12px is the smallest size anywhere, and a field is never under 16px. */
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-size-hero: 2.125rem;
+  --font-size-title: 1.375rem;
+  --font-size-title-desk: 1.625rem;
+  --font-size-figure: 1.25rem;
+  --font-size-body: 1rem;
+  --font-size-label: 0.9375rem;
+  --font-size-detail: 0.875rem;
+  --font-size-small: 0.75rem;
+
+  /* A 4px grid. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+
+  /* Panels, and controls. No pills. */
+  --radius: 0.5rem;
+  --radius-control: 0.375rem;
+  --focus-ring: 2px solid var(--accent);
   --tab-bar-height: 3.75rem;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  font-family: var(--font);
   line-height: 1.5;
-  color: var(--fg);
+  /* Every amount: digits of the same width, so they line up. */
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f172a;
-    --fg: #f1f5f9;
-    --muted: #a3b1c6;
-    --card: #1e293b;
-    --hover: #273449;
-    --border: #334155;
-    --control-border: #7c8aa0;
-    --ok: #4ade80;
-    --ok-bg: #14402a;
-    --error: #fca5a5;
-    --error-bg: #5c1a1a;
-    --accent: #93c5fd;
-    --accent-fill: #2563eb;
+    --bg: #0f1114;
+    --surface: #171a1e;
+    --raised: #20252a;
+    --text: #ebeef1;
+    --muted: #a1aab4;
+    --hairline: #2b3138;
+    --control: #77818c;
+    --accent: #137d8a;
+    --accent-text: #6fcfd9;
+    --on-accent: #ffffff;
+    --profit: #5fd08b;
+    --profit-bg: #10301d;
+    --loss: #ff8f86;
+    --loss-bg: #3a1715;
+    --loss-fill: #b3261e;
+    --warning: #f0b44c;
+    --warning-bg: #33270f;
+    --scrim: rgb(0 0 0 / 0.6);
+    --stage-bidding: #b28be8;
+    --stage-bought: #7fa7f0;
+    --stage-shipping: #5cc3d6;
+    --stage-repair: #e9a24f;
+    --stage-listed: #a7c95a;
+    --stage-sold: #5fd08b;
+    --stage-lost: #8b95a0;
   }
 }
 
@@ -56,17 +117,20 @@ body {
 
 /* The same clear outline on everything that can be reached with the keyboard. */
 :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: var(--focus-ring);
   outline-offset: 2px;
 }
 
 h1 {
-  font-size: 1.5rem;
+  font-size: var(--font-size-title);
+  line-height: 1.25;
   margin: 0.5rem 0;
 }
 
+/* Section headings: short and in sentence case. */
 h2 {
-  font-size: 1.125rem;
+  font-size: var(--font-size-label);
+  font-weight: 700;
   margin: 0.5rem 0 0;
 }
 
@@ -111,10 +175,14 @@ h2 {
 }
 
 .account strong {
-  color: var(--fg);
+  color: var(--text);
 }
 
 @media (min-width: 48rem) {
+  h1 {
+    font-size: var(--font-size-title-desk);
+  }
+
   .page {
     padding-top: 3rem;
   }
@@ -144,7 +212,7 @@ h2 {
   padding: 0 0.5rem;
   border: none;
   background: none;
-  color: var(--accent);
+  color: var(--accent-text);
   font: inherit;
   font-weight: 600;
   text-decoration: underline;

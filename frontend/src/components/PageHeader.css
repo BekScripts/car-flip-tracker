@@ -4,7 +4,7 @@
   gap: 0.25rem;
   min-height: 2.75rem;
   min-width: 2.75rem;
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: none;
 }
 

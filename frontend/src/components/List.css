@@ -2,13 +2,13 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius);
-  background: var(--card);
+  background: var(--surface);
 }
 
 .list > li + li {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
 }
 
 .list-row {
@@ -33,7 +33,7 @@
 }
 
 .list-row--action:active {
-  background: var(--border);
+  background: var(--hairline);
 }
 
 .list-row__main,
@@ -70,6 +70,6 @@
 
 @media (hover: hover) {
   .list-row--action:hover {
-    background: var(--hover);
+    background: var(--raised);
   }
 }

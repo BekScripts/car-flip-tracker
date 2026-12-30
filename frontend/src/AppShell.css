@@ -3,8 +3,8 @@
   inset: auto 0 0;
   z-index: 10;
   padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  border-top: 1px solid var(--border);
-  background: var(--card);
+  border-top: 1px solid var(--hairline);
+  background: var(--surface);
 }
 
 .tab-bar__brand {
@@ -26,7 +26,7 @@
   /* The bar's border is part of its height. */
   height: calc(var(--tab-bar-height) - 1px);
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-small);
   font-weight: 600;
   text-decoration: none;
 }
@@ -36,14 +36,19 @@
   height: 1.5rem;
   fill: none;
   stroke: currentcolor;
-  stroke-width: 2;
+  stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .tab[aria-current] {
-  color: var(--accent);
+  color: var(--accent-text);
   box-shadow: inset 0 3px var(--accent);
+}
+
+/* The current tab's icon is drawn heavier, so it does not rely on color alone. */
+.tab[aria-current] svg {
+  stroke-width: 2.25;
 }
 
 .tab:focus-visible {
@@ -68,7 +73,7 @@ html:has(.tab-bar) {
     justify-content: space-between;
     padding-inline: max(1.5rem, env(safe-area-inset-left)) max(1.5rem, env(safe-area-inset-right));
     border-top: none;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--hairline);
   }
 
   .tab-bar__brand {
@@ -81,7 +86,7 @@ html:has(.tab-bar) {
     flex-direction: row;
     gap: 0.5rem;
     padding: 0 1rem;
-    font-size: 1rem;
+    font-size: var(--font-size-detail);
   }
 
   .tab[aria-current] {

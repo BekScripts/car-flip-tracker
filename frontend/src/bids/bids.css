@@ -13,9 +13,9 @@
 
 .max-bid {
   padding: 1rem;
-  border: 3px solid var(--fg);
+  border: 3px solid var(--text);
   border-radius: var(--radius);
-  background: var(--card);
+  background: var(--surface);
   text-align: center;
 }
 
@@ -37,7 +37,7 @@
 }
 
 .max-bid--none {
-  border-color: var(--danger-fill);
+  border-color: var(--loss);
 }
 
 .max-bid__note {
@@ -74,14 +74,14 @@
 
 /* White on a dark red in both color schemes. */
 .bid-verdict--over {
-  background: var(--danger-fill);
-  color: #fff;
+  background: var(--loss-fill);
+  color: var(--on-accent);
 }
 
 .bid-verdict--ok {
-  border: 3px solid var(--ok);
-  background: var(--ok-bg);
-  color: var(--ok);
+  border: 3px solid var(--profit);
+  background: var(--profit-bg);
+  color: var(--profit);
 }
 
 .bid-profit {
@@ -104,8 +104,8 @@
 
 /* Neither safe nor over: the answer for what is on screen has not come back yet. */
 .bid-verdict--working {
-  border: 3px dashed var(--control-border);
-  background: var(--card);
-  color: var(--fg);
+  border: 3px dashed var(--control);
+  background: var(--surface);
+  color: var(--text);
   font-weight: 700;
 }

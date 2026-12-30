@@ -6,7 +6,7 @@ One page for building every screen. The mockups in [mockups/ledger.css](mockups/
 
 One accent, petrol teal. It marks the one main action of a screen, the current tab, links, the focus ring and selected filters, and nothing else. Status colors appear only together with a word or a sign.
 
-Contrast is WCAG 2.2, measured for each pair by [contrast.py](contrast.py) (run `python3 docs/design/contrast.py`). AA needs 4.5:1 for text and 3:1 for borders and graphics.
+Contrast is WCAG 2.2, measured for each pair by [contrast.py](contrast.py) (run `python3 docs/design/contrast.py`). It reads the colors from `frontend/src/index.css`, where they live as custom properties. AA needs 4.5:1 for text and 3:1 for borders and graphics.
 
 ### Light
 
@@ -16,6 +16,7 @@ Contrast is WCAG 2.2, measured for each pair by [contrast.py](contrast.py) (run 
 | Secondary text | `#545e69` | surface / page / raised `#eceef0` | 6.6 / 6.1 / 5.7 |
 | Accent text, links | `#0d6470` | surface / page | 6.8 / 6.3 |
 | Main button label | `#ffffff` | accent `#0d6470` | 6.8 |
+| Danger button and "over your max" label | `#ffffff` | loss fill `#b3261e` | 6.5 |
 | Profit | `#17703a` | surface / profit band `#e8f5ec` | 6.2 / 5.5 |
 | Loss | `#b3261e` | surface / loss band `#fdecea` | 6.5 / 5.7 |
 | Overdue, warning | `#8f5200` | surface / warning band `#fff4e0` | 6.2 / 5.7 |
@@ -31,6 +32,7 @@ Contrast is WCAG 2.2, measured for each pair by [contrast.py](contrast.py) (run 
 | Secondary text | `#a1aab4` | surface / page / raised `#20252a` | 7.4 / 8.0 / 6.6 |
 | Accent text, links | `#6fcfd9` | surface / page | 9.7 / 10.5 |
 | Main button label | `#ffffff` | accent `#137d8a` | 4.9 |
+| Danger button and "over your max" label | `#ffffff` | loss fill `#b3261e` | 6.5 |
 | Profit | `#5fd08b` | surface / profit band `#10301d` | 9.1 / 7.4 |
 | Loss | `#ff8f86` | surface / loss band `#3a1715` | 7.9 / 7.3 |
 | Overdue, warning | `#f0b44c` | surface / warning band `#33270f` | 9.4 / 7.9 |
