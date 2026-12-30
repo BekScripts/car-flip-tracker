@@ -45,7 +45,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 function ToastMessage({
-  toast: { message, onUndo: undoAction },
+  toast: { message, onUndo: undoAction, stays = false },
   onDismiss,
   onUndo,
 }: {
@@ -59,12 +59,12 @@ function ToastMessage({
 
   // Stays while someone points at it or has reached Undo with the keyboard.
   useEffect(() => {
-    if (paused) return
+    if (stays || paused) return
     const timer = setTimeout(onDismiss, undoAction ? SHOW_WITH_UNDO_MS : SHOW_MS)
     return () => {
       clearTimeout(timer)
     }
-  }, [paused, undoAction, onDismiss])
+  }, [stays, paused, undoAction, onDismiss])
 
   return (
     <div
@@ -87,6 +87,11 @@ function ToastMessage({
       {undoAction && (
         <button type="button" className="toast__undo" onClick={() => void onUndo(undoAction)}>
           Undo
+        </button>
+      )}
+      {stays && (
+        <button type="button" className="toast__close" onClick={onDismiss}>
+          Close
         </button>
       )}
     </div>

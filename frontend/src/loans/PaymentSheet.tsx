@@ -57,7 +57,7 @@ export function PaymentSheet({
     )
     onClose()
     const done = payment ? 'Saved the payment' : `Recorded ${formatMoney(saved.amount_cents)}`
-    showToast(saved.warning ? `${done}. ${saved.warning}` : done)
+    showToast(saved.warning ? `${done}. ${saved.warning}` : done, { stays: Boolean(saved.warning) })
   }
 
   // A payoff recorded with a sale stays with its car.
