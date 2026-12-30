@@ -39,3 +39,16 @@ export interface Comparison {
 /** Only for cars from bought to sold. */
 export const fetchComparison = async (carId: number, signal: AbortSignal) =>
   (await getJson(`/api/cars/${String(carId)}/comparison`, signal)) as Comparison
+
+/** How far off the repair estimates were, over the sold cars, as the API works it out. */
+export interface RepairsFigure {
+  /** Both empty while fewer than 3 cars count. Actual - estimated repairs per car. */
+  average_difference_cents: number | null
+  /** The total difference / the total of the estimates: 1250 is 12.5%. */
+  share_basis_points: number | null
+  /** The sold cars with saved estimates whose repair estimate is above 0. */
+  cars: number
+}
+
+export const fetchRepairsFigure = async (signal: AbortSignal) =>
+  (await getJson('/api/comparison/repairs', signal)) as RepairsFigure
