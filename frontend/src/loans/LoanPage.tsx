@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import { useLoad } from '../api/data.ts'
-import { fetchLoan, type LoanDetail, type Payment } from '../api/loans.ts'
-import { Button } from '../components/Button.tsx'
+import { useLocation } from 'wouter'
+import { save, useLoad } from '../api/data.ts'
+import { deleteLoan, fetchLoan, type LoanDetail, type Payment } from '../api/loans.ts'
+import { Button, ButtonLink } from '../components/Button.tsx'
+import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
 import { List, ListRow } from '../components/List.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { Stat, StatGroup } from '../components/Stat.tsx'
 import { EmptyState, LoadedState } from '../components/States.tsx'
+import { useToast } from '../components/toast.ts'
 import { Fact, Facts } from '../cars/Facts.tsx'
 import { carName } from '../domain/cars.ts'
 import { ESTIMATES_NOTE, EXTRA_PAYMENTS_NOTE } from '../domain/loans.ts'
@@ -21,7 +24,17 @@ export default function LoanPage({ params }: { params: Record<string, string | u
   const loan = useLoad(`loan ${id}`, (signal) => fetchLoan(id, signal))
   return (
     <>
-      <PageHeader title={loan.data?.lender ?? 'Loan'} back={{ to: '/loans', label: 'Loans' }} />
+      <PageHeader
+        title={loan.data?.lender ?? 'Loan'}
+        back={{ to: '/loans', label: 'Loans' }}
+        action={
+          loan.data && (
+            <ButtonLink to={`/loans/${id}/edit`} variant="secondary">
+              Edit
+            </ButtonLink>
+          )
+        }
+      />
       <LoadedState result={loan}>{(data) => <Loan loan={data} />}</LoadedState>
     </>
   )
@@ -127,10 +140,58 @@ function Loan({ loan }: { loan: LoanDetail }) {
         )}
       </section>
       <p className="loan-note">{ESTIMATES_NOTE}</p>
+      <DeleteLoan loan={loan} />
       {open && (
         <PaymentSheet loan={loan} payment={open === 'new' ? undefined : open} onClose={close} />
       )}
     </>
+  )
+}
+
+/** Delete the loan, after a warning that its payments go with it. */
+function DeleteLoan({ loan }: { loan: LoanDetail }) {
+  const [, navigate] = useLocation()
+  const showToast = useToast()
+  const [asking, setAsking] = useState(false)
+  const count = loan.payments.length
+  return (
+    <section className="section">
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setAsking(true)
+        }}
+      >
+        Delete loan
+      </Button>
+      {asking && (
+        <ConfirmDialog
+          title="Delete this loan?"
+          confirmLabel="Delete loan"
+          danger
+          onCancel={() => {
+            setAsking(false)
+          }}
+          onConfirm={async () => {
+            await save(() => deleteLoan(loan.id))
+            setAsking(false)
+            navigate('/loans', { replace: true })
+            showToast(`Deleted the loan from ${loan.lender}`)
+          }}
+        >
+          <p>
+            {count === 0
+              ? 'It has no payments.'
+              : `Its ${count === 1 ? 'payment goes' : `${String(count)} payments go`} with it, ${
+                  loan.payments.some((payment) => payment.with_sale)
+                    ? 'payoffs recorded with a sale included, '
+                    : ''
+                }and the cars’ results no longer count it.`}{' '}
+            The cars stay. This cannot be undone.
+          </p>
+        </ConfirmDialog>
+      )}
+    </section>
   )
 }
 
