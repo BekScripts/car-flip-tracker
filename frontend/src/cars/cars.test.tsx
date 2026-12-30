@@ -1250,6 +1250,13 @@ describe('editing a car', () => {
   })
 })
 
+/** The first of these, which must be there. */
+function first<T>(items: T[]): T {
+  const [item] = items
+  if (item === undefined) throw new Error('None found')
+  return item
+}
+
 /** A loan as the API sends it: $10,000.00 for the car, with $865.00 overdue. */
 function makeLoan(fields: Partial<LoanDetail> = {}): LoanDetail {
   const car = { id: 1, year: 2018, make: 'Toyota', model: 'Camry', trim: null, stage: 'repair' }
@@ -1413,7 +1420,8 @@ describe('the parts of the car page', () => {
   it('for a lost car: the next step, then progress, details and delete', async () => {
     stubApi({
       'GET /api/auth/me': loggedIn,
-      'GET /api/cars/1': () => jsonResponse(200, makeCar({ stage: 'lost', auction_source: 'Copart' })),
+      'GET /api/cars/1': () =>
+        jsonResponse(200, makeCar({ stage: 'lost', auction_source: 'Copart' })),
     })
     open('/cars/1')
 
@@ -1428,7 +1436,8 @@ describe('the parts of the car page', () => {
   it('has the title with Edit, the stage, and the other moves after the main one', async () => {
     openCar()
 
-    expect(await screen.findByRole('heading', { level: 1, name: '2018 Toyota Camry' })).toBeDefined()
+    expect(await screen.findByRole('button', { name: 'List it' })).toBeDefined()
+    expect(screen.getByRole('heading', { level: 1, name: '2018 Toyota Camry' })).toBeDefined()
     expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/cars/1/edit')
     expect(document.querySelector('.car-summary__stage')?.textContent).toMatch(
       /^Repair\d+ days in this stage, since Nov 12, 2026$/,
@@ -1535,7 +1544,7 @@ describe('the amounts of the car page', () => {
     })
     openCar(sold, [], makeResults({ profit_cents: 150000, return_basis_points: 1500 }))
 
-    await screen.findByRole('heading', { name: 'Result' })
+    await within(await screen.findByRole('region', { name: 'Result' })).findByText('Sale price')
     expect(stagePrice()).toBeNull()
     expect(region('Result').textContent).toContain('Sale price$11,500.00')
     expect(screen.queryByText('Sold for')).toBeNull()
@@ -1545,7 +1554,7 @@ describe('the amounts of the car page', () => {
     expect(times('$9,000.00')).toBe(1)
   })
 
-  it('lists the cost groups in the API’s order, including one below 0, then the total', async () => {
+  it('lists the cost groups in the API’s order, one below 0 too, then the total', async () => {
     const results = makeResults({
       total_cost_cents: 1035050,
       cost_groups: [
@@ -1576,7 +1585,7 @@ describe('the amounts of the car page', () => {
     [150000, 1500, 'Profit+$1,500.00', 'Return 15%', 'profit'],
     [-50000, -500, 'Loss−⁠$500.00', 'Return −5%', 'loss'],
     [0, 0, 'Profit$0.00', 'Return 0%', 'even'],
-  ])('shows a result of %i cents in words and with its sign', async (cents, percent, words, ret) => {
+  ])('shows a result of %i cents in words and with its sign', async (cents, percent, word, ret) => {
     const sold = makeCar({
       ...repairCar,
       stage: 'sold',
@@ -1591,10 +1600,11 @@ describe('the amounts of the car page', () => {
 
     const result = await screen.findByRole('region', { name: 'Result' })
     await within(result).findByText('Total cost')
-    expect(result.querySelector('.car-result__figure')?.textContent).toBe(words)
+    expect(result.querySelector('.car-result__figure')?.textContent).toBe(word)
     expect(result.querySelector('.car-result__return')?.textContent).toBe(ret)
     expect(result.textContent).toContain(
-      'Purchase price$9,000.00Repairs$1,000.00Total cost$10,000.00Days held30 daysCash left$4,000.00',
+      'Purchase price$9,000.00Repairs$1,000.00Total cost$10,000.00' +
+        'Days held30 daysCash left$4,000.00',
     )
     expect(within(result).getByRole('button', { name: 'Edit sale' })).toBeDefined()
     expect(within(result).getByRole('button', { name: 'Undo sale' })).toBeDefined()
@@ -1675,14 +1685,14 @@ describe('the loans of a car', () => {
     openCar(repairCar, [makeLoan(), credit])
 
     await screen.findByRole('link', { name: /Overdue loan payment/ })
-    expect(within(attention() as HTMLElement).getAllByRole('link')).toHaveLength(1)
+    expect(within(region('Needs attention')).getAllByRole('link')).toHaveLength(1)
     const loan = region('Loan')
     expect(
       within(loan)
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual(['Westlake Floor Plan', 'Credit Union', 'Add loan'])
-    expect(loan.textContent?.match(/Overdue/g)).toHaveLength(1)
+    expect(loan.textContent.match(/Overdue/g)).toHaveLength(1)
   })
 
   it('says when the car’s share is paid off', async () => {
@@ -1742,8 +1752,10 @@ describe('the loans of a car', () => {
     expect(screen.queryByText(/\$865\.00/)).toBeNull()
 
     replies['GET /api/loans'] = () => jsonResponse(200, loanList(makeLoan()))
-    const alert = failed.closest('.section') as HTMLElement
-    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+    // The first Try again is the one of the check, above the Loan part's own.
+    const following = failed.compareDocumentPosition(region('Loan'))
+    expect(following & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(first(screen.getAllByRole('button', { name: 'Try again' })))
 
     expect(await screen.findByRole('link', { name: /Overdue loan payment/ })).toBeDefined()
     expect(screen.queryByText('Could not check for overdue payments')).toBeNull()
@@ -1827,9 +1839,9 @@ describe('deleting a car, and the focus', () => {
     Cancel: (dialog: HTMLElement) => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     },
-    // The ✕ at the top, named Close.
+    // The ✕ at the top, named Close, before any Close button below it.
     '✕': (dialog: HTMLElement) => {
-      fireEvent.click(dialog.querySelector('.sheet__close') as HTMLElement)
+      fireEvent.click(first(within(dialog).getAllByRole('button', { name: 'Close' })))
     },
   }
 

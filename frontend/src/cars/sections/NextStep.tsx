@@ -72,7 +72,7 @@ export function NextStep({ car }: { car: CarDetail }) {
               {SELL_LABEL}
             </Button>
           )}
-          {/* Last, so a mistaken win is not undone by mistake too. Sellable cars are the won ones. */}
+          {/* Last, so a mistaken win is not undone by mistake too. Sellable cars are won. */}
           {sellable && (
             <Button
               variant="quiet"

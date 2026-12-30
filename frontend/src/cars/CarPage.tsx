@@ -32,7 +32,12 @@ export interface SectionProps {
  * keeps an open sheet, what was typed and the focus.
  */
 const LEFT: readonly ComponentType<SectionProps>[] = [NextStep, CarBid, CarResults, CarCosts]
-const RIGHT: readonly ComponentType<SectionProps>[] = [CarLoans, StageTracker, CarDetails, DeleteCar]
+const RIGHT: readonly ComponentType<SectionProps>[] = [
+  CarLoans,
+  StageTracker,
+  CarDetails,
+  DeleteCar,
+]
 
 export default function CarPage({ params }: { params: Record<string, string | undefined> }) {
   const id = params.id ?? ''

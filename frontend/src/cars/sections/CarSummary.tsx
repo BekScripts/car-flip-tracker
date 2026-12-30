@@ -29,7 +29,7 @@ export function CarSummary({ car }: { car: CarDetail }) {
   )
 }
 
-/** The price shown under the stage: Max bid while bidding, Asking once listed, Went for once lost. */
+/** The price under the stage: Max bid while bidding, Asking once listed, Went for once lost. */
 function stagePrice(car: CarDetail): { label: string; cents: number } | null {
   const price = (label: string, cents: number | null) => (cents === null ? null : { label, cents })
   switch (car.stage) {
