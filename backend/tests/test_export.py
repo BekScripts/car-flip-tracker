@@ -20,6 +20,7 @@ from app.models import (
     DealerLicense,
     ExpenseCategory,
     LoginFailure,
+    PaperworkItem,
     Stage,
     User,
     UserSession,
@@ -448,6 +449,54 @@ def test_all_data_holds_the_users_own_dealer_license(
         }
     ]
     assert "OTHER-1" not in response.text
+
+
+def test_all_data_holds_the_users_own_paperwork(
+    client: TestClient, db: Session, owner: User
+) -> None:
+    other = make_car(db, make_user(db), Stage.SOLD)
+    db.add(PaperworkItem(car_id=other.id, name="Their keys", note="OTHER-NOTE"))
+    db.commit()
+    car = make_car(db, owner, Stage.SOLD)
+    done = client.put(
+        f"/api/cars/{car.id}/paperwork/notice_of_sale",
+        json={"state": "done", "date": "2026-05-20", "note": "Filed online"},
+    )
+    assert done.status_code == 200
+    added = client.post(
+        f"/api/cars/{car.id}/paperwork", json={"name": "Keys", "state": "not_needed"}
+    )
+    assert added.status_code == 201
+
+    response = client.get("/api/export/data.json")
+
+    rows = json.loads(response.content)["paperwork_items"]
+    saved = db.scalars(
+        select(PaperworkItem).where(PaperworkItem.car_id == car.id).order_by(PaperworkItem.id)
+    ).all()
+    assert rows == [
+        {
+            "id": row.id,
+            "car_id": car.id,
+            "item": item,
+            "name": name,
+            "date": date,
+            "not_needed": not_needed,
+            "note": note,
+            "created_at": row.created_at.isoformat(),
+            "updated_at": row.updated_at.isoformat(),
+        }
+        for row, (item, name, date, not_needed, note) in zip(
+            saved,
+            [
+                ("notice_of_sale", None, "2026-05-20", False, "Filed online"),
+                (None, "Keys", None, True, None),
+            ],
+            strict=True,
+        )
+    ]
+    assert "Their keys" not in response.text
+    assert "OTHER-NOTE" not in response.text
 
 
 @pytest.mark.parametrize(
