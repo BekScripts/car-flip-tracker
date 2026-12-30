@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import BidPage from './bids/BidPage.tsx'
 import AddCarPage from './cars/AddCarPage.tsx'
 import CarPage from './cars/CarPage.tsx'
 import CarsPage from './cars/CarsPage.tsx'
@@ -40,5 +41,6 @@ export const SCREENS: Readonly<
   '/cars/new': AddCarPage,
   '/cars/:id': CarPage,
   '/cars/:id/edit': EditCarPage,
+  '/bid': BidPage,
   '/more': MorePage,
 }

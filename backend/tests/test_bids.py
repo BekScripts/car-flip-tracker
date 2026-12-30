@@ -301,3 +301,69 @@ def test_only_the_users_own_cars(client: TestClient, owner: User, db: Session) -
     assert client.get(f"/api/cars/{other_car.id}/bid-estimates").status_code == 404
     at = client.get(f"/api/cars/{other_car.id}/bid-estimates/at", params={"bid_cents": 0})
     assert at.status_code == 404
+
+
+# Calculating without saving
+
+
+def test_calculates_without_a_car(client: TestClient, owner: User) -> None:
+    response = client.post(
+        "/api/bid-calculation",
+        json=COSTS | {"target_profit_basis_points": 2_500, "bid_cents": 654_600},
+    )
+
+    assert response.status_code == 200, response.json()
+    body = response.json()
+    assert body["max_bid"]["max_bid_cents"] == 654_500
+    assert body["at_bid"] == {
+        "bid_cents": 654_600,
+        "auction_fees_cents": 75_460,
+        "total_cost_cents": 960_060,
+        "profit_cents": 239_940,
+        "return_basis_points": 2_499,
+        "meets_target": False,
+    }
+
+
+def test_calculating_saves_nothing(client: TestClient, owner: User, db: Session) -> None:
+    client.post("/api/bid-calculation", json=COSTS | {"target_profit_cents": 200_000})
+
+    assert db.scalar(select(func.count()).select_from(BidEstimate)) == 0
+
+
+def test_calculation_without_a_bid_or_a_sale_price(client: TestClient, owner: User) -> None:
+    no_bid = client.post("/api/bid-calculation", json=COSTS | {"target_profit_cents": 0}).json()
+    no_price = client.post(
+        "/api/bid-calculation",
+        json=COSTS | {"expected_sale_price_cents": None, "target_profit_cents": 0, "bid_cents": 1},
+    ).json()
+
+    assert (no_bid["max_bid"]["room_for_profit"], no_bid["at_bid"]) == (True, None)
+    assert no_price == {"max_bid": None, "at_bid": None}
+
+
+def test_calculation_says_when_there_is_no_room(client: TestClient, owner: User) -> None:
+    body = client.post(
+        "/api/bid-calculation",
+        json=COSTS | {"expected_sale_price_cents": 300_000, "target_profit_cents": 60_001},
+    ).json()
+
+    assert body["max_bid"] == {"max_bid_cents": None, "room_for_profit": False, "at_max_bid": None}
+
+
+def test_calculation_checks_its_input(client: TestClient, owner: User) -> None:
+    both = client.post(
+        "/api/bid-calculation",
+        json=COSTS | {"target_profit_cents": 0, "target_profit_basis_points": 0},
+    )
+    negative = client.post(
+        "/api/bid-calculation", json=COSTS | {"target_profit_cents": 0, "bid_cents": -1}
+    )
+
+    assert (both.status_code, negative.status_code) == (422, 422)
+
+
+def test_calculation_needs_a_login(client: TestClient) -> None:
+    response = client.post("/api/bid-calculation", json=COSTS | {"target_profit_cents": 0})
+
+    assert response.status_code == 401

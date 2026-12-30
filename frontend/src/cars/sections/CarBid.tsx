@@ -1,0 +1,94 @@
+import { useState } from 'react'
+import { fetchEstimates, saveEstimates, type SavedEstimates } from '../../api/bids.ts'
+import { updateCar, type CarDetail } from '../../api/cars.ts'
+import { describeError } from '../../api/client.ts'
+import { save, useLoad } from '../../api/data.ts'
+import { BidCalculator } from '../../bids/BidCalculator.tsx'
+import { draftOf, estimatesOf } from '../../bids/draft.ts'
+import { Button } from '../../components/Button.tsx'
+import { LoadedState } from '../../components/States.tsx'
+import { useToast } from '../../components/toast.ts'
+import { formatDollars } from '../../format/money.ts'
+
+/** The maximum bid while bidding, and the estimates behind it. */
+export function CarBid({ car }: { car: CarDetail }) {
+  if (car.stage !== 'bidding') return null
+  return <BidSection car={car} />
+}
+
+function BidSection({ car }: { car: CarDetail }) {
+  const estimates = useLoad(`bid estimates of car ${String(car.id)}`, (signal) =>
+    fetchEstimates(car.id, signal),
+  )
+  return (
+    <section className="section" aria-labelledby="bid-title">
+      <h2 id="bid-title">Bid</h2>
+      <LoadedState result={estimates}>
+        {(saved) => <CarBidCalculator car={car} saved={saved} />}
+      </LoadedState>
+    </section>
+  )
+}
+
+/** Changes show at once, and are kept only when saved. */
+function CarBidCalculator({ car, saved }: { car: CarDetail; saved: SavedEstimates }) {
+  const showToast = useToast()
+  const [draft, setDraft] = useState(() => draftOf(saved))
+  const [busy, setBusy] = useState(false)
+
+  async function run(change: () => Promise<unknown>, done: string) {
+    setBusy(true)
+    try {
+      await save(change)
+      showToast(done)
+    } catch (error) {
+      showToast(`Not saved. ${describeError(error)}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <BidCalculator draft={draft} onChange={setDraft}>
+      {(calculation) => {
+        const max = calculation?.max_bid?.max_bid_cents ?? null
+        return (
+          <>
+            {!saved.saved && (
+              <p className="note">Started from your default fees and target. Not saved yet.</p>
+            )}
+            <Button
+              disabled={busy}
+              onClick={() =>
+                void run(() => saveEstimates(car.id, estimatesOf(draft)), 'Saved the estimates')
+              }
+            >
+              Save estimates
+            </Button>
+            {max !== null && max !== car.max_bid_cents && (
+              <>
+                {car.max_bid_cents !== null && (
+                  <p className="note">
+                    The max bid saved on this car is {formatDollars(car.max_bid_cents)}.
+                  </p>
+                )}
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(
+                      () => updateCar(car.id, { max_bid_cents: max }),
+                      `Max bid set to ${formatDollars(max)}`,
+                    )
+                  }
+                >
+                  Use {formatDollars(max)} as the car’s max bid
+                </Button>
+              </>
+            )}
+          </>
+        )
+      }}
+    </BidCalculator>
+  )
+}

@@ -1,0 +1,103 @@
+/* Read at arm's length at an auction, often in sunlight: large, bold, and high contrast. */
+
+.bid-calculator {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.bid-calculator__heading {
+  margin: 0.5rem 0 0;
+  font-size: 1rem;
+}
+
+.max-bid {
+  padding: 1rem;
+  border: 3px solid var(--fg);
+  border-radius: var(--radius);
+  background: var(--card);
+  text-align: center;
+}
+
+.max-bid p {
+  margin: 0;
+}
+
+.max-bid__label {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.max-bid__value {
+  font-size: clamp(2.75rem, 16vw, 4.5rem);
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.max-bid--none {
+  border-color: var(--danger-fill);
+}
+
+.max-bid__note {
+  font-size: 1.125rem;
+}
+
+/* The field typed in again and again while the auction runs. */
+.bid-now .field label {
+  font-size: 1.125rem;
+}
+
+.bid-now .field .amount input {
+  min-height: 4rem;
+  padding-inline-start: 2.75rem;
+  border-width: 2px;
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.bid-now .amount__symbol {
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.bid-verdict {
+  margin: 0;
+  padding: 1rem;
+  border-radius: var(--radius);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+}
+
+/* White on a dark red in both color schemes. */
+.bid-verdict--over {
+  background: var(--danger-fill);
+  color: #fff;
+}
+
+.bid-verdict--ok {
+  border: 3px solid var(--ok);
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.bid-profit {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.bid-profit__fees {
+  display: block;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.bid-calculator .note {
+  margin: 0;
+  color: var(--muted);
+}
