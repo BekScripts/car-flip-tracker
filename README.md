@@ -6,8 +6,9 @@ So far it has a login, an empty Home screen, and a More screen with your account
 whether the API and database are healthy. There is no public sign-up: users are created from the
 command line.
 
-The API also records each car's expenses and refunds, with totals per category, but no screen uses
-that yet. Its docs are at `/api/docs` in the development setup (see Develop).
+The API can also add, edit, list, search, move through stages and delete cars, record, edit and
+undo their sales, and work out what each car cost and earned, but no screen uses that yet. Its docs
+are at `/api/docs` in the development setup (see Develop).
 
 - `backend/`: FastAPI, SQLAlchemy 2, Alembic
 - `frontend/`: React, TypeScript, Vite, wouter for routing
@@ -66,7 +67,8 @@ an email within 15 minutes, logging in with it is blocked until the 15 minutes h
 ### Access from other devices
 
 The app listens on 127.0.0.1 only, so other devices cannot reach it directly. To install it on the
-home server and use it from your phone, follow [docs/server-setup.md](docs/server-setup.md).
+home server and use it from your phone, follow [docs/server-setup.md](docs/server-setup.md). It also
+sets up the nightly encrypted backups and explains how to restore one.
 
 ### Add to the home screen
 
@@ -124,10 +126,15 @@ docker compose build web          # type check and production build
 # Scripts
 docker run --rm -v "$PWD:/mnt:ro" koalaman/shellcheck:v0.11.0 scripts/*
 scripts/test-stack.sh             # needs python3 and curl, but not the development stack
+scripts/test-backup.sh            # the same, on Linux only
 ```
 
 `scripts/test-stack.sh` deploys your last commit with `scripts/deploy.sh` as a separate production
 stack, logs in and out through the web port, and removes everything it made.
+
+`scripts/test-backup.sh` does the same with a local S3 server in place of the backup storage. It backs
+up, restores, runs the restore test and replaces the live database, compares the data each time, and
+checks that failures are reported. In CI it also installs the backup timers and runs them once.
 
 The backend tests use their own database, named after `POSTGRES_DB` with `_test` added. They delete
 and recreate it on every run, and refuse to run on a database whose name does not end in `_test`.
