@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { fetchBidDefaults, saveBidDefaults, type BidDefaults } from '../api/bids.ts'
 import { save, useLoad } from '../api/data.ts'
-import { ButtonLink } from '../components/Button.tsx'
 import { Form, SubmitButton } from '../components/Form.tsx'
+import { List, ListRow } from '../components/List.tsx'
 import { LoadedState } from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
 import { FeeAndTargetFields } from './BidCalculator.tsx'
@@ -14,9 +14,10 @@ export function BidDefaultsSection() {
   return (
     <section className="section" aria-labelledby="bidding-title">
       <h2 id="bidding-title">Bidding</h2>
-      <ButtonLink to="/bid" variant="secondary">
-        Bid calculator
-      </ButtonLink>
+      {/* Only these words, which also name the link. */}
+      <List>
+        <ListRow to="/bid" title="Bid calculator" />
+      </List>
       <p className="account">
         New estimates start from these. Estimates already saved for a car keep their own.
       </p>
