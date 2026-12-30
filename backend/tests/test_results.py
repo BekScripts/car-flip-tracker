@@ -71,6 +71,8 @@ def test_a_profit() -> None:
         profit_cents=246_550,
         return_on_cost=Fraction(246_550, 1_003_450),
         money_tied_up_cents=None,
+        # No loan to pay off.
+        cash_left_cents=1_250_000,
     )
 
 
@@ -193,6 +195,7 @@ def test_an_unsold_car() -> None:
         profit_cents=None,
         return_on_cost=None,
         money_tied_up_cents=350_000,
+        cash_left_cents=None,
     )
 
 
@@ -239,7 +242,7 @@ def queries() -> Iterator[list[str]]:
     event.remove(get_engine(), "before_cursor_execute", record)
 
 
-def test_results_of_many_cars_take_one_query(db: Session, queries: list[str]) -> None:
+def test_results_of_many_cars_take_two_queries(db: Session, queries: list[str]) -> None:
     owner = make_user(db)
     sold = make_car(db, owner, Stage.SOLD)
     make_expense(db, sold, category="parts", amount_cents=30_000)
@@ -254,7 +257,8 @@ def test_results_of_many_cars_take_one_query(db: Session, queries: list[str]) ->
 
     by_car = results_of_cars(db, [sold, repair, listed, bidding, lost], TODAY)
 
-    assert len(queries) == 1
+    # The expenses, and the loans, of which there are none.
+    assert len(queries) == 2
     # Bidding and lost cars never count.
     assert list(by_car) == [sold.id, repair.id, listed.id]
     # The factory buys every car for $8,500.00 on March 3, and sells it for $12,500.00 on May 15.

@@ -178,6 +178,9 @@ class PaymentResponse(BaseModel):
     amount_cents: int
     car_id: int | None
     notes: str | None
+    # True when it paid off the car's share as part of recording its sale. Undoing the sale
+    # deletes it, and a new sale date moves it.
+    with_sale: bool
     # How it was used. These add up to the amount.
     interest_cents: int
     principal_cents: int
@@ -296,6 +299,7 @@ def payment_response(payment: LoanPayment, figures: Figures) -> dict[str, Any]:
         "amount_cents": payment.amount_cents,
         "car_id": payment.car_id,
         "notes": payment.notes,
+        "with_sale": payment.sale_stage_change_id is not None,
         "interest_cents": interest,
         "principal_cents": principal,
         "overpaid_cents": overpaid,
@@ -521,7 +525,7 @@ def list_loans(session: CurrentSession, db: Db) -> LoanList:
     for loan in load_loans(db, session.user_id):
         figures = figures_of(loan, today)
         summaries.append(LoanSummary(**summary_of(loan, figures)))
-        owed += sum((share.payoff for share in figures.status.shares.values()), Fraction(0))
+        owed += sum((share.owed for share in figures.status.shares.values()), Fraction(0))
         interest_this_year += sum(
             (
                 part.interest
@@ -613,6 +617,16 @@ def update_payment(
     check_payment(
         payment.loan, changes.get("date", payment.date), changes.get("car_id", payment.car_id)
     )
+    if payment.sale_stage_change_id is not None and changes.get("car_id", payment.car_id) != (
+        payment.car_id
+    ):
+        refuse({"car_id": "Paid off this car's share when it sold, so it stays with this car"})
+    # The owner's figure for a payoff made with a sale, such as the lender's, is the final word.
+    if payment.sale_stage_change_id is not None and any(
+        field in changes and changes[field] != getattr(payment, field)
+        for field in ("date", "amount_cents")
+    ):
+        payment.changed_by_owner = True
     for field, value in changes.items():
         setattr(payment, field, value)
     db.commit()

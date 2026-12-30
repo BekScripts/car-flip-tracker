@@ -266,6 +266,8 @@ def test_results_of_a_sold_car(client: TestClient, owner: User, db: Session) -> 
         "profit_cents": 301_550,
         "return_basis_points": 3179,
         "money_tied_up_cents": None,
+        # Without a loan, the sale price less the selling fees paid with it.
+        "cash_left_cents": 1_250_000 - 15_000,
     }
 
 

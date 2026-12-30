@@ -53,6 +53,9 @@ with this file, stop and ask. If a rule changes, change this file in the same PR
 - **Business profit** for a period = profit of cars sold in it - overhead dated in it.
 - **Money tied up** in an unsold car = purchase price + expenses - refunds + lender fees
   - loan principal received + loan payments made. It is the owner's own cash in the car.
+- **Cash left** from a sale = sale price - expenses + refunds dated on or after the sale date
+  (such as selling fees) - loan payments for the car on or after the sale date - what is still
+  owed on its loans. Cash left minus the money tied up just before the sale is the profit.
 - Cars in `bidding` or `lost` never count in cost, profit or money tied up.
 
 ## Loans
@@ -70,7 +73,16 @@ with this file, stop and ask. If a rule changes, change this file in the same PR
 - Anything paid above the payoff amount counts as loan cost.
 - Interest keeps counting until a share is paid off, even after the car is sold. A share is paid off
   once less than half a cent is left, since only whole cents can be paid.
-- A car's loan cost on a date counts the interest up to that date, paid or not.
+- A car's loan cost on a date counts the interest up to that date, paid or not. Once its share is
+  paid off, the loan cost is exactly the cash put into it, since what is left under half a cent is
+  not owed.
+- Recording a sale can also pay off the car's share of each of its loans, dated the sale date,
+  after the payments already on that day. Undoing the sale deletes those payoffs. A new sale date
+  moves them, at the payoff amount of the new date, again after the payments already on that day,
+  or deletes one that other payments made unneeded.
+- A payoff whose date or amount the owner changed, such as to the lender's real figure, keeps both
+  when the sale date changes, because the lender's statement is the final word. Undoing the sale
+  still deletes it.
 - Payments are due monthly from the first due date, on the same day of the month, or on the last day
   of a shorter month. The last one is whatever is left. Normal payments above what was due count
   toward the next ones, but payments made for one car do not: paying off a sold car's share does not

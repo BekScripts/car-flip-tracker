@@ -15,12 +15,13 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Text,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
-from app.models.cars import Car
+from app.models.cars import Car, StageChange
 
 
 class Loan(Base):
@@ -114,6 +115,9 @@ class LoanPayment(Base):
             deferrable=True,
             initially="DEFERRED",
         ),
+        CheckConstraint(
+            "sale_stage_change_id IS NULL OR car_id IS NOT NULL", name="sale_payoff_for_one_car"
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -122,6 +126,14 @@ class LoanPayment(Base):
     amount_cents: Mapped[int]
     # Set when the payment is for one car only, such as paying off its share when it sells.
     car_id: Mapped[int | None]
+    # Set when the payment paid off the car's share as part of recording its sale: the car's move
+    # to sold in that sale. Undoing the sale deletes the payment, and a new sale date moves it.
+    sale_stage_change_id: Mapped[int | None] = mapped_column(
+        ForeignKey("stage_changes.id", ondelete="SET NULL"), index=True
+    )
+    # Set when the owner changed the date or amount of a payoff recorded with a sale, such as to
+    # the lender's real figure. A new sale date then leaves it as it is.
+    changed_by_owner: Mapped[bool] = mapped_column(default=False, server_default=false())
     notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -131,6 +143,7 @@ class LoanPayment(Base):
     )
 
     loan: Mapped[Loan] = relationship(back_populates="payments")
+    sale_stage_change: Mapped[StageChange | None] = relationship()
 
     @classmethod
     def owned_by(cls, user_id: int) -> ColumnElement[bool]:

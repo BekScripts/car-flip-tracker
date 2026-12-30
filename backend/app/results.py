@@ -2,7 +2,8 @@
 docs/domain.md.
 
 Every screen and report gets its figures from here. The calculations are plain functions without
-database access. Only results_of_cars reads the database, once for any number of cars.
+database access. Only results_of_cars reads the database: the expenses and the loans of any
+number of cars, in a few queries.
 """
 
 import datetime as dt
@@ -14,6 +15,7 @@ from fractions import Fraction
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
+from app.loans import CarLoanFigures, car_loan_figures
 from app.models import PURCHASED_STAGES, Car, Expense, ExpenseCategory
 
 
@@ -101,13 +103,18 @@ class CarCosts:
     purchase_date: dt.date
     # Expenses - refunds, by category.
     expenses_cents: Mapping[str, int]
-    # Interest + lender fees.
+    # Interest + lender fees + anything paid above the payoff amount.
     loan_cost_cents: int
     # Lender fees - loan principal received + loan payments made.
     loan_cash_cents: int
     # Both set once sold.
     sale_price_cents: int | None = None
     sale_date: dt.date | None = None
+    # Expenses - refunds dated on or after the sale date, such as selling fees.
+    expenses_since_sale_cents: int = 0
+    # Paid toward the car's loans on or after its sale date, and what is still owed on them.
+    loan_paid_since_sale_cents: int = 0
+    loan_owed_cents: int = 0
 
 
 @dataclass(frozen=True)
@@ -122,6 +129,23 @@ class CarResults:
     return_on_cost: Fraction | None
     # Only while unsold.
     money_tied_up_cents: int | None
+    # Only once sold: what the sale leaves once the car's costs since then and its loans are paid.
+    cash_left_cents: int | None
+
+
+def cash_left(
+    sale_price_cents: int,
+    expenses_since_sale_cents: int,
+    loan_paid_since_sale_cents: int,
+    loan_owed_cents: int,
+) -> int:
+    """The sale price - expenses and loan payments from the sale date on - the loans still owed.
+
+    Minus the money tied up in the car just before the sale, it is the profit.
+    """
+    return (
+        sale_price_cents - expenses_since_sale_cents - loan_paid_since_sale_cents - loan_owed_cents
+    )
 
 
 def results(costs: CarCosts, today: dt.date) -> CarResults:
@@ -133,9 +157,15 @@ def results(costs: CarCosts, today: dt.date) -> CarResults:
         car_profit = profit(costs.sale_price_cents, total)
         car_return = return_on_cost(car_profit, total)
         tied_up = None
+        left = cash_left(
+            costs.sale_price_cents,
+            costs.expenses_since_sale_cents,
+            costs.loan_paid_since_sale_cents,
+            costs.loan_owed_cents,
+        )
     else:
         end = today
-        car_profit = car_return = None
+        car_profit = car_return = left = None
         tied_up = money_tied_up(costs.purchase_price_cents, net_expenses, costs.loan_cash_cents)
     return CarResults(
         total_cost_cents=total,
@@ -147,6 +177,7 @@ def results(costs: CarCosts, today: dt.date) -> CarResults:
         profit_cents=car_profit,
         return_on_cost=car_return,
         money_tied_up_cents=tied_up,
+        cash_left_cents=left,
     )
 
 
@@ -156,36 +187,59 @@ def has_results(car: Car) -> bool:
 
 
 def results_of_cars(db: Session, cars: Iterable[Car], today: dt.date) -> dict[int, CarResults]:
-    """The results of many cars by car id, with one query for all their expenses.
+    """The results of many cars by car id, with one query for all their expenses and loans.
 
-    Cars in bidding or lost are left out.
+    Cars in bidding or lost are left out. Loans count on today's date, so a sold car whose loan
+    is still open keeps gathering interest until it is paid off.
     """
     bought = [car for car in cars if has_results(car)]
     if not bought:
         return {}
     signed = case((Expense.is_refund, -Expense.amount_cents), else_=Expense.amount_cents)
+    since_sale = case((Expense.date >= Car.sale_date, signed), else_=0)
     rows = db.execute(
-        select(Expense.car_id, Expense.category, func.sum(signed))
+        select(Expense.car_id, Expense.category, func.sum(signed), func.sum(since_sale))
+        .join(Expense.car)
         .where(Expense.car_id.in_([car.id for car in bought]))
         .group_by(Expense.car_id, Expense.category)
     )
     expenses: dict[int, dict[str, int]] = {car.id: {} for car in bought}
-    for car_id, category, cents in rows:
+    expenses_since_sale = dict.fromkeys(expenses, 0)
+    for car_id, category, cents, cents_since_sale in rows:
         expenses[car_id][category] = cents
+        expenses_since_sale[car_id] += cents_since_sale
+    loans = car_loan_figures(
+        db,
+        [car.id for car in bought],
+        today,
+        {car.id: car.sale_date for car in bought if car.sale_date is not None},
+    )
 
-    return {car.id: results(costs_of(car, expenses[car.id]), today) for car in bought}
+    return {
+        car.id: results(
+            costs_of(car, expenses[car.id], expenses_since_sale[car.id], loans[car.id]), today
+        )
+        for car in bought
+    }
 
 
-def costs_of(car: Car, expenses_cents: Mapping[str, int]) -> CarCosts:
+def costs_of(
+    car: Car,
+    expenses_cents: Mapping[str, int],
+    expenses_since_sale_cents: int,
+    loans: CarLoanFigures,
+) -> CarCosts:
     # The database makes sure a bought car has its purchase, and a sold car its sale.
     assert car.purchase_price_cents is not None and car.purchase_date is not None
     return CarCosts(
         purchase_price_cents=car.purchase_price_cents,
         purchase_date=car.purchase_date,
         expenses_cents=expenses_cents,
-        # Loans come in Phase 2.
-        loan_cost_cents=0,
-        loan_cash_cents=0,
+        loan_cost_cents=loans.loan_cost_cents,
+        loan_cash_cents=loans.loan_cash_cents,
         sale_price_cents=car.sale_price_cents,
         sale_date=car.sale_date,
+        expenses_since_sale_cents=expenses_since_sale_cents,
+        loan_paid_since_sale_cents=loans.paid_since_sale_cents,
+        loan_owed_cents=loans.owed_cents,
     )
