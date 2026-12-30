@@ -15,7 +15,7 @@ from app.api.cars import CarDetailResponse, Db, commit, refuse
 from app.api.fields import Cents, OptionalText
 from app.api.ownership import get_owned_or_404
 from app.api.security import CurrentSession
-from app.loans import car_payoffs, loans_of_cars
+from app.loans import CarPayoff, car_payoffs, loans_of_cars
 from app.models import Car, Expense, ExpenseCategory, Loan, LoanPayment, Stage, StageChange
 
 router = APIRouter(prefix="/cars")
@@ -59,10 +59,16 @@ class Payoff(BaseModel):
     amount_cents: int
 
 
+class PayoffOnDate(Payoff):
+    # Paid toward the car after the date, that would be above the payoff amount once it is paid
+    # off then. It would count as loan cost, so a sale dated too early would lower the profit.
+    later_overpaid_cents: int
+
+
 class PayoffList(BaseModel):
     date: dt.date
     # One for each loan the car still owes on, the oldest loan first.
-    payoffs: list[Payoff]
+    payoffs: list[PayoffOnDate]
     total_cents: int
 
 
@@ -82,6 +88,8 @@ class MovedPayoff(BaseModel):
     old_amount_cents: int
     new_date: dt.date
     new_amount_cents: int
+    # As in PayoffOnDate, for the new date.
+    later_overpaid_cents: int
 
 
 class UpdatedSale(CarDetailResponse):
@@ -105,8 +113,8 @@ def dated(payment: LoanPayment) -> DatedPayoff:
 
 def payoffs_on(
     loans: Sequence[Loan], car_id: int, on: dt.date, leave_out: Collection[int] = ()
-) -> list[tuple[Loan, int]]:
-    """What pays off the car's share of each loan on the date, as (loan, cents)."""
+) -> list[tuple[Loan, CarPayoff]]:
+    """What pays off the car's share of each loan on the date, as (loan, payoff)."""
     amounts = car_payoffs(loans, car_id, on, leave_out)
     return [(loan, amounts[loan.id]) for loan in loans if loan.id in amounts]
 
@@ -155,8 +163,13 @@ def get_payoffs(
     car = get_owned_or_404(db, Car, car_id, session.user_id)
     on = date or dates.today()
     payoffs = [
-        Payoff(loan_id=loan.id, lender=loan.lender, amount_cents=cents)
-        for loan, cents in payoffs_on(loans_of_cars(db, [car.id]), car.id, on)
+        PayoffOnDate(
+            loan_id=loan.id,
+            lender=loan.lender,
+            amount_cents=payoff.cents,
+            later_overpaid_cents=payoff.later_overpaid_cents,
+        )
+        for loan, payoff in payoffs_on(loans_of_cars(db, [car.id]), car.id, on)
     ]
     return PayoffList(
         date=on, payoffs=payoffs, total_cents=sum(payoff.amount_cents for payoff in payoffs)
@@ -194,10 +207,13 @@ def record_sale(
         with db.no_autoflush:
             payoffs = payoffs_on(loans_of_cars(db, [car.id]), car.id, sale_date)
         check_payoff_date([loan for loan, _ in payoffs], sale_date)
-        for loan, cents in payoffs:
+        for loan, payoff in payoffs:
             loan.payments.append(
                 LoanPayment(
-                    date=sale_date, amount_cents=cents, car_id=car.id, sale_stage_change=change
+                    date=sale_date,
+                    amount_cents=payoff.cents,
+                    car_id=car.id,
+                    sale_stage_change=change,
                 )
             )
     if body.selling_fees_cents:
@@ -221,7 +237,8 @@ def update_sale(car_id: int, body: SaleUpdate, session: CurrentSession, db: Db) 
     It also moves the payoffs recorded with the sale to the new date, at the payoff amount of that
     date, after the payments already on that day. A payoff that is no longer needed there, because
     other payments paid the share off, is deleted. One whose date or amount the owner changed
-    stays as it is. The answer lists all three.
+    stays as it is. The answer lists all three, and what a moved payoff makes later payments
+    overpay.
     """
     car = sold_car(db, car_id, session.user_id)
     change = sale_change(car)
@@ -239,8 +256,8 @@ def update_sale(car_id: int, body: SaleUpdate, session: CurrentSession, db: Db) 
         to_move = [payment for payment in linked if not payment.changed_by_owner]
         with db.no_autoflush:
             amounts = {
-                loan.id: cents
-                for loan, cents in payoffs_on(
+                loan.id: payoff
+                for loan, payoff in payoffs_on(
                     loans_of_cars(db, [car.id]),
                     car.id,
                     change.date,
@@ -258,7 +275,7 @@ def update_sale(car_id: int, body: SaleUpdate, session: CurrentSession, db: Db) 
             payment.loan.payments.append(
                 LoanPayment(
                     date=change.date,
-                    amount_cents=amounts[payment.loan_id],
+                    amount_cents=amounts[payment.loan_id].cents,
                     car_id=car.id,
                     notes=payment.notes,
                     sale_stage_change=change,
@@ -271,7 +288,8 @@ def update_sale(car_id: int, body: SaleUpdate, session: CurrentSession, db: Db) 
                     old_date=payment.date,
                     old_amount_cents=payment.amount_cents,
                     new_date=change.date,
-                    new_amount_cents=amounts[payment.loan_id],
+                    new_amount_cents=amounts[payment.loan_id].cents,
+                    later_overpaid_cents=amounts[payment.loan_id].later_overpaid_cents,
                 )
             )
     commit(db)

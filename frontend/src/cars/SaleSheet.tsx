@@ -10,7 +10,7 @@ import { Profit } from '../components/Profit.tsx'
 import { Sheet } from '../components/Sheet.tsx'
 import { ErrorState } from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
-import { payoffChanges, payoffsText } from '../domain/loans.ts'
+import { laterOverpaidWarning, payoffChanges, payoffsText } from '../domain/loans.ts'
 import { returnBasisPoints } from '../domain/results.ts'
 import { formatDate, today } from '../format/date.ts'
 import { formatMoney } from '../format/money.ts'
@@ -222,15 +222,24 @@ function PayoffOn({
     text = `Payoff on ${formatDate(date)}: ${payoffsText(list.payoffs)}.`
   }
   const ready = list && payoffs.error === null && !payoffs.loading
+  // A sale dated before payments already recorded, such as one recorded a few days late.
+  const warning = ready ? laterOverpaidWarning(list.payoffs, date) : null
   return (
-    <p className="sale-estimate" aria-live="polite">
-      {ready && priceCents !== null && (
-        <span className="sale-estimate__cash">
-          Cash left {formatMoney(priceCents - feesCents - list.total_cents)}
-        </span>
+    <>
+      <p className="sale-estimate" aria-live="polite">
+        {ready && priceCents !== null && (
+          <span className="sale-estimate__cash">
+            Cash left {formatMoney(priceCents - feesCents - list.total_cents)}
+          </span>
+        )}
+        <span className="sale-estimate__cost">{text}</span>
+      </p>
+      {warning !== null && (
+        <p className="sale-warning" role="alert">
+          {warning}
+        </p>
       )}
-      <span className="sale-estimate__cost">{text}</span>
-    </p>
+    </>
   )
 }
 

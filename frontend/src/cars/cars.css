@@ -209,3 +209,14 @@
   display: block;
   font-size: 1.125rem;
 }
+
+/* Said before saving: the payoff would make a later payment count as loan cost. */
+.sale-warning {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--error);
+  border-radius: var(--radius);
+  background: var(--error-bg);
+  color: var(--fg);
+  font-weight: 600;
+}

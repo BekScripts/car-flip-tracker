@@ -526,9 +526,16 @@ describe('the loans', () => {
 })
 
 describe('selling a car with a loan', () => {
-  const payoffsOn = (date: string, cents: number) => ({
+  const payoffsOn = (date: string, cents: number, laterOverpaid = 0) => ({
     date,
-    payoffs: [{ loan_id: 5, lender: 'Westlake Floor Plan', amount_cents: cents }],
+    payoffs: [
+      {
+        loan_id: 5,
+        lender: 'Westlake Floor Plan',
+        amount_cents: cents,
+        later_overpaid_cents: laterOverpaid,
+      },
+    ],
     total_cents: cents,
   })
   const url = (date: string) => `/api/cars/1/payoffs?date=${date}`
@@ -712,6 +719,45 @@ describe('selling a car with a loan', () => {
     expect(sentBody(fetchMock, 'POST /api/cars/1/sale')).toMatchObject({ pay_off_loans: false })
   })
 
+  it('warns when the payoff would make a later payment count as loan cost', async () => {
+    const replies = sellingStubs()
+    replies[`GET ${url('2026-12-01')}`] = () =>
+      jsonResponse(200, payoffsOn('2026-12-01', 1000000, 50000))
+    replies['POST /api/cars/1/sale'] = () => jsonResponse(200, { ...camry, stage: 'sold' })
+    const fetchMock = stubApi(replies)
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as sold' }))
+    const sheet = screen.getByRole('dialog', { name: 'Mark as sold' })
+    type('Sale price', '15,000', sheet)
+    await within(sheet).findByText('Cash left $4,884.00')
+    // Nothing is paid after today.
+    expect(within(sheet).queryByRole('alert')).toBeNull()
+
+    type('Sale date', '2026-12-01', sheet)
+    const warning = await within(sheet).findByRole('alert')
+    expect(warning.textContent).toBe(
+      '$500.00 paid to Westlake Floor Plan after Dec 1, 2026 would be above the payoff, and ' +
+        'count as loan cost that lowers the profit. Check the sale date, or leave the payoff off.',
+    )
+
+    // Leaving the payoff off, nothing is overpaid.
+    const payOff = within(sheet).getByLabelText('Pay off this car’s loan from the sale')
+    fireEvent.click(payOff)
+    expect(within(sheet).queryByRole('alert')).toBeNull()
+    // It still sells with the payoff.
+    fireEvent.click(payOff)
+    expect(await within(sheet).findByRole('alert')).toBeDefined()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Mark as sold' }))
+    await waitFor(() => {
+      expect(toast()).toBe('Marked as sold')
+    })
+    expect(sentBody(fetchMock, 'POST /api/cars/1/sale')).toMatchObject({
+      sale_date: '2026-12-01',
+      pay_off_loans: true,
+    })
+  })
+
   const sold = makeCar({
     ...camry,
     stage: 'sold',
@@ -796,6 +842,7 @@ describe('selling a car with a loan', () => {
               old_amount_cents: 1011600,
               new_date: '2026-12-18',
               new_amount_cents: 1011200,
+              later_overpaid_cents: 0,
             },
           ],
           deleted_payoffs: [],
@@ -817,6 +864,57 @@ describe('selling a car with a loan', () => {
       expect(toast()).toBe(
         'Sale saved. Moved the Westlake Floor Plan payoff to Dec 18, 2026: $10,112.00, was ' +
           '$10,116.00. Left the Credit Union payoff of $1,500.00 on Dec 21, 2026 as you changed it.',
+      )
+    })
+  })
+})
+
+describe('a new sale date before a later payment', () => {
+  it('says in the toast what the moved payoff makes it overpay', async () => {
+    const sold = makeCar({
+      ...camry,
+      stage: 'sold',
+      sale_price_cents: 1500000,
+      sale_date: '2026-12-20',
+    })
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, sold),
+      'GET /api/cars/1/results': () => jsonResponse(200, makeResults()),
+      'GET /api/cars/1/expenses': noExpenses,
+      'GET /api/loans': () => jsonResponse(200, listOf(makeLoan())),
+      'GET /api/loans/5': () => jsonResponse(200, makeLoan()),
+      'PATCH /api/cars/1/sale': () =>
+        jsonResponse(200, {
+          ...sold,
+          sale_date: '2026-12-01',
+          moved_payoffs: [
+            {
+              loan_id: 5,
+              lender: 'Westlake Floor Plan',
+              old_date: '2026-12-20',
+              old_amount_cents: 950000,
+              new_date: '2026-12-01',
+              new_amount_cents: 1000000,
+              later_overpaid_cents: 50000,
+            },
+          ],
+          deleted_payoffs: [],
+          kept_payoffs: [],
+        }),
+    })
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit sale' }))
+    const sheet = screen.getByRole('dialog', { name: 'Edit sale' })
+    type('Sale date', '2026-12-01', sheet)
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(toast()).toBe(
+        'Sale saved. Moved the Westlake Floor Plan payoff to Dec 1, 2026: $10,000.00, was ' +
+          '$9,500.00. $500.00 paid to Westlake Floor Plan after Dec 1, 2026 is now above the ' +
+          'payoff and counts as loan cost. Check the sale date.',
       )
     })
   })

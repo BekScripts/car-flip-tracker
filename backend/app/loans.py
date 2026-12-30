@@ -444,9 +444,41 @@ def car_loan_figures(
     return {car: CarLoanFigures(*values) for car, values in totals.items()}
 
 
+@dataclass(frozen=True)
+class CarPayoff:
+    cents: int
+    # Paid toward the car's share after the date, that would be above the payoff amount once the
+    # share is paid off on the date. It would count as loan cost, such as a payment recorded
+    # before a sale that is dated earlier.
+    later_overpaid_cents: int
+
+
+def later_overpaid(terms: Terms, payments: Sequence[Payment], payoff: Payment) -> int:
+    """What the car's parts of the payments after the payoff would overpay, with the payoff made.
+
+    The payoff comes after the payments already on its day.
+    """
+    car_id, on = payoff.car_id, payoff.date
+    later = [payment for payment in payments if payment.date > on]
+    if car_id is None or not later:
+        return 0
+    earlier = [payment for payment in payments if payment.date <= on]
+    status = follow(terms, [*earlier, payoff, *later], max(payment.date for payment in later))
+    return round_cents(
+        sum(
+            (
+                split.parts[car_id].overpaid
+                for split in status.payments
+                if split.payment.date > on and car_id in split.parts
+            ),
+            Fraction(0),
+        )
+    )
+
+
 def car_payoffs(
     loans: Iterable[Loan], car_id: int, on: dt.date, leave_out: Collection[int] = ()
-) -> dict[int, int]:
+) -> dict[int, CarPayoff]:
     """What pays off the car's share of each loan on the date, by loan id. Only open shares.
 
     Payments with an id in leave_out are not counted, such as a payoff that moves to another date.
@@ -454,12 +486,16 @@ def car_payoffs(
     """
     payoffs = {}
     for loan in loans:
+        terms = terms_of(loan)
         payments = [
             Payment(payment.date, payment.amount_cents, payment.car_id)
             for payment in sorted(loan.payments, key=lambda payment: (payment.date, payment.id))
             if payment.id not in leave_out
         ]
-        share = follow(terms_of(loan), payments, on).shares.get(car_id)
+        share = follow(terms, payments, on).shares.get(car_id)
         if share is not None and not share.paid_off:
-            payoffs[loan.id] = round_cents(share.payoff)
+            cents = round_cents(share.payoff)
+            payoffs[loan.id] = CarPayoff(
+                cents, later_overpaid(terms, payments, Payment(on, cents, car_id))
+            )
     return payoffs
