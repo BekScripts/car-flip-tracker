@@ -2,6 +2,12 @@
 .env
 .env.*
 !.env.example
+backup.env
+
+# Backups
+.backup.lock
+backup-status/*
+!backup-status/.gitkeep
 
 # Python
 __pycache__/
