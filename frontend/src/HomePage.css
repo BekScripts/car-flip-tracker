@@ -1,0 +1,11 @@
+/* A stage's cars inside the "In progress" section. */
+.home-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.home-stage h3 {
+  margin: 0;
+  font-size: 1rem;
+}

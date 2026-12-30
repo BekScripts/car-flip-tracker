@@ -180,3 +180,27 @@
   font-weight: 400;
   font-size: 0.875rem;
 }
+
+/* Out of the way while empty, but still in the page, so a screen reader hears what it says. */
+.expense-added:empty {
+  position: absolute;
+}
+
+.expense-added {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.refund {
+  color: var(--ok);
+}
+
+.refund-tag {
+  padding: 0.125rem 0.625rem;
+  border: 1px solid currentcolor;
+  border-radius: 1rem;
+  color: var(--ok);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}

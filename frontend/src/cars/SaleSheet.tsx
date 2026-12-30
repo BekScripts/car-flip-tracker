@@ -74,7 +74,10 @@ function SellingFeesField({
   value: number | null
   onChange: (value: number | null) => void
 }) {
-  const expenses = useLoad(`expenses ${String(carId)}`, (signal) => fetchExpenses(carId, signal))
+  // The same key as the Costs section, so both show the same expenses.
+  const expenses = useLoad(`expenses of car ${String(carId)}`, (signal) =>
+    fetchExpenses(carId, signal),
+  )
   // So selling again after an undo does not count them twice.
   const recorded =
     expenses.data?.categories.find(({ category }) => category === 'selling_fees')?.total_cents ?? 0

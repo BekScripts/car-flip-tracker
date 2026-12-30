@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CarDetail } from '../api/cars.ts'
 import type { Results } from '../api/results.ts'
+import type { Expense, ExpenseList } from '../api/expenses.ts'
 import App from '../App.tsx'
 import { today } from '../format/date.ts'
 import { jsonResponse, stubApi } from '../testing.ts'
@@ -75,8 +76,37 @@ function makeResults(fields: Partial<Results> = {}): Results {
   }
 }
 
-const noExpenses = () =>
-  jsonResponse(200, { categories: [], spent_cents: 0, refunded_cents: 0, total_cents: 0 })
+function makeExpense(fields: Partial<Expense> = {}): Expense {
+  return {
+    id: 1,
+    car_id: 1,
+    date: '2026-12-01',
+    category: 'parts',
+    description: 'Brake pads',
+    vendor: 'AutoZone',
+    amount_cents: 4500,
+    is_refund: false,
+    created_at: '2026-12-01T15:00:00Z',
+    updated_at: '2026-12-01T15:00:00Z',
+    ...fields,
+  }
+}
+
+const noExpenses: ExpenseList = {
+  expenses: [],
+  categories: [],
+  spent_cents: 0,
+  refunded_cents: 0,
+  total_cents: 0,
+}
+
+const brakePads: ExpenseList = {
+  expenses: [makeExpense()],
+  categories: [{ category: 'parts', total_cents: 4500 }],
+  spent_cents: 4500,
+  refunded_cents: 0,
+  total_cents: 4500,
+}
 
 function open(path: string) {
   window.history.replaceState(null, '', path)
@@ -214,6 +244,7 @@ describe('the car page', () => {
       'GET /api/cars/1': () => jsonResponse(200, bidding),
       'POST /api/cars/1/stage': () => jsonResponse(200, bought),
       'GET /api/cars/1/results': () => jsonResponse(200, makeResults()),
+      'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
     }
     const fetchMock = stubApi(replies)
     open('/cars/1')
@@ -227,7 +258,8 @@ describe('the car page', () => {
     expect(await screen.findByRole('button', { name: 'It’s on its way' })).toBeDefined()
     expect(screen.queryByRole('dialog')).toBeNull()
     await screen.findByText('Break-even price')
-    expect(screen.getByRole('status').textContent).toBe('Moved to bought')
+    // The costs of the bought car may still be loading, which is a status too.
+    expect(screen.getAllByRole('status').at(-1)?.textContent).toBe('Moved to bought')
     expect(sentBody(fetchMock, 'POST /api/cars/1/stage')).toEqual({
       stage: 'bought',
       date: today(),
@@ -335,7 +367,7 @@ describe('selling a car', () => {
       'GET /api/auth/me': loggedIn,
       'GET /api/cars/1': () => jsonResponse(200, listed),
       'GET /api/cars/1/results': () => jsonResponse(200, makeResults()),
-      'GET /api/cars/1/expenses': noExpenses,
+      'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
       'POST /api/cars/1/sale': () => jsonResponse(200, sold),
     }
     const fetchMock = stubApi(replies)
@@ -377,6 +409,9 @@ describe('selling a car', () => {
     expect(text).toContain('Purchase price$9,000.00Repairs$1,000.00Selling$300.00')
     expect(text).toContain('Total cost$10,300.00Return11.65%Days held30 days')
     expect(text).not.toContain('Shipping')
+    // The profit comes first, above the list of expenses.
+    const costs = screen.getByRole('region', { name: 'Costs' })
+    expect(results().compareDocumentPosition(costs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(sentBody(fetchMock, 'POST /api/cars/1/sale')).toEqual({
       sale_price_cents: 1150000,
@@ -393,6 +428,7 @@ describe('selling a car', () => {
       'GET /api/cars/1/results': () => jsonResponse(200, makeResults()),
       'GET /api/cars/1/expenses': () =>
         jsonResponse(200, {
+          expenses: [makeExpense({ category: 'selling_fees', amount_cents: 30000 })],
           categories: [{ category: 'selling_fees', total_cents: 30000 }],
           spent_cents: 30000,
           refunded_cents: 0,
@@ -415,6 +451,7 @@ describe('selling a car', () => {
     const replies = {
       'GET /api/auth/me': loggedIn,
       'GET /api/cars/1': () => jsonResponse(200, sold),
+      'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
       'GET /api/cars/1/results': () =>
         jsonResponse(
           200,
@@ -459,6 +496,7 @@ describe('selling a car', () => {
     const replies = {
       'GET /api/auth/me': loggedIn,
       'GET /api/cars/1': () => jsonResponse(200, sold),
+      'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
       'GET /api/cars/1/results': () =>
         jsonResponse(
           200,
@@ -484,6 +522,232 @@ describe('selling a car', () => {
     })
     expect(screen.getByRole('button', { name: 'Mark as sold' })).toBeDefined()
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true)
+  })
+})
+
+describe('the costs of a car', () => {
+  const repair = makeCar({
+    stage: 'repair',
+    purchase_price_cents: 720000,
+    purchase_date: '2026-11-20',
+  })
+
+  /** The car page with these expenses. Change replies['GET /api/cars/1/expenses'] between steps. */
+  function openCosts(expenses: ExpenseList) {
+    const replies: Record<string, () => Response> = {
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, repair),
+      'GET /api/cars/1/expenses': () => jsonResponse(200, expenses),
+      'GET /api/expenses/suggestions': () =>
+        jsonResponse(200, { vendors: ['AutoZone', 'Copart'], descriptions: ['Brake pads'] }),
+    }
+    const fetchMock = stubApi(replies)
+    open('/cars/1')
+    return { replies, fetchMock }
+  }
+
+  const costs = () => screen.getByRole('region', { name: 'Costs' })
+
+  it('adds an expense, and the total updates', async () => {
+    const { replies, fetchMock } = openCosts(noExpenses)
+
+    expect(await screen.findByText('No expenses yet')).toBeDefined()
+    expect(costs().textContent).toContain('Expenses so far$0.00')
+    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }))
+    const sheet = screen.getByRole('dialog', { name: 'Add expense' })
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByLabelText('Amount'))
+    })
+    expect(within(sheet).getByLabelText('Date')).toHaveProperty('value', today())
+    // What was typed before is offered.
+    const vendors = screen.getByLabelText('Vendor').getAttribute('list') ?? ''
+    expect(
+      await waitFor(() => {
+        const options = document.getElementById(vendors)?.querySelectorAll('option') ?? []
+        expect(options).toHaveLength(2)
+        return [...options].map((option) => option.value)
+      }),
+    ).toEqual(['AutoZone', 'Copart'])
+
+    type('Amount', '45')
+    type('Category', 'parts')
+    type('Description', 'Brake pads')
+    type('Vendor', 'AutoZone')
+    type('Date', '2026-12-01')
+    replies['POST /api/cars/1/expenses'] = () => jsonResponse(201, makeExpense())
+    replies['GET /api/cars/1/expenses'] = () => jsonResponse(200, brakePads)
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('button', { name: /Brake pads/ })).toBeDefined()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getAllByRole('status').at(-1)?.textContent).toBe('Added $45.00 for parts')
+    expect(costs().textContent).toContain('Expenses so far$45.00')
+    expect(costs().textContent).toContain('Parts$45.00')
+    expect(sentBody(fetchMock, 'POST /api/cars/1/expenses')).toEqual({
+      date: '2026-12-01',
+      category: 'parts',
+      description: 'Brake pads',
+      vendor: 'AutoZone',
+      amount_cents: 4500,
+      is_refund: false,
+    })
+  })
+
+  it('keeps the date and vendor for the next expense', async () => {
+    const { replies, fetchMock } = openCosts(noExpenses)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }))
+    const sheet = screen.getByRole('dialog', { name: 'Add expense' })
+    type('Amount', '45')
+    type('Category', 'parts')
+    type('Description', 'Brake pads')
+    type('Vendor', 'AutoZone')
+    type('Date', '2026-12-01')
+    replies['POST /api/cars/1/expenses'] = () => jsonResponse(201, makeExpense())
+    replies['GET /api/cars/1/expenses'] = () => jsonResponse(200, brakePads)
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save and add another' }))
+
+    expect(await within(sheet).findByText('Added $45.00 for parts.')).toBeDefined()
+    await waitFor(() => {
+      expect(costs().textContent).toContain('Expenses so far$45.00')
+    })
+    expect(screen.getByLabelText('Amount')).toHaveProperty('value', '')
+    expect(screen.getByLabelText('Category')).toHaveProperty('value', '')
+    expect(screen.getByLabelText('Description')).toHaveProperty('value', '')
+    expect(screen.getByLabelText('Vendor')).toHaveProperty('value', 'AutoZone')
+    expect(screen.getByLabelText('Date')).toHaveProperty('value', '2026-12-01')
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByLabelText('Amount'))
+    })
+
+    type('Amount', '30')
+    type('Category', 'labor')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save and add another' }))
+
+    expect(await within(sheet).findByText('Added $30.00 for labor.')).toBeDefined()
+    expect(sentBody(fetchMock, 'POST /api/cars/1/expenses')).toEqual({
+      date: '2026-12-01',
+      category: 'labor',
+      description: '',
+      vendor: 'AutoZone',
+      amount_cents: 3000,
+      is_refund: false,
+    })
+  })
+
+  it('shows a refund as one, and takes it off the total', async () => {
+    const { replies, fetchMock } = openCosts(brakePads)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }))
+    const sheet = screen.getByRole('dialog', { name: 'Add expense' })
+    type('Amount', '20')
+    type('Category', 'parts')
+    type('Description', 'Old alternator')
+    fireEvent.click(screen.getByLabelText('This is a refund'))
+    const refund = makeExpense({
+      id: 2,
+      date: today(),
+      description: 'Old alternator',
+      vendor: null,
+      amount_cents: 2000,
+      is_refund: true,
+    })
+    replies['POST /api/cars/1/expenses'] = () => jsonResponse(201, refund)
+    replies['GET /api/cars/1/expenses'] = () =>
+      jsonResponse(200, {
+        expenses: [refund, makeExpense()],
+        categories: [{ category: 'parts', total_cents: 2500 }],
+        spent_cents: 4500,
+        refunded_cents: 2000,
+        total_cents: 2500,
+      })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    const row = await screen.findByRole('button', { name: /Old alternator/ })
+    expect(row.textContent).toContain('-$20.00')
+    expect(row.textContent).toContain('Refund')
+    expect(screen.getByRole('button', { name: /Brake pads/ }).textContent).not.toContain('Refund')
+    expect(costs().textContent).toContain('Expenses so far$25.00$45.00 spent, $20.00 back')
+    expect(sentBody(fetchMock, 'POST /api/cars/1/expenses')).toMatchObject({
+      amount_cents: 2000,
+      is_refund: true,
+    })
+  })
+
+  it('edits an expense', async () => {
+    const { replies, fetchMock } = openCosts(brakePads)
+
+    fireEvent.click(await screen.findByRole('button', { name: /Brake pads/ }))
+    const sheet = screen.getByRole('dialog', { name: 'Edit expense' })
+    expect(screen.getByLabelText('Amount')).toHaveProperty('value', '45.00')
+    expect(screen.getByLabelText('Vendor')).toHaveProperty('value', 'AutoZone')
+    expect(within(sheet).queryByRole('button', { name: 'Save and add another' })).toBeNull()
+    type('Amount', '54')
+    const edited = makeExpense({ amount_cents: 5400 })
+    replies['PATCH /api/expenses/1'] = () => jsonResponse(200, edited)
+    replies['GET /api/cars/1/expenses'] = () =>
+      jsonResponse(200, {
+        ...brakePads,
+        expenses: [edited],
+        categories: [{ category: 'parts', total_cents: 5400 }],
+        spent_cents: 5400,
+        total_cents: 5400,
+      })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Saved the expense')).toBeDefined()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => {
+      expect(costs().textContent).toContain('Expenses so far$54.00')
+    })
+    expect(sentBody(fetchMock, 'PATCH /api/expenses/1')).toEqual({
+      date: '2026-12-01',
+      category: 'parts',
+      description: 'Brake pads',
+      vendor: 'AutoZone',
+      amount_cents: 5400,
+      is_refund: false,
+    })
+  })
+
+  it('deletes an expense, and Undo adds it back', async () => {
+    const { replies, fetchMock } = openCosts(brakePads)
+
+    fireEvent.click(await screen.findByRole('button', { name: /Brake pads/ }))
+    replies['DELETE /api/expenses/1'] = () => new Response(null, { status: 204 })
+    replies['GET /api/cars/1/expenses'] = () => jsonResponse(200, noExpenses)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete expense' }))
+
+    expect(await screen.findByText('No expenses yet')).toBeDefined()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(costs().textContent).toContain('Expenses so far$0.00')
+    expect(screen.getByRole('status').textContent).toContain('Deleted the expense')
+
+    replies['POST /api/cars/1/expenses'] = () => jsonResponse(201, makeExpense({ id: 2 }))
+    replies['GET /api/cars/1/expenses'] = () => jsonResponse(200, brakePads)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+
+    expect(await screen.findByRole('button', { name: /Brake pads/ })).toBeDefined()
+    expect(costs().textContent).toContain('Expenses so far$45.00')
+    expect(sentBody(fetchMock, 'POST /api/cars/1/expenses')).toEqual({
+      date: '2026-12-01',
+      category: 'parts',
+      description: 'Brake pads',
+      vendor: 'AutoZone',
+      amount_cents: 4500,
+      is_refund: false,
+    })
+  })
+
+  it('are not shown for a car that was not bought', async () => {
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, makeCar()),
+    })
+    open('/cars/1')
+
+    expect(await screen.findByRole('button', { name: 'I won it' })).toBeDefined()
+    expect(screen.queryByRole('region', { name: 'Costs' })).toBeNull()
   })
 })
 
