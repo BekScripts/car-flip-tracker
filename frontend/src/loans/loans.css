@@ -61,3 +61,23 @@
 .loan-split .link-button {
   align-self: start;
 }
+
+/* Under the monthly payment, when the terms it came from were changed. */
+.loan-stale {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: -0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-inline-start: 3px solid var(--accent-fill);
+  font-size: 0.9375rem;
+}
+
+.loan-stale p {
+  margin: 0;
+}
+
+.loan-stale .link-button {
+  align-self: start;
+  padding: 0;
+}

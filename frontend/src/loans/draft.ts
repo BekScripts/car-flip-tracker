@@ -79,3 +79,21 @@ export function loanInputOf({ draft, shares, split }: LoanFormState): LoanInput 
       : [{ car_id: shares[0]?.car_id ?? null, principal_cents: draft.principal_cents }],
   }
 }
+
+/**
+ * What was changed that the monthly payment depends on, while the payment was left as it was:
+ * "amount", "APR" or "term". Empty when the payment was changed or emptied too, or when the APR
+ * was emptied, since then the APR is worked out from this payment.
+ */
+export function paymentLeftBehind(before: LoanDraft, now: LoanDraft): string[] {
+  if (now.monthly_payment_cents === null) return []
+  if (now.monthly_payment_cents !== before.monthly_payment_cents) return []
+  if (now.apr_basis_points === null) return []
+  const term = (draft: LoanDraft) => String(wholeNumber(draft.term_months))
+  return [
+    now.principal_cents !== before.principal_cents && 'amount',
+    now.apr_basis_points !== before.apr_basis_points && 'APR',
+    term(now) !== term(before) && 'term',
+  ].filter((change): change is string => change !== false)
+}
+

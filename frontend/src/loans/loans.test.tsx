@@ -254,6 +254,86 @@ describe('editing a loan', () => {
     })
   })
 
+  const fromBefore = /This is still the monthly payment from before you changed the/
+
+  it(
+    'says when the monthly payment is from before a change, and works it out again on request',
+    async () => {
+      const fetchMock = stubApi(editingStubs(makeLoan()))
+      open('/loans/5/edit')
+
+      await screen.findByLabelText('Amount borrowed')
+      expect(screen.queryByText(fromBefore)).toBeNull()
+      type('Amount borrowed', '15,000')
+      expect(screen.getByText(fromBefore).textContent).toContain('you changed the amount.')
+      type('Term in months', '24')
+      expect(screen.getByText(fromBefore).textContent).toContain('you changed the amount and term.')
+
+      // Back to what they were, nothing to say.
+      type('Amount borrowed', '10,000')
+      type('Term in months', '12')
+      expect(screen.queryByText(fromBefore)).toBeNull()
+      // A new payment typed in, nothing to say either.
+      type('APR', '12')
+      expect(screen.getByText(fromBefore).textContent).toContain('you changed the APR.')
+      type('Monthly payment', '888.49')
+      expect(screen.queryByText(fromBefore)).toBeNull()
+
+      type('Monthly payment', '865')
+      type('APR', '7.3')
+      type('Amount borrowed', '15,000')
+      fireEvent.click(screen.getByRole('button', { name: 'Work out the monthly payment again' }))
+      expect(screen.getByLabelText('Monthly payment')).toHaveProperty('value', '')
+      expect(screen.queryByText(fromBefore)).toBeNull()
+      expect(screen.getByText('Worked out from the APR when you save.')).toBeDefined()
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => {
+        expect(toast()).toBe('Saved the loan')
+      })
+      expect(sentBody(fetchMock, 'PATCH /api/loans/5')).toMatchObject({
+        principal_cents: 1500000,
+        apr_basis_points: 730,
+        monthly_payment_cents: null,
+        shares: [{ car_id: 1, principal_cents: 1500000 }],
+      })
+    },
+  )
+
+  it('keeps the monthly payment when saved as it is, as it can be the lender’s', async () => {
+    const fetchMock = stubApi(editingStubs(makeLoan()))
+    open('/loans/5/edit')
+
+    await screen.findByLabelText('Amount borrowed')
+    type('Amount borrowed', '15,000')
+    expect(screen.getByText(fromBefore)).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(toast()).toBe('Saved the loan')
+    })
+    expect(sentBody(fetchMock, 'PATCH /api/loans/5')).toMatchObject({
+      principal_cents: 1500000,
+      monthly_payment_cents: 86500,
+    })
+  })
+
+  it(
+    'says nothing about the payment when only the notes change, or the APR is emptied',
+    async () => {
+      stubApi(editingStubs(makeLoan()))
+      open('/loans/5/edit')
+
+      await screen.findByLabelText('Notes')
+      type('Notes', 'Rate checked with the lender')
+      expect(screen.queryByText(fromBefore)).toBeNull()
+      // An emptied APR is worked out from this payment, so the payment is meant to stay.
+      type('Amount borrowed', '15,000')
+      type('APR', '')
+      expect(screen.queryByText(fromBefore)).toBeNull()
+    },
+  )
+
   it('changes the cars', async () => {
     const fetchMock = stubApi(editingStubs(twoCars()))
     open('/loans/5/edit')

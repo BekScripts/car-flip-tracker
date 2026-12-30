@@ -16,6 +16,7 @@ import { formatMoney } from '../format/money.ts'
 import {
   firstDueOf,
   loanInputOf,
+  paymentLeftBehind,
   type LoanDraft,
   type LoanFormState,
   type ShareDraft,
@@ -163,9 +164,22 @@ export function LoanForm({
       <MoneyField
         label="Monthly payment"
         name="monthly_payment_cents"
+        hint={
+          editing && draft.monthly_payment_cents === null && draft.apr_basis_points !== null
+            ? 'Worked out from the APR when you save.'
+            : undefined
+        }
         value={draft.monthly_payment_cents}
         onChange={set('monthly_payment_cents')}
       />
+      {editing && (
+        <PaymentFromBefore
+          changes={paymentLeftBehind(start.draft, draft)}
+          onWorkOut={() => {
+            set('monthly_payment_cents')(null)
+          }}
+        />
+      )}
       <TextField
         label="Term in months"
         name="term_months"
@@ -204,3 +218,33 @@ export function LoanForm({
     </Form>
   )
 }
+
+/**
+ * Said when the amount, APR or term changed and the monthly payment did not. It is not changed by
+ * itself, because it can be the lender's real figure.
+ */
+function PaymentFromBefore({
+  changes,
+  onWorkOut,
+}: {
+  changes: readonly string[]
+  onWorkOut: () => void
+}) {
+  if (changes.length === 0) return null
+  const what =
+    changes.length === 1
+      ? changes[0]
+      : `${changes.slice(0, -1).join(', ')} and ${changes.at(-1) ?? ''}`
+  return (
+    <div className="loan-stale" role="status">
+      <p>
+        This is still the monthly payment from before you changed the {what}. Keep it if it is the
+        lender’s figure, or work it out again from the new terms.
+      </p>
+      <button type="button" className="link-button" onClick={onWorkOut}>
+        Work out the monthly payment again
+      </button>
+    </div>
+  )
+}
+
