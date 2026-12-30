@@ -64,8 +64,10 @@ with this file, stop and ask. If a rule changes, change this file in the same PR
   once less than half a cent is left, since only whole cents can be paid.
 - A car's loan cost on a date counts the interest up to that date, paid or not.
 - Payments are due monthly from the first due date, on the same day of the month, or on the last day
-  of a shorter month. The last one is whatever is left. Payments above what was due count toward
-  the next ones. Once the last due date has passed, all that is left is overdue.
+  of a shorter month. The last one is whatever is left. Normal payments above what was due count
+  toward the next ones, but payments made for one car do not: paying off a sold car's share does not
+  pay the next months in advance. Nothing is ever due beyond the payoff amount. Once the last due
+  date has passed, all that is left is overdue.
 - These are estimates. The lender's statement is the final word, and the app says so.
 
 ## Dealer count

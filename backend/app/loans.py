@@ -73,24 +73,34 @@ def monthly_payment(principal_cents: int, apr_basis_points: int, term_months: in
 
 
 def apr_from_payment(principal_cents: int, monthly_payment_cents: int, term_months: int) -> int:
-    """The APR in basis points whose monthly payment is closest to the given one."""
-    if monthly_payment_cents * term_months < principal_cents:
-        raise ValueError("the payments do not even add up to the principal")
+    """The lowest APR in basis points whose monthly payment, in cents, is the given one.
+
+    When no APR gives exactly that payment, the one whose exact payment is closest.
+    """
 
     def payment(apr: int) -> Fraction:
         return _exact_monthly_payment(principal_cents, apr, term_months)
 
-    if payment(MAX_APR_BASIS_POINTS) < monthly_payment_cents:
+    # Rounded to the cent like the payment was: 1,000.00 over 3 months without interest is 333.33
+    # a month, and over 7 months 142.86, both at 0%.
+    def shown(apr: int) -> int:
+        return round_cents(payment(apr))
+
+    if shown(0) > monthly_payment_cents:
+        raise ValueError("the payments do not even add up to the principal")
+    if shown(MAX_APR_BASIS_POINTS) < monthly_payment_cents:
         raise ValueError("the payment means an APR above 1000%")
     # The payment grows with the APR. Find the lowest APR whose payment is at least the given one.
     low, high = 0, MAX_APR_BASIS_POINTS
     while low < high:
         middle = (low + high) // 2
-        if payment(middle) >= monthly_payment_cents:
+        if shown(middle) >= monthly_payment_cents:
             high = middle
         else:
             low = middle + 1
-    if low > 0 and monthly_payment_cents - payment(low - 1) <= payment(low) - monthly_payment_cents:
+    if shown(low) == monthly_payment_cents:
+        return low
+    if monthly_payment_cents - payment(low - 1) <= payment(low) - monthly_payment_cents:
         return low - 1
     return low
 
@@ -289,6 +299,15 @@ class Due:
     amount_cents: int
 
 
+def paid_toward_schedule(payments: Iterable[Payment], on: dt.date) -> int:
+    """Normal payments made up to the date.
+
+    Payments for one car do not count toward what is due: paying off a sold car's share does not
+    pay the next months of the loan in advance.
+    """
+    return sum(p.amount_cents for p in payments if p.car_id is None and p.date <= on)
+
+
 def overdue_cents(terms: Terms, payments: Sequence[Payment], on: dt.date) -> int:
     """What was due before the date and is still unpaid. After the last due date, all of it."""
     status = follow(terms, payments, on)
@@ -299,20 +318,22 @@ def overdue_cents(terms: Terms, payments: Sequence[Payment], on: dt.date) -> int
     if len(past) == len(dates):
         return status.payoff_cents
     due = len(past) * terms.monthly_payment_cents
-    return max(0, min(due - status.paid_cents, status.payoff_cents))
+    return max(0, min(due - paid_toward_schedule(payments, on), status.payoff_cents))
 
 
 def next_due(terms: Terms, payments: Sequence[Payment], on: dt.date) -> Due | None:
     """The next payment due on or after the date, and how much of it is still to pay.
 
-    Payments above what was due count toward the next payments, in order. The last payment is
-    whatever is left on its date. None when the loan is paid off or its last due date has passed.
+    Normal payments above what was due count toward the next payments, in order. Payments for one
+    car do not. Never more than the payoff amount, and the last payment is whatever is left on its
+    date. None when the loan is paid off or its last due date has passed.
     """
     known = [payment for payment in payments if payment.date <= on]
     status = follow(terms, known, on)
     if status.payoff_cents == 0:
         return None
     overdue = overdue_cents(terms, known, on)
+    paid = paid_toward_schedule(known, on)
     dates = due_dates(terms)
     for number, day in enumerate(dates, start=1):
         if day < on:
@@ -322,7 +343,7 @@ def next_due(terms: Terms, payments: Sequence[Payment], on: dt.date) -> Due | No
             amount = left
         else:
             due_so_far = number * terms.monthly_payment_cents
-            amount = min(terms.monthly_payment_cents, due_so_far - status.paid_cents, left)
+            amount = min(terms.monthly_payment_cents, due_so_far - paid, left)
         if amount > 0:
             return Due(day, amount)
     return None

@@ -82,6 +82,16 @@ def test_apr_from_payment(principal: int, payment: int, term: int, apr: int) -> 
     assert apr_from_payment(principal, payment, term) == apr
 
 
+@pytest.mark.parametrize(("principal", "term"), [(100_000, 3), (100_000, 7), (250_001, 36)])
+def test_apr_from_payment_without_interest(principal: int, term: int) -> None:
+    # 1,000.00 over 3 months is 333.33 a month, which adds up to 999.99: the payment was rounded
+    # down by a third of a cent, and that is still 0%. Over 7 months it is 142.857..., rounded up
+    # to 142.86, which is closer to the exact payment at 0.01%, but 0% gives it too.
+    payment = monthly_payment(principal, 0, term)
+
+    assert apr_from_payment(principal, payment, term) == 0
+
+
 def test_apr_from_payment_round_trips() -> None:
     rng = random.Random(15)
     for _ in range(200):
@@ -267,6 +277,41 @@ def test_extra_payment_counts_toward_the_next_ones() -> None:
     assert follow(loan, double, D(2026, 2, 1)).payments[0].parts[1].shown() == (6_200, 53_800, 0)
 
 
+def test_paying_off_one_car_keeps_the_monthly_schedule() -> None:
+    loan = terms(shares={1: 600_000, 2: 400_000}, payment=50_000)
+    payments = [Payment(D(2026, 2, 1), 50_000)]
+    # 1 Feb: 31 days of interest. Car 1, 6,000.00 x 0.0002 x 31 = 37.20. Car 2, 24.80.
+    #   The 500.00 is split 6,037.20 : 4,024.80, which is 300.00 : 200.00.
+    #   Car 1 has 6,000.00 - (300.00 - 37.20) = 5,737.20 left, car 2 has 3,824.80.
+    # 10 Feb: car 1 sells. 9 days x 5,737.20 x 0.0002 = 10.32696, so its payoff is 5,747.52696,
+    #   shown as 5,747.53.
+    assert follow(loan, payments, D(2026, 2, 10)).payoff_by_car()[1] == 574_753
+    payments.append(Payment(D(2026, 2, 10), 574_753, car_id=1))
+
+    # That payoff is not an advance on the loan's monthly payments: 500.00 is still due on 1 Mar.
+    assert next_due(loan, payments, D(2026, 2, 10)) == Due(D(2026, 3, 1), 50_000)
+    # Not paid by 5 Mar: 2 x 500.00 was due and 500.00 was paid, so 500.00 is overdue.
+    assert overdue_cents(loan, payments, D(2026, 3, 5)) == 50_000
+    assert next_due(loan, payments, D(2026, 3, 5)) == Due(D(2026, 4, 1), 50_000)
+    payments.append(Payment(D(2026, 3, 5), 50_000))
+    assert overdue_cents(loan, payments, D(2026, 3, 5)) == 0
+
+
+def test_nothing_is_due_beyond_the_payoff() -> None:
+    loan = terms()
+    # 1 Feb: the 300.00 due pays 62.00 interest and 238.00 principal, leaving 9,762.00. A payment
+    # for the car of 9,462.00 the same day leaves 300.00, and does not count toward what is due.
+    payments = [Payment(D(2026, 2, 1), 30_000), Payment(D(2026, 2, 1), 946_200, car_id=1)]
+    # 1 Mar: 28 days x 300.00 x 0.0002 = 1.68 interest, so the payoff of 301.68 is above the
+    # 300.00 due.
+    assert next_due(loan, payments, D(2026, 2, 2)) == Due(D(2026, 3, 1), 30_000)
+    # With 290.00 more paid for the car, 10.00 is left. 1 Mar: 28 days x 10.00 x 0.0002 = 0.056
+    # interest, so only the payoff of 10.056, shown as 10.06, is due.
+    payments.append(Payment(D(2026, 2, 1), 29_000, car_id=1))
+    assert next_due(loan, payments, D(2026, 2, 2)) == Due(D(2026, 3, 1), 1_006)
+    assert overdue_cents(loan, payments, D(2026, 3, 2)) == 1_006
+
+
 def test_zero_interest() -> None:
     loan = terms(shares={1: 120_000}, apr=0, payment=10_000, term=12, fees=2_500)
     payments = [Payment(add_months(FIRST_DUE, n), 10_000) for n in range(3)]
@@ -450,7 +495,10 @@ def test_parts_add_up_to_the_whole(seed: int) -> None:
             assert round_cents(share.loan_cost) == cash
     assert overdue_cents(loan, payments, on) <= status.payoff_cents
     due = next_due(loan, payments, on)
-    assert due is None or (due.date >= on and due.amount_cents > 0)
+    if due is not None:
+        assert due.date >= on
+        known = [payment for payment in payments if payment.date <= on]
+        assert 0 < due.amount_cents <= follow(loan, known, due.date).payoff_cents
 
 
 @pytest.mark.parametrize("seed", range(50))
