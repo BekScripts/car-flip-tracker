@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#1d4ed8" />
+  <!-- Smaller than the square and centered, so it stays whole when a phone crops the icon. -->
+  <g transform="translate(256 256) scale(0.8) translate(-256 -289)">
+    <path
+      fill="#fff"
+      d="M176 168h160c14 0 26 8 32 21l25 57c18 6 31 22 31 42v62c0 9-7 16-16 16h-12v14c0 11-9 20-20 20h-16c-11 0-20-9-20-20v-14H172v14c0 11-9 20-20 20h-16c-11 0-20-9-20-20v-14h-12c-9 0-16-7-16-16v-62c0-20 13-36 31-42l25-57c6-13 18-21 32-21z"
+    />
+    <path fill="#1d4ed8" d="M187 200h138c5 0 9 3 11 7l15 35H161l15-35c2-4 6-7 11-7z" />
+    <circle cx="142" cy="302" r="22" fill="#1d4ed8" />
+    <circle cx="370" cy="302" r="22" fill="#1d4ed8" />
+  </g>
+</svg>

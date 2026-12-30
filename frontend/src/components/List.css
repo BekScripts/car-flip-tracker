@@ -1,0 +1,75 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.list > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+
+.list-row--action {
+  cursor: pointer;
+}
+
+.list-row--action:active {
+  background: var(--border);
+}
+
+.list-row__main,
+.list-row__side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.list-row__main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.list-row__title {
+  font-weight: 600;
+}
+
+.list-row__subtitle {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.list-row__side {
+  flex: none;
+  max-width: 50%;
+  align-items: flex-end;
+  text-align: end;
+}
+
+.list-row__value {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) {
+  .list-row--action:hover {
+    background: var(--hover);
+  }
+}
