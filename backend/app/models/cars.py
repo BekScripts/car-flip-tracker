@@ -142,6 +142,11 @@ class Car(Base):
     def owned_by(cls, user_id: int) -> ColumnElement[bool]:
         return cls.user_id == user_id
 
+    @property
+    def stage_date(self) -> dt.date:
+        """When the car moved to its current stage: the date of the last change made."""
+        return max(self.stage_changes, key=lambda change: change.id).date
+
 
 class StageChange(Base):
     """One move of a car to a stage, on the date it happened."""
