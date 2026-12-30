@@ -4,10 +4,11 @@ import { deleteCar, fetchDeletion, type CarDetail, type Deletion } from '../../a
 import { describeError } from '../../api/client.ts'
 import { Button } from '../../components/Button.tsx'
 import { ConfirmDialog } from '../../components/ConfirmDialog.tsx'
+import { Sheet } from '../../components/Sheet.tsx'
 import { useToast } from '../../components/toast.ts'
 import { carName } from '../../domain/cars.ts'
 
-/** Delete the car, after a warning that says what goes with it. */
+/** Delete the car, after a warning that says what goes with it, or say why it cannot be. */
 export function DeleteCar({ car }: { car: CarDetail }) {
   const [, navigate] = useLocation()
   const showToast = useToast()
@@ -30,7 +31,25 @@ export function DeleteCar({ car }: { car: CarDetail }) {
       <Button variant="secondary" disabled={checking} onClick={() => void ask()}>
         Delete car
       </Button>
-      {deletion && (
+      {deletion?.refusal && (
+        <Sheet
+          title="This car cannot be deleted"
+          onClose={() => {
+            setDeletion(null)
+          }}
+        >
+          <p>{deletion.refusal}</p>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setDeletion(null)
+            }}
+          >
+            Close
+          </Button>
+        </Sheet>
+      )}
+      {deletion && !deletion.refusal && (
         <ConfirmDialog
           title="Delete this car?"
           confirmLabel="Delete car"
