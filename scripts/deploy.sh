@@ -15,8 +15,33 @@ fail() {
 fail_with_logs() {
   echo "--- Recent api logs ---" >&2
   docker compose logs --no-color --tail 50 api >&2 || true
+  if uses_tailscale; then
+    echo "--- Recent tailscale messages ---" >&2
+    tailscale_messages >&2
+  fi
   echo "-----------------------" >&2
   fail "$*"
+}
+
+# Tailscale logs a lot. These are the lines about starting and logging in.
+tailscale_messages() {
+  docker compose logs --no-color --tail 500 tailscale 2>&1 |
+    grep -E ' (start|boot): |backend error|Received error' | tail -n 15 || true
+}
+
+# Whether .env turns on docker-compose.tailscale.yml.
+uses_tailscale() {
+  # Not grep -q: it stops reading at the first match, and pipefail would count that as a failure.
+  docker compose config --services 2>/dev/null | grep -x tailscale >/dev/null
+}
+
+# The Tailscale machine's identity is kept in a volume that Docker Compose never creates or deletes.
+create_tailscale_volume() {
+  uses_tailscale || return 0
+  local project
+  project="$(docker compose config | sed -n 's/^name: //p')"
+  docker volume create "$project-tailscale-state" >/dev/null ||
+    fail "could not create the volume $project-tailscale-state."
 }
 
 check_docker() {
@@ -78,18 +103,71 @@ main() {
     fail "the checkout has commits that are not on GitHub. Nothing was deployed."
 
   docker compose build || fail "the build failed. The running version was not touched."
+  create_tailscale_volume
   back_up_before_update
   docker compose up -d --wait --wait-timeout "$wait_seconds" || fail_with_logs "the app did not start."
 
   local address
-  address="$(docker compose port web 80)" || fail_with_logs "web does not publish a port."
-  # Right after an update, nginx can need a few seconds to find the new api container.
-  curl --fail --silent --show-error --noproxy '*' --output /dev/null --max-time 10 \
-    --retry 5 --retry-delay 2 --retry-connrefused "http://$address/api/health" ||
-    fail_with_logs "http://$address/api/health is not healthy."
+  if address="$(docker compose port web 80 2>/dev/null)"; then
+    check_health_through_port "$address"
+    echo "Deployed $(git log -1 --format='%h %s')"
+    echo "Healthy at http://$address"
+  elif uses_tailscale; then
+    check_health_inside
+    echo "Deployed $(git log -1 --format='%h %s')"
+    echo "Healthy inside the stack, where Tailscale passes requests to it"
+    report_tailscale
+  else
+    fail_with_logs "web does not publish a port."
+  fi
+}
 
-  echo "Deployed $(git log -1 --format='%h %s')"
-  echo "Healthy at http://$address"
+# Right after an update, nginx can need a few seconds to find the new api container.
+check_health_through_port() {
+  curl --fail --silent --show-error --noproxy '*' --output /dev/null --max-time 10 \
+    --retry 5 --retry-delay 2 --retry-connrefused "http://$1/api/health" ||
+    fail_with_logs "http://$1/api/health is not healthy."
+}
+
+# Without a port on the server, ask from the tailscale container, the way Tailscale reaches nginx.
+check_health_inside() {
+  local attempt
+  for attempt in 1 2 3 4 5 6; do
+    docker compose exec -T tailscale wget -q -T 10 -O /dev/null http://127.0.0.1/api/health \
+      </dev/null 2>/dev/null && return 0
+    [ "$attempt" -eq 6 ] || sleep 2
+  done
+  fail_with_logs "the app is not healthy: http://127.0.0.1/api/health in the tailscale container failed."
+}
+
+# Say whether the app's Tailscale machine is on the tailnet. Being off it is a warning, because the
+# app itself is fine and Tailscale keeps trying to connect.
+report_tailscale() {
+  local status state="" name attempt
+  for attempt in $(seq 10); do
+    status="$(docker compose exec -T tailscale tailscale status --json --peers=false </dev/null)" ||
+      status=""
+    state="$(sed -n 's/^  "BackendState": "\(.*\)",$/\1/p' <<<"$status")"
+    case "$state" in Running | NeedsLogin | NeedsMachineAuth | Stopped) break ;; esac
+    [ "$attempt" -eq 10 ] || sleep 2
+  done
+  name="$(sed -n 's/^    "DNSName": "\(.*\)\.",$/\1/p' <<<"$status" | head -n 1)"
+
+  if [ "$state" = Running ] && grep -q '^    "Online": true' <<<"$status"; then
+    echo "Tailscale machine connected: https://$name"
+    return 0
+  fi
+  {
+    echo "Warning: the app's Tailscale machine is not connected (state: ${state:-unknown})."
+    echo "The app is running, but cannot be reached until it is."
+    if [ "$state" = NeedsLogin ]; then
+      echo "It has not joined the tailnet. Set TS_AUTHKEY in .env to a new auth key and run"
+      echo "scripts/deploy.sh again. See docs/server-setup.md."
+    fi
+    echo "--- Recent tailscale messages ---"
+    tailscale_messages
+    echo "-----------------------"
+  } >&2
 }
 
 main

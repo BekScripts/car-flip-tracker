@@ -1,0 +1,72 @@
+# Only on the server: the app joins the tailnet as its own machine, at
+# https://<TS_HOSTNAME>.<tailnet>.ts.net, and publishes no port on the server.
+# Turn it on with COMPOSE_FILE=docker-compose.yml:docker-compose.tailscale.yml in .env.
+# See docs/server-setup.md.
+
+# The same log limits as the other containers.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-locked-down: &locked-down
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  read_only: true
+
+services:
+  # Holds the network that tailscale and web share, so Tailscale reaches nginx on
+  # http://127.0.0.1:80, the only kind of address it passes requests to. It only waits, so it never
+  # has to be recreated, and recreating or restarting tailscale or web leaves the other one working.
+  network:
+    image: tailscale/tailscale:v1.106.6
+    restart: unless-stopped
+    logging: *logging
+    <<: *locked-down
+    init: true
+    entrypoint: ["sleep", "infinity"]
+
+  tailscale:
+    image: tailscale/tailscale:v1.106.6
+    restart: unless-stopped
+    logging: *logging
+    <<: *locked-down
+    network_mode: service:network
+    entrypoint: ["/bin/sh", "/config/start.sh"]
+    environment:
+      TS_HOSTNAME: ${TS_HOSTNAME:?TS_HOSTNAME is not set. See docs/server-setup.md.}
+      # Only used on the first start, when the machine joins the tailnet.
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_AUTH_ONCE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      # Tailscale runs as a program instead of changing the server's network, so it needs no extra
+      # permissions.
+      TS_USERSPACE: "true"
+      # HTTPS on 443, passed to nginx. Funnel stays off.
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./tailscale:/config:ro
+    tmpfs:
+      - /tmp
+      - /var/run/tailscale
+    healthcheck:
+      # Tailscale is running, or waits to start again after an error. Being logged out or offline is
+      # reported by scripts/deploy.sh instead.
+      test: ["CMD-SHELL", "test -e /tmp/waiting || tailscale status --json --peers=false >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  web:
+    network_mode: service:network
+    ports: !reset []
+
+volumes:
+  # The machine's identity, so restarts and deploys keep the same machine and address. External, so
+  # that Docker Compose never deletes it, not even with `down --volumes`. scripts/deploy.sh creates it.
+  tailscale-state:
+    external: true
+    name: ${COMPOSE_PROJECT_NAME:-car-flip-tracker}-tailscale-state

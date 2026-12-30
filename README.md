@@ -9,6 +9,8 @@ development setup (see Develop).
 - `backend/`: FastAPI, SQLAlchemy 2, Alembic
 - `frontend/`: React, TypeScript, Vite, wouter for routing
 - `docker-compose.yml`: `db` (Postgres), `api`, and `web` (nginx, serves the frontend and proxies `/api`)
+- `docker-compose.tailscale.yml` and `tailscale/`: only on the server, give the app its own Tailscale
+  machine and HTTPS address, with no port open on the server
 
 ## Setup
 
@@ -63,8 +65,10 @@ an email within 15 minutes, logging in with it is blocked until the 15 minutes h
 ### Access from other devices
 
 The app listens on 127.0.0.1 only, so other devices cannot reach it directly. To install it on the
-home server and use it from your phone, follow [docs/server-setup.md](docs/server-setup.md). It also
-sets up the nightly encrypted backups and explains how to restore one.
+home server and use it from your phone, follow [docs/server-setup.md](docs/server-setup.md). There
+the app joins your [Tailscale](https://tailscale.com) network as its own machine, with its own HTTPS
+address, and opens no port on the server. The guide also sets up the nightly encrypted backups and
+explains how to restore one.
 
 ### Add to the home screen
 
