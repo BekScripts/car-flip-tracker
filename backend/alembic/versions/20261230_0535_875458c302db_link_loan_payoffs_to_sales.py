@@ -19,6 +19,10 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     op.add_column("loan_payments", sa.Column("sale_stage_change_id", sa.Integer(), nullable=True))
+    op.add_column(
+        "loan_payments",
+        sa.Column("changed_by_owner", sa.Boolean(), server_default=sa.false(), nullable=False),
+    )
     op.create_index(
         op.f("ix_loan_payments_sale_stage_change_id"),
         "loan_payments",
@@ -50,4 +54,5 @@ def downgrade() -> None:
         type_="foreignkey",
     )
     op.drop_index(op.f("ix_loan_payments_sale_stage_change_id"), table_name="loan_payments")
+    op.drop_column("loan_payments", "changed_by_owner")
     op.drop_column("loan_payments", "sale_stage_change_id")

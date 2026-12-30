@@ -381,6 +381,17 @@ def test_a_new_sale_date_moves_the_payoff_at_that_dates_amount(
     assert response.status_code == 200
     # May 1 is 28 days after Apr 3.
     assert payments(db)[-1] == (D(2026, 5, 1), 400_000 + 2_240, car.id, True)
+    assert response.json()["moved_payoffs"] == [
+        {
+            "loan_id": loan.id,
+            "lender": "Westlake Floor Plan",
+            "old_date": "2026-06-01",
+            "old_amount_cents": 404_720,
+            "new_date": "2026-05-01",
+            "new_amount_cents": 402_240,
+        }
+    ]
+    assert (response.json()["deleted_payoffs"], response.json()["kept_payoffs"]) == ([], [])
     after = results(client, car)
     assert after["cash_left_cents"] == 1_250_000 - 402_240
     assert payoffs(client, car)["payoffs"] == []
@@ -391,11 +402,17 @@ def test_other_sale_changes_leave_the_payoff(client: TestClient, owner: User, db
     make_loan(db, owner, {car: 500_000}, fees_cents=0)
     sell(client, car, sale_date="2026-06-01")
 
-    client.patch(
+    response = client.patch(
         f"/api/cars/{car.id}/sale", json={"sale_price_cents": 1_300_000, "buyer_name": "Sam"}
     )
 
     assert payments(db) == [(D(2026, 6, 1), 509_000, car.id, True)]
+    changed = response.json()
+    assert (changed["moved_payoffs"], changed["deleted_payoffs"], changed["kept_payoffs"]) == (
+        [],
+        [],
+        [],
+    )
 
 
 def test_a_payoff_no_longer_needed_on_the_new_date_is_deleted(
@@ -407,9 +424,120 @@ def test_a_payoff_no_longer_needed_on_the_new_date_is_deleted(
     # The owner had paid it off on Jun 1 already, and records that now.
     make_loan_payment(db, loan, date=D(2026, 6, 1), amount_cents=509_000, car_id=car.id)
 
-    client.patch(f"/api/cars/{car.id}/sale", json={"sale_date": "2026-06-05"})
+    response = client.patch(f"/api/cars/{car.id}/sale", json={"sale_date": "2026-06-05"})
 
     assert payments(db) == [(D(2026, 6, 1), 509_000, car.id, False)]
+    # Mar 3 to Jun 10 is 99 days at 100 cents a day.
+    assert response.json()["deleted_payoffs"] == [
+        {
+            "loan_id": loan.id,
+            "lender": "Westlake Floor Plan",
+            "date": "2026-06-10",
+            "amount_cents": 509_900,
+        }
+    ]
+    assert response.json()["moved_payoffs"] == []
+
+
+def test_a_payoff_the_owner_changed_keeps_its_date_and_amount(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = make_car(db, owner, Stage.LISTED)
+    westlake = make_loan(db, owner, {car: 500_000}, fees_cents=0)
+    union = make_loan(
+        db, owner, {car: 150_000}, lender="Credit Union", apr_basis_points=0, fees_cents=0
+    )
+    sell(client, car, sale_date="2026-06-01")
+    by_loan = {
+        p["loan_id"]: p
+        for loan in (westlake, union)
+        for p in client.get(f"/api/loans/{loan.id}").json()["payments"]
+    }
+    # The lender's statement says 5,123.45 on Jun 4.
+    response = client.patch(
+        f"/api/loan-payments/{by_loan[westlake.id]['id']}",
+        json={"date": "2026-06-04", "amount_cents": 512_345},
+    )
+    assert response.status_code == 200
+
+    changed = client.patch(f"/api/cars/{car.id}/sale", json={"sale_date": "2026-06-02"}).json()
+
+    assert changed["kept_payoffs"] == [
+        {
+            "loan_id": westlake.id,
+            "lender": "Westlake Floor Plan",
+            "date": "2026-06-04",
+            "amount_cents": 512_345,
+        }
+    ]
+    # The other loan's payoff, not changed by the owner, moves.
+    assert changed["moved_payoffs"] == [
+        {
+            "loan_id": union.id,
+            "lender": "Credit Union",
+            "old_date": "2026-06-01",
+            "old_amount_cents": 150_000,
+            "new_date": "2026-06-02",
+            "new_amount_cents": 150_000,
+        }
+    ]
+    assert payments(db) == [
+        (D(2026, 6, 2), 150_000, car.id, True),
+        (D(2026, 6, 4), 512_345, car.id, True),
+    ]
+
+    # Undoing the sale still deletes it, and says so.
+    undone = client.delete(f"/api/cars/{car.id}/sale").json()
+    assert {p["amount_cents"] for p in undone["deleted_payoffs"]} == {512_345, 150_000}
+    assert payments(db) == []
+
+
+def test_changing_only_the_notes_of_a_payoff_lets_it_move(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = make_car(db, owner, Stage.LISTED)
+    loan = make_loan(db, owner, {car: 500_000}, fees_cents=0)
+    sell(client, car, sale_date="2026-06-01")
+    [payment] = client.get(f"/api/loans/{loan.id}").json()["payments"]
+    client.patch(f"/api/loan-payments/{payment['id']}", json={"notes": "Wired to Westlake"})
+    # The same date and amount as before is no change either.
+    client.patch(
+        f"/api/loan-payments/{payment['id']}", json={"date": "2026-06-01", "amount_cents": 509_000}
+    )
+
+    changed = client.patch(f"/api/cars/{car.id}/sale", json={"sale_date": "2026-06-02"}).json()
+
+    assert [p["new_amount_cents"] for p in changed["moved_payoffs"]] == [509_100]
+    assert changed["kept_payoffs"] == []
+    [moved] = client.get(f"/api/loans/{loan.id}").json()["payments"]
+    assert (moved["date"], moved["notes"], moved["with_sale"]) == (
+        "2026-06-02",
+        "Wired to Westlake",
+        True,
+    )
+
+
+def test_a_moved_payoff_comes_after_the_payments_already_on_its_day(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = make_car(db, owner, Stage.LISTED)
+    other = make_car(db, owner, Stage.REPAIR)
+    loan = make_loan(db, owner, {car: 500_000, other: 500_000})
+    sell(client, car, sale_date="2026-06-01")
+    # Recorded after the sale, for the day the sale is then moved to.
+    make_loan_payment(db, loan, date=D(2026, 5, 1), amount_cents=100_000)
+
+    changed = client.patch(f"/api/cars/{car.id}/sale", json={"sale_date": "2026-05-01"}).json()
+
+    # The payoff was worked out after the normal payment, so it pays the share off.
+    assert payoffs(client, car)["payoffs"] == []
+    [moved] = changed["moved_payoffs"]
+    assert moved["new_amount_cents"] < 505_900
+    order = [
+        (p["date"], p["car_id"]) for p in client.get(f"/api/loans/{loan.id}").json()["payments"]
+    ]
+    # Newest first: on May 1, the payoff comes after the normal payment.
+    assert order == [("2026-05-01", car.id), ("2026-05-01", None)]
 
 
 def test_a_new_sale_date_the_payoff_cannot_have_is_refused(

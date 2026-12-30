@@ -71,6 +71,38 @@ class UndoneSale(CarDetailResponse):
     deleted_payoffs: list[Payoff]
 
 
+class DatedPayoff(Payoff):
+    date: dt.date
+
+
+class MovedPayoff(BaseModel):
+    loan_id: int
+    lender: str
+    old_date: dt.date
+    old_amount_cents: int
+    new_date: dt.date
+    new_amount_cents: int
+
+
+class UpdatedSale(CarDetailResponse):
+    """What happened to the payoffs recorded with the sale. All empty unless the date changed."""
+
+    moved_payoffs: list[MovedPayoff]
+    # No longer needed on the new date, because other payments paid the share off.
+    deleted_payoffs: list[DatedPayoff]
+    # Left as they are, because the owner changed their date or amount.
+    kept_payoffs: list[DatedPayoff]
+
+
+def dated(payment: LoanPayment) -> DatedPayoff:
+    return DatedPayoff(
+        loan_id=payment.loan_id,
+        lender=payment.loan.lender,
+        date=payment.date,
+        amount_cents=payment.amount_cents,
+    )
+
+
 def payoffs_on(
     loans: Sequence[Loan], car_id: int, on: dt.date, leave_out: Collection[int] = ()
 ) -> list[tuple[Loan, int]]:
@@ -183,24 +215,28 @@ def record_sale(
 
 
 @router.patch("/{car_id}/sale")
-def update_sale(
-    car_id: int, body: SaleUpdate, session: CurrentSession, db: Db
-) -> CarDetailResponse:
+def update_sale(car_id: int, body: SaleUpdate, session: CurrentSession, db: Db) -> UpdatedSale:
     """Change the price, date or buyer. A new date moves the change to sold along with it.
 
     It also moves the payoffs recorded with the sale to the new date, at the payoff amount of that
-    date. A payoff that is no longer needed there, because other payments paid the share off,
-    is deleted.
+    date, after the payments already on that day. A payoff that is no longer needed there, because
+    other payments paid the share off, is deleted. One whose date or amount the owner changed
+    stays as it is. The answer lists all three.
     """
     car = sold_car(db, car_id, session.user_id)
     change = sale_change(car)
-    moved = payoff_payments(db, change)
+    linked = payoff_payments(db, change)
     old_date = car.sale_date
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(car, field, value)
     refuse(cars.field_problems(car))
     change.date = car.sale_date
-    if moved and car.sale_date != old_date:
+    moved: list[MovedPayoff] = []
+    deleted: list[DatedPayoff] = []
+    kept: list[DatedPayoff] = []
+    if car.sale_date != old_date:
+        kept = [dated(payment) for payment in linked if payment.changed_by_owner]
+        to_move = [payment for payment in linked if not payment.changed_by_owner]
         with db.no_autoflush:
             amounts = {
                 loan.id: cents
@@ -208,18 +244,44 @@ def update_sale(
                     loans_of_cars(db, [car.id]),
                     car.id,
                     change.date,
-                    leave_out={payment.id for payment in moved},
+                    leave_out={payment.id for payment in to_move},
                 )
             }
-        check_payoff_date([payment.loan for payment in moved], change.date)
-        for payment in moved:
-            if payment.loan_id in amounts:
-                payment.date, payment.amount_cents = change.date, amounts[payment.loan_id]
-            else:
-                db.delete(payment)
+        check_payoff_date([payment.loan for payment in to_move], change.date)
+        for payment in to_move:
+            db.delete(payment)
+            if payment.loan_id not in amounts:
+                deleted.append(dated(payment))
+                continue
+            # A new row, so it comes after the payments already on its new day, as it did when it
+            # was first recorded. That is what its amount was worked out for.
+            payment.loan.payments.append(
+                LoanPayment(
+                    date=change.date,
+                    amount_cents=amounts[payment.loan_id],
+                    car_id=car.id,
+                    notes=payment.notes,
+                    sale_stage_change=change,
+                )
+            )
+            moved.append(
+                MovedPayoff(
+                    loan_id=payment.loan_id,
+                    lender=payment.loan.lender,
+                    old_date=payment.date,
+                    old_amount_cents=payment.amount_cents,
+                    new_date=change.date,
+                    new_amount_cents=amounts[payment.loan_id],
+                )
+            )
     commit(db)
     db.refresh(car, ["stage_changes"])
-    return CarDetailResponse.model_validate(car)
+    return UpdatedSale(
+        **CarDetailResponse.model_validate(car).model_dump(),
+        moved_payoffs=moved,
+        deleted_payoffs=deleted,
+        kept_payoffs=kept,
+    )
 
 
 @router.delete("/{car_id}/sale")

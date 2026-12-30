@@ -621,6 +621,12 @@ def update_payment(
         payment.car_id
     ):
         refuse({"car_id": "Paid off this car's share when it sold, so it stays with this car"})
+    # The owner's figure for a payoff made with a sale, such as the lender's, is the final word.
+    if payment.sale_stage_change_id is not None and any(
+        field in changes and changes[field] != getattr(payment, field)
+        for field in ("date", "amount_cents")
+    ):
+        payment.changed_by_owner = True
     for field, value in changes.items():
         setattr(payment, field, value)
     db.commit()
