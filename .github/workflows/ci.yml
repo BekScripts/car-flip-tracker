@@ -98,6 +98,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # The test clones this checkout, which a shallow one does not allow.
+      # deploy.sh needs Docker 29.0.0 or newer with Tailscale, as the server does, and the test
+      # restarts Docker as after a reboot. See docs/server-setup.md.
+      - name: Install Docker 29
+        env:
+          DOCKER_VERSION: "5:29.10.2-1~ubuntu.24.04~noble"
+          # Docker's release key, from https://docs.docker.com/engine/install/ubuntu/
+          DOCKER_KEY: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88
+        run: |
+          echo "Before: Docker $(docker version --format '{{.Server.Version}}')"
+          dpkg-query --show --showformat '${Package} ${Version}\n' | grep -E 'docker|moby|containerd' || true
+          curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o "$RUNNER_TEMP/docker.asc"
+          gpg --show-keys --with-colons "$RUNNER_TEMP/docker.asc" | grep -qx "fpr:::::::::$DOCKER_KEY:"
+          sudo install -D -m 0644 "$RUNNER_TEMP/docker.asc" /etc/apt/keyrings/docker-ci.asc
+          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker-ci.asc] https://download.docker.com/linux/ubuntu noble stable" |
+            sudo tee /etc/apt/sources.list.d/docker-ci.list
+          sudo apt-get update
+          sudo apt-get install -y --allow-downgrades "docker-ce=$DOCKER_VERSION" "docker-ce-cli=$DOCKER_VERSION"
+          echo "After: Docker $(docker version --format '{{.Server.Version}}')"
+          docker compose version
       - run: scripts/test-tailscale.sh
 
   backup:
