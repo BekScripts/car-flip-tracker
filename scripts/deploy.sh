@@ -48,6 +48,18 @@ check_checkout() {
 $changes"
 }
 
+# The new api runs the migrations as it starts, so back up first. Not needed on the first install.
+back_up_before_update() {
+  [ -n "$(docker compose ps --all --quiet api)" ] || return 0
+  if [ ! -f backup.env ]; then
+    echo "Warning: backups are not set up, so none was taken before this update." >&2
+    echo "See \"Backups\" in docs/server-setup.md." >&2
+    return 0
+  fi
+  docker compose up -d --wait db || fail "the database did not start."
+  scripts/backup.sh before-update || fail "the backup failed, so the new version was not started."
+}
+
 # Everything runs inside main, so bash has read the whole file before git pull can replace it.
 main() {
   cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -66,6 +78,7 @@ main() {
     fail "the checkout has commits that are not on GitHub. Nothing was deployed."
 
   docker compose build || fail "the build failed. The running version was not touched."
+  back_up_before_update
   docker compose up -d --wait --wait-timeout "$wait_seconds" || fail_with_logs "the app did not start."
 
   local address

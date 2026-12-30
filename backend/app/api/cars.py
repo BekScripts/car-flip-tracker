@@ -209,16 +209,18 @@ def refuse(problems: dict[str, str]) -> None:
         )
 
 
-def commit(db: Session) -> None:
+VIN_IN_USE = "Another car that is not sold or lost has this VIN."
+
+
+def commit(db: Session, vin_in_use: str = VIN_IN_USE) -> None:
+    """Save, with vin_in_use as the message when another car in progress has the same VIN."""
     try:
         db.commit()
     except IntegrityError as exc:
         db.rollback()
         constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
         if constraint == "uq_cars_user_id_vin":
-            raise HTTPException(
-                status.HTTP_409_CONFLICT, "Another car that is not sold or lost has this VIN."
-            ) from None
+            raise HTTPException(status.HTTP_409_CONFLICT, vin_in_use) from None
         raise
 
 

@@ -5,6 +5,7 @@
 - One issue, one agent, one branch (`issue-<number>`), one worktree, one PR.
 - Claude in the "Business Record Keeper" project reviews every PR. The owner merges. Merging closes
   the issue, which unblocks the issues that were waiting for it.
+- The README intro says what the app is, not what is built so far. Do not add features to it.
 
 ## Commands
 
