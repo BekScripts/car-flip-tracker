@@ -22,10 +22,10 @@
   min-height: 3rem;
   min-width: 0;
   width: 100%;
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius);
-  background: var(--card);
-  color: var(--fg);
+  border: 1px solid var(--control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
   padding: 0 1rem;
   font: inherit;
   font-size: max(1rem, 16px);
@@ -47,7 +47,7 @@
 }
 
 .field :is(input, select, textarea)[aria-invalid='true'] {
-  border: 2px solid var(--error);
+  border: 2px solid var(--loss);
 }
 
 .field__error,
@@ -57,7 +57,7 @@
 }
 
 .field__error {
-  color: var(--error);
+  color: var(--loss);
   font-weight: 600;
 }
 
@@ -78,7 +78,7 @@
   width: 1.5rem;
   height: 1.5rem;
   margin: 0;
-  accent-color: var(--accent-fill);
+  accent-color: var(--accent);
 }
 
 .amount {

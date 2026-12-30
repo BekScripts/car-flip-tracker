@@ -1,40 +1,41 @@
+/* The stage's name says it. The mark at the start and the tint only repeat it. */
 .stage-badge {
-  --hue: 215;
-  --chroma: 0.06;
+  --stage-color: var(--control);
   display: inline-block;
   padding: 0.125rem 0.625rem;
-  border-radius: 1rem;
-  background: light-dark(oklch(94% var(--chroma) var(--hue)), oklch(34% var(--chroma) var(--hue)));
-  color: light-dark(oklch(36% 0.1 var(--hue)), oklch(93% 0.05 var(--hue)));
+  border-inline-start: 3px solid var(--stage-color);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--stage-color) 14%, var(--surface));
+  color: var(--text);
   font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .stage-badge--bidding {
-  --hue: 300;
+  --stage-color: var(--stage-bidding);
 }
 
 .stage-badge--bought {
-  --hue: 255;
+  --stage-color: var(--stage-bought);
 }
 
 .stage-badge--shipping {
-  --hue: 200;
+  --stage-color: var(--stage-shipping);
 }
 
 .stage-badge--repair {
-  --hue: 60;
+  --stage-color: var(--stage-repair);
 }
 
 .stage-badge--listed {
-  --hue: 100;
+  --stage-color: var(--stage-listed);
 }
 
 .stage-badge--sold {
-  --hue: 150;
+  --stage-color: var(--stage-sold);
 }
 
 .stage-badge--lost {
-  --chroma: 0;
+  --stage-color: var(--stage-lost);
 }

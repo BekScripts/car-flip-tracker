@@ -8,9 +8,9 @@
   padding: 0 max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom))
     max(1rem, env(safe-area-inset-left));
   border: none;
-  border-radius: 1rem 1rem 0 0;
+  border-radius: var(--radius) var(--radius) 0 0;
   background: var(--bg);
-  color: var(--fg);
+  color: var(--text);
   overflow-y: auto;
   overscroll-behavior: contain;
   /* A field that gets the focus scrolls into view below the header, with its label. */
@@ -18,7 +18,7 @@
 }
 
 .sheet::backdrop {
-  background: rgb(0 0 0 / 0.5);
+  background: var(--scrim);
 }
 
 /* The page behind an open sheet stays where it is. */
@@ -50,7 +50,7 @@ html:has(dialog[open]) {
   width: 2.75rem;
   height: 2.75rem;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--radius-control);
   background: none;
   color: var(--muted);
   font: inherit;
@@ -74,7 +74,7 @@ html:has(dialog[open]) {
     height: fit-content;
     margin: auto;
     padding: 0 1.5rem 1.5rem;
-    border-radius: 1rem;
+    border-radius: var(--radius);
   }
 }
 

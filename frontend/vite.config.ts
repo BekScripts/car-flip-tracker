@@ -14,5 +14,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: './src/testing-setup.ts',
+    // Stylesheets imported as text, for the tests that read them. Other CSS stays left out.
+    css: { include: [/\.css\?raw$/] },
   },
 })

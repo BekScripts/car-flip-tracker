@@ -27,7 +27,7 @@
   grid-column: 1 / -1;
   height: 0.5rem;
   border-radius: 0.25rem;
-  background: var(--border);
+  background: var(--raised);
   overflow: hidden;
 }
 
@@ -35,5 +35,5 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--accent-fill);
+  background: var(--accent);
 }

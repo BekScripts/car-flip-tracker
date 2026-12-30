@@ -20,19 +20,19 @@
   flex: none;
   min-height: 2.75rem;
   padding: 0 1rem;
-  border: 1px solid var(--control-border);
-  border-radius: 1.5rem;
-  background: var(--card);
-  color: var(--fg);
+  border: 1px solid var(--control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
 .chip[aria-pressed='true'] {
-  border-color: var(--accent-fill);
-  background: var(--accent-fill);
-  color: #fff;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .chip[aria-pressed='true'] .count {
@@ -108,30 +108,30 @@
   inset-inline-start: calc(0.5rem - 1px);
   bottom: calc(50% + 0.5rem);
   height: 1.25rem;
-  border-inline-start: 2px solid var(--border);
+  border-inline-start: 2px solid var(--hairline);
 }
 
 .tracker__mark {
   flex: none;
   width: 1rem;
   height: 1rem;
-  border: 2px solid var(--control-border);
+  border: 2px solid var(--control);
   border-radius: 50%;
-  background: var(--card);
+  background: var(--surface);
 }
 
 .tracker__step--done .tracker__mark {
-  border-color: var(--accent-fill);
-  background: var(--accent-fill);
+  border-color: var(--accent);
+  background: var(--accent);
 }
 
 .tracker__step--current {
-  color: var(--fg);
+  color: var(--text);
   font-weight: 700;
 }
 
 .tracker__step--current .tracker__mark {
-  border: 4px solid var(--accent-fill);
+  border: 4px solid var(--accent);
 }
 
 .tracker__date {
@@ -144,7 +144,7 @@
   min-height: 2.75rem;
   display: flex;
   align-items: center;
-  color: var(--accent);
+  color: var(--accent-text);
   cursor: pointer;
 }
 
@@ -162,9 +162,9 @@
 }
 
 .result-headline .profit {
-  font-size: 2.25rem;
+  font-size: var(--font-size-hero);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -187,19 +187,19 @@
 }
 
 .expense-added {
-  color: var(--ok);
+  color: var(--profit);
   font-weight: 600;
 }
 
 .refund {
-  color: var(--ok);
+  color: var(--profit);
 }
 
 .refund-tag {
   padding: 0.125rem 0.625rem;
   border: 1px solid currentcolor;
-  border-radius: 1rem;
-  color: var(--ok);
+  border-radius: var(--radius-control);
+  color: var(--profit);
   font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
@@ -214,9 +214,9 @@
 .sale-warning {
   margin: 0;
   padding: 0.75rem 1rem;
-  border: 2px solid var(--error);
+  border: 2px solid var(--loss);
   border-radius: var(--radius);
-  background: var(--error-bg);
-  color: var(--fg);
+  background: var(--loss-bg);
+  color: var(--text);
   font-weight: 600;
 }
