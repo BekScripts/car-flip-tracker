@@ -75,6 +75,23 @@ TS_HOSTNAME=cft-test-$$
 ENV
 chmod 600 .env
 
+echo "== An older Docker is refused before anything is changed"
+# Docker 28.5.2 as far as deploy.sh can tell: only "docker version" answers differently.
+mkdir "$tmp/old-docker"
+cat >"$tmp/old-docker/docker" <<SH
+#!/bin/sh
+if [ "\$1" = version ]; then echo 28.5.2; exit 0; fi
+exec "$(command -v docker)" "\$@"
+SH
+chmod +x "$tmp/old-docker/docker"
+if PATH="$tmp/old-docker:$PATH" scripts/deploy.sh >"$tmp/output" 2>&1; then
+  fail "deploy.sh should have refused Docker 28.5.2"
+fi
+grep -qF "Docker is 28.5.2. With Tailscale it must be 29.0.0 or newer" "$tmp/output" ||
+  fail "expected the Docker version message: $(cat "$tmp/output")"
+[ -z "$(docker compose ps --all --quiet)" ] || fail "deploy.sh started containers"
+pass "deploy refuses Docker 28.5.2, and starts nothing"
+
 echo "== First install, without an auth key"
 scripts/deploy.sh 2>&1 | tee "$tmp/output"
 grep -qF "Healthy inside the stack" "$tmp/output" || fail "the deploy did not check the app"

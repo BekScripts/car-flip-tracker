@@ -45,12 +45,12 @@ Being in the `docker` group is as powerful as being root, so only add your own u
 in, then check the versions:
 
 ```sh
-docker version --format '{{.Server.Version}}'   # must be 28.0.0 or newer
+docker version --format '{{.Server.Version}}'   # must be 29.0.0 or newer
 docker compose version                          # must be 2.24.4 or newer
 ```
 
-Before 28.0.0, other devices on the home network could reach ports that Docker publishes on
-127.0.0.1 only ([docs](https://docs.docker.com/engine/network/port-publishing/)).
+Before 29.0.0, Docker could start `web` too early after a reboot and then give up on it, so the app
+stayed down until the next deploy, which is why `scripts/deploy.sh` refuses an older Docker.
 
 ## 2. Set up Tailscale
 

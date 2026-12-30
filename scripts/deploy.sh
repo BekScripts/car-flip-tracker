@@ -4,6 +4,9 @@
 set -euo pipefail
 
 min_compose="2.24.4"
+# With Tailscale, web shares the network of another container. Older Docker can start web first
+# after a reboot and then never start it again. See docs/server-setup.md.
+min_docker_tailscale="29.0.0"
 # How long the app may take to become healthy.
 wait_seconds="${DEPLOY_WAIT_SECONDS:-180}"
 
@@ -44,17 +47,39 @@ create_tailscale_volume() {
     fail "could not create the volume $project-tailscale-state."
 }
 
+# Print a version without its "v" or anything after "-" or "+": v2.24.4-desktop.1 is 2.24.4.
+plain_version() {
+  local version="${1#v}"
+  echo "${version%%[-+]*}"
+}
+
+# at_least <minimum> <version>: whether the version is the minimum or newer.
+at_least() {
+  [ "$(printf '%s\n' "$1" "$2" | sort -V | sed -n 1p)" = "$1" ]
+}
+
 check_docker() {
   command -v docker >/dev/null || fail "Docker is not installed."
   local version
   version="$(docker compose version --short 2>/dev/null)" ||
     fail "Docker Compose is not installed. It must be $min_compose or newer."
-  version="${version#v}"
-  version="${version%%[-+]*}"
-  [ "$(printf '%s\n' "$min_compose" "$version" | sort -V | sed -n 1p)" = "$min_compose" ] ||
+  version="$(plain_version "$version")"
+  at_least "$min_compose" "$version" ||
     fail "Docker Compose is $version. It must be $min_compose or newer."
   docker info >/dev/null 2>&1 ||
     fail "cannot talk to Docker. Check that it is running and that your user is in the docker group."
+}
+
+# Checked before anything is changed, so an older Docker leaves the running version as it was.
+check_docker_for_tailscale() {
+  uses_tailscale || return 0
+  local version
+  version="$(docker version --format '{{.Server.Version}}' 2>/dev/null)" ||
+    fail "could not read the version of the Docker server."
+  version="$(plain_version "$version")"
+  at_least "$min_docker_tailscale" "$version" || fail "Docker is $version. With Tailscale it \
+must be $min_docker_tailscale or newer, or the app may not start again after a reboot. Update \
+Docker, then run scripts/deploy.sh again. See docs/server-setup.md. Nothing was changed."
 }
 
 check_env_file() {
@@ -91,6 +116,7 @@ main() {
   check_docker
   command -v curl >/dev/null || fail "curl is not installed."
   check_env_file
+  check_docker_for_tailscale
   check_checkout
 
   local before after
