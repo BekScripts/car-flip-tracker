@@ -9,9 +9,16 @@ from sqlalchemy.orm import Session
 
 from app.cars import WORKING_STAGES
 from app.dates import today
-from app.models import PURCHASED_STAGES, Car, Expense, Stage, StageChange, User
+from app.models import PURCHASED_STAGES, Car, Expense, LoanShare, Stage, StageChange, User
 from tests.conftest import field_errors
-from tests.factories import PURCHASE_DATE, SALE_DATE, make_car, make_expense, make_user
+from tests.factories import (
+    PURCHASE_DATE,
+    SALE_DATE,
+    make_car,
+    make_expense,
+    make_loan,
+    make_user,
+)
 
 VIN = "1HGCM82633A004352"
 MOVE_DATE = dt.date(2026, 4, 1)
@@ -662,7 +669,7 @@ def test_delete_says_what_goes_with_the_car_and_deletes_it(
 
     preview = client.get(f"/api/cars/{car.id}/deletion")
     assert preview.status_code == 200
-    assert preview.json() == {"expenses": 2, "stage_changes": 2}
+    assert preview.json() == {"expenses": 2, "stage_changes": 2, "refusal": None}
 
     assert client.delete(f"/api/cars/{car.id}").status_code == 204
 
@@ -670,6 +677,39 @@ def test_delete_says_what_goes_with_the_car_and_deletes_it(
     assert listed_ids(client) == [kept.id]
     assert db.scalars(select(Expense.car_id)).all() == [kept.id]
     assert db.scalars(select(StageChange.car_id)).all() == [kept.id]
+
+
+def test_a_car_in_a_loan_is_not_deleted(client: TestClient, owner: User, db: Session) -> None:
+    car = make_car(db, owner, Stage.REPAIR)
+    other = make_car(db, owner, Stage.REPAIR)
+    make_loan(db, owner, {car: 500_000, other: 400_000}, lender="Westlake Floor Plan")
+    message = "This car is in a loan with Westlake Floor Plan. Remove it from the loan first."
+
+    assert client.get(f"/api/cars/{car.id}/deletion").json()["refusal"] == message
+    response = client.delete(f"/api/cars/{car.id}")
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == message
+    assert client.get(f"/api/cars/{car.id}").status_code == 200
+    assert db.scalar(select(func.count()).select_from(LoanShare)) == 2
+
+
+def test_a_car_in_several_loans_names_every_lender(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = make_car(db, owner, Stage.REPAIR)
+    make_loan(db, owner, {car: 500_000}, lender="Westlake Floor Plan")
+    make_loan(
+        db, owner, {car: 100_000}, lender="Credit Union", start_date=PURCHASE_DATE.replace(day=4)
+    )
+    make_loan(db, owner, {car: 50_000}, lender="Uncle Joe", start_date=PURCHASE_DATE.replace(day=5))
+
+    response = client.delete(f"/api/cars/{car.id}")
+
+    assert response.json()["detail"] == (
+        "This car is in loans with Westlake Floor Plan, Credit Union and Uncle Joe."
+        " Remove it from the loans first."
+    )
 
 
 # Other users
