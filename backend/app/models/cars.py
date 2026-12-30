@@ -72,13 +72,14 @@ class Car(Base):
             f"stage <> '{Stage.SOLD}' OR (sale_price_cents IS NOT NULL AND sale_date IS NOT NULL)",
             name="sold_has_sale",
         ),
-        # A lost car can come back at a later auction, so only the others must be unique.
+        # A lost car can come back at a later auction, and a sold car can be bought again, so only
+        # the cars in progress must have different VINs.
         Index(
             "uq_cars_user_id_vin",
             "user_id",
             "vin",
             unique=True,
-            postgresql_where=text(f"stage <> '{Stage.LOST}'"),
+            postgresql_where=text(f"NOT {one_of('stage', (Stage.LOST, Stage.SOLD))}"),
         ),
     )
 

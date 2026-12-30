@@ -167,24 +167,36 @@ def test_invalid_vin_is_rejected(db: Session, vin: str) -> None:
     assert_rejected(db, build_car(make_user(db), vin=vin), "ck_cars_vin_format")
 
 
-def test_vin_is_unique_per_user_among_cars_not_lost(db: Session) -> None:
+@pytest.mark.parametrize("stage", [Stage.BIDDING, Stage.LISTED])
+def test_vin_is_unique_per_user_among_cars_in_progress(db: Session, stage: Stage) -> None:
     vin = "1HGCM82633A004352"
     user = make_user(db)
-    make_car(db, user, Stage.BIDDING, vin=vin)
+    make_car(db, user, stage, vin=vin)
 
-    assert_rejected(db, build_car(user, Stage.LISTED, vin=vin), "uq_cars_user_id_vin")
+    assert_rejected(db, build_car(user, Stage.REPAIR, vin=vin), "uq_cars_user_id_vin")
 
 
-def test_vin_can_repeat_for_lost_cars_and_other_users(db: Session) -> None:
+def test_vin_can_repeat_for_lost_and_sold_cars_and_other_users(db: Session) -> None:
     vin = "1HGCM82633A004352"
     user = make_user(db)
     make_car(db, user, Stage.LOST, vin=vin)
     make_car(db, user, Stage.LOST, vin=vin)
+    make_car(db, user, Stage.SOLD, vin=vin)
+    make_car(db, user, Stage.SOLD, vin=vin)
     make_car(db, user, Stage.BOUGHT, vin=vin)
     make_car(db, make_user(db), Stage.BOUGHT, vin=vin)
 
     make_car(db, user)
     make_car(db, user)  # cars without a VIN
+
+
+def test_sold_car_can_be_bought_again(db: Session) -> None:
+    vin = "1HGCM82633A004352"
+    user = make_user(db)
+    make_car(db, user, Stage.SOLD, vin=vin)
+
+    make_car(db, user, Stage.BIDDING, vin=vin)
+    assert_rejected(db, build_car(user, Stage.BOUGHT, vin=vin), "uq_cars_user_id_vin")
 
 
 # Ownership and timestamps

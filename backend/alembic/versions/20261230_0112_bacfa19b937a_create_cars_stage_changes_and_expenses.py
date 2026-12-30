@@ -104,7 +104,7 @@ def upgrade() -> None:
         "cars",
         ["user_id", "vin"],
         unique=True,
-        postgresql_where=sa.text("stage <> 'lost'"),
+        postgresql_where=sa.text("NOT stage IN ('lost', 'sold')"),
     )
     op.create_table(
         "expenses",
