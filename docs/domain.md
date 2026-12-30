@@ -32,6 +32,14 @@ with this file, stop and ask. If a rule changes, change this file in the same PR
 - **Refunds**, including parts sold off the car, are expenses marked as a refund. They lower the cost.
 - **Loan cost**: interest plus lender fees. **Loan principal is never a cost.**
 - **Total cost** = purchase price + expenses - refunds + loan cost.
+- **Cost groups** show where the total cost went. Each refund lowers the group of its category:
+  - `purchase`: the purchase price
+  - `auction_fees`: `auction_fees`
+  - `shipping`: `shipping`
+  - `repairs`: `parts`, `labor`, `body_paint`, `tires`, `detailing`
+  - `selling`: `advertising`, `selling_fees`
+  - `other`: `inspection_title`, `storage`, `fuel`, `insurance`, `other`
+  - `loan`: the loan cost
 - Costs not tied to one car, and costs of cars that were lost, are **overhead**, not car expenses.
 
 ## Results
