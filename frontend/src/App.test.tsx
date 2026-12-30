@@ -132,6 +132,14 @@ describe('when logged in', () => {
     stubApi({
       'GET /api/auth/me': loggedIn,
       'GET /api/health': healthy,
+      // The More screen loads these too, and its error would be a second alert.
+      'GET /api/bid-defaults': () =>
+        jsonResponse(200, {
+          auction_fee_basis_points: 0,
+          auction_fee_fixed_cents: 0,
+          target_profit_cents: 0,
+          target_profit_basis_points: null,
+        }),
       'POST /api/auth/logout': () => Promise.reject(new TypeError('Failed to fetch')),
     })
 

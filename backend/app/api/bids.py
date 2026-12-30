@@ -78,6 +78,18 @@ class MaxBidResponse(BaseModel):
     at_max_bid: AtBidResponse | None
 
 
+class CalculationBody(EstimatesBody):
+    # The bid going on right now, to see what it would lead to.
+    bid_cents: Cents | None = None
+
+
+class CalculationResponse(BaseModel):
+    # Empty until the expected sale price is known.
+    max_bid: MaxBidResponse | None
+    # Empty without a bid, or until the expected sale price is known.
+    at_bid: AtBidResponse | None
+
+
 class EstimatesResponse(EstimatesBody):
     # False while the estimates are only the user's defaults, not saved for this car yet.
     saved: bool
@@ -105,20 +117,24 @@ def calculation(body: EstimatesBody) -> bids.Estimates | None:
     return bids.Estimates(**body.model_dump(include=set(EstimatesBody.model_fields)))
 
 
+def at_bid_response(estimates: bids.Estimates, bid_cents: int) -> AtBidResponse:
+    return AtBidResponse.model_validate(bids.at_bid(estimates, bid_cents), from_attributes=True)
+
+
+def max_bid_response(estimates: bids.Estimates | None) -> MaxBidResponse | None:
+    if estimates is None:
+        return None
+    cents = bids.max_bid(estimates)
+    return MaxBidResponse(
+        max_bid_cents=cents,
+        room_for_profit=cents is not None,
+        at_max_bid=None if cents is None else at_bid_response(estimates, cents),
+    )
+
+
 def response(body: EstimatesBody, saved: bool) -> EstimatesResponse:
-    estimates = calculation(body)
-    max_bid = None
-    if estimates is not None:
-        cents = bids.max_bid(estimates)
-        max_bid = MaxBidResponse(
-            max_bid_cents=cents,
-            room_for_profit=cents is not None,
-            at_max_bid=None
-            if cents is None
-            else AtBidResponse.model_validate(bids.at_bid(estimates, cents), from_attributes=True),
-        )
     fields = body.model_dump(include=set(EstimatesBody.model_fields))
-    return EstimatesResponse(**fields, saved=saved, max_bid=max_bid)
+    return EstimatesResponse(**fields, saved=saved, max_bid=max_bid_response(calculation(body)))
 
 
 def estimates_of(db: Session, car: Car) -> tuple[EstimatesBody, bool]:
@@ -145,6 +161,22 @@ def set_defaults(body: DefaultsBody, session: CurrentSession, db: Db) -> Default
     db.add(row)
     db.commit()
     return DefaultsBody.model_validate(row)
+
+
+@router.post("/bid-calculation")
+def calculate(body: CalculationBody) -> CalculationResponse:
+    """The maximum bid, and the figures at a bid, from estimates that are not saved anywhere.
+
+    For bidding on a car before it is added, and for showing changes before they are saved. Only
+    for logged-in users, like every route that is not public.
+    """
+    estimates = calculation(body)
+    return CalculationResponse(
+        max_bid=max_bid_response(estimates),
+        at_bid=None
+        if estimates is None or body.bid_cents is None
+        else at_bid_response(estimates, body.bid_cents),
+    )
 
 
 @router.get("/cars/{car_id}/bid-estimates")
@@ -181,4 +213,4 @@ def get_at_bid(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Add the expected sale price first, to know the profit."
         )
-    return AtBidResponse.model_validate(bids.at_bid(estimates, bid_cents), from_attributes=True)
+    return at_bid_response(estimates, bid_cents)

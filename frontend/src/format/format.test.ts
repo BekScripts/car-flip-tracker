@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatDate } from './date.ts'
-import { formatMoney, formatProfit, parseMoney } from './money.ts'
+import { formatDollars, formatMoney, formatProfit, parseMoney } from './money.ts'
 import { formatPercent, parsePercent } from './percent.ts'
 
 describe('parseMoney', () => {
@@ -59,6 +59,16 @@ describe('formatProfit', () => {
     [0, '$0.00'],
   ])('shows %i with its sign', (cents, text) => {
     expect(formatProfit(cents)).toBe(text)
+  })
+})
+
+describe('formatDollars', () => {
+  it.each([
+    [654500, '$6,545'],
+    [0, '$0'],
+    [654550, '$6,545.50'],
+  ])('shows %i', (cents, text) => {
+    expect(formatDollars(cents)).toBe(text)
   })
 })
 

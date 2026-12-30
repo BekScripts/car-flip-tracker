@@ -5,6 +5,7 @@ import { ButtonLink } from '../components/Button.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { LoadedState } from '../components/States.tsx'
 import { carName } from '../domain/cars.ts'
+import { CarBid } from './sections/CarBid.tsx'
 import { CarCosts } from './sections/CarCosts.tsx'
 import { CarDetails } from './sections/CarDetails.tsx'
 import { CarResults } from './sections/CarResults.tsx'
@@ -21,6 +22,7 @@ import './cars.css'
 const SECTIONS: readonly ComponentType<{ car: CarDetail }>[] = [
   CarSummary,
   NextStep,
+  CarBid,
   CarResults,
   CarCosts,
   StageTracker,

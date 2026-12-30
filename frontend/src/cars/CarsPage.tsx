@@ -8,6 +8,7 @@ import { PageHeader } from '../components/PageHeader.tsx'
 import { EmptyState, LoadedState } from '../components/States.tsx'
 import { STAGES, type Stage } from '../domain/stages.ts'
 import { today } from '../format/date.ts'
+import { useDebounced } from '../useDebounced.ts'
 import '../components/Form.css'
 import { CarRow } from './CarRow.tsx'
 import './cars.css'
@@ -55,6 +56,9 @@ export default function CarsPage() {
   return (
     <>
       <PageHeader title="Cars" action={<ButtonLink to="/cars/new">Add car</ButtonLink>} />
+      <ButtonLink to="/bid" variant="secondary">
+        Bid calculator
+      </ButtonLink>
       <div className="field">
         <label htmlFor="car-search" className="visually-hidden">
           Search cars
@@ -168,18 +172,4 @@ function FilterChip({
       {label} <span className="count">{count}</span>
     </button>
   )
-}
-
-/** The value, once it has stopped changing for a while. */
-function useDebounced<T>(value: T, delayMs: number): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setSettled(value)
-    }, delayMs)
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [value, delayMs])
-  return settled
 }

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useLocation } from 'wouter'
 import { logOut } from './api/auth.ts'
 import { describeError } from './api/client.ts'
+import { BidDefaultsSection } from './bids/BidDefaultsSection.tsx'
 import { Button, ButtonLink } from './components/Button.tsx'
 import { PageHeader } from './components/PageHeader.tsx'
 import { ErrorState } from './components/States.tsx'
@@ -13,6 +14,7 @@ export default function MorePage() {
     <>
       <PageHeader title="More" />
       <Account />
+      <BidDefaultsSection />
       <section className="section">
         <h2>System status</h2>
         <HealthStatus />

@@ -14,3 +14,8 @@ export function formatMoney(cents: number): string {
 export function formatProfit(cents: number): string {
   return `${cents > 0 ? '+' : ''}${formatMoney(cents)}`
 }
+
+/** Whole dollars without the cents, such as a bid: 654500 is "$6,545". Cents are kept if any. */
+export function formatDollars(cents: number): string {
+  return formatMoney(cents).replace(/\.00$/, '')
+}
