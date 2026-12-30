@@ -31,9 +31,10 @@
   overflow: hidden;
 }
 
+/* Neutral, so a bar never looks like something to press. */
 .bars__fill {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--muted);
 }

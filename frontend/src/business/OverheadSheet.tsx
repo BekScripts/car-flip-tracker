@@ -215,14 +215,13 @@ function AmountChanges({ overhead }: { overhead: Overhead }) {
             title={formatMoney(change.amount_cents)}
             subtitle={`From ${formatDate(change.starts_on)}`}
             value={
-              <button
-                type="button"
-                className="link-button"
+              <Button
+                variant="quiet"
                 onClick={() => void remove(change.id)}
                 aria-label={`Remove the change from ${formatDate(change.starts_on)}`}
               >
                 Remove
-              </button>
+              </Button>
             }
           />
         ))}

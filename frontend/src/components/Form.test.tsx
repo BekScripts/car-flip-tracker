@@ -127,7 +127,7 @@ describe('Form', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('Not saved')
-    expect(alert.textContent).toContain('Could not reach the API.')
+    expect(alert.textContent).toContain('Could not reach the server. Check the connection.')
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await vi.waitFor(() => {

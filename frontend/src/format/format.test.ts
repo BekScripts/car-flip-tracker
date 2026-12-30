@@ -33,13 +33,29 @@ describe('parseMoney', () => {
   })
 })
 
+describe('the minus sign', () => {
+  it('is the true minus when shown', () => {
+    expect(formatMoney(-300)).toBe('\u2212$3.00')
+    expect(formatProfit(-300)).toBe('\u2212$3.00')
+    expect(formatPercent(-350)).toBe('\u22123.5%')
+  })
+
+  it.each([
+    ['-$3', '-3.5%'],
+    ['\u2212$3', '\u22123.5%'],
+  ])('may be typed as %j or %j', (money, percent) => {
+    expect(parseMoney(money)).toBe(-300)
+    expect(parsePercent(percent)).toBe(-350)
+  })
+})
+
 describe('formatMoney', () => {
   it.each([
     [0, '$0.00'],
     [5, '$0.05'],
     [125050, '$1,250.50'],
-    [-300, '-$3.00'],
-    [-5, '-$0.05'],
+    [-300, '−$3.00'],
+    [-5, '−$0.05'],
     [123456789012, '$1,234,567,890.12'],
     [Number.MAX_SAFE_INTEGER, '$90,071,992,547,409.91'],
   ])('shows %i', (cents, text) => {
@@ -55,7 +71,7 @@ describe('formatMoney', () => {
 describe('formatProfit', () => {
   it.each([
     [125050, '+$1,250.50'],
-    [-30000, '-$300.00'],
+    [-30000, '−$300.00'],
     [0, '$0.00'],
   ])('shows %i with its sign', (cents, text) => {
     expect(formatProfit(cents)).toBe(text)
@@ -95,7 +111,7 @@ describe('percentages', () => {
     [10000, '100%'],
     [5, '0.05%'],
     [0, '0%'],
-    [-1234, '-12.34%'],
+    [-1234, '−12.34%'],
   ])('shows %i', (basisPoints, text) => {
     expect(formatPercent(basisPoints)).toBe(text)
   })

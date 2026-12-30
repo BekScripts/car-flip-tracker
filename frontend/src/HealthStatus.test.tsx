@@ -49,7 +49,7 @@ describe('HealthStatus', () => {
 
     render(<HealthStatus />)
 
-    expect((await screen.findByRole('alert')).textContent).toContain('Could not reach the API.')
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not reach the server. Check the connection.')
 
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
 

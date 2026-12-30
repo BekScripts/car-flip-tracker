@@ -1,0 +1,45 @@
+.ledger {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.ledger__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.625rem 1rem;
+}
+
+.ledger__row + .ledger__row {
+  border-top: 1px solid var(--hairline);
+}
+
+.ledger dt {
+  min-width: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* The amount keeps to one line where it can. Only a very long one wraps. */
+.ledger dd {
+  flex: none;
+  max-width: 60%;
+  margin: 0;
+  font-weight: 600;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.ledger__row--total {
+  background: var(--raised);
+}
+
+.ledger__row--total dt,
+.ledger__row--total dd {
+  color: var(--text);
+  font-weight: 700;
+}

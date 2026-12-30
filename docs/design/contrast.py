@@ -40,12 +40,14 @@ CHECKS = [
     ("muted", "raised", 4.5, "secondary text on raised"),
     ("accent-text", "surface", 4.5, "links and accent text"), ("accent-text", "bg", 4.5, "links on page"),
     ("on-accent", "accent", 4.5, "primary button label"),
-    ("on-accent", "loss-fill", 4.5, "danger button and over-the-max label"),
+    ("on-accent", "loss-fill", 4.5, "delete in a confirmation, over-the-max label"),
     ("profit", "surface", 4.5, "profit figures"), ("loss", "surface", 4.5, "loss figures"),
     ("warning", "surface", 4.5, "overdue text"), ("warning", "warning-bg", 4.5, "overdue on its band"),
     ("loss", "loss-bg", 4.5, "loss on its band"), ("profit", "profit-bg", 4.5, "profit on its band"),
     ("control", "surface", 3.0, "field and button borders"), ("control", "bg", 3.0, "borders on page"),
     ("accent", "surface", 3.0, "focus ring and selected marks"), ("accent-text", "raised", 4.5, "accent on raised"),
+    ("text", "warning-bg", 4.5, "words on the warning band"), ("warning", "bg", 3.0, "edge of the warning band"),
+    ("text", "raised", 4.5, "total row"),
 ]
 
 STAGES = ("bidding", "bought", "shipping", "repair", "listed", "sold", "lost")

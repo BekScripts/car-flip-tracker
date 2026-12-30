@@ -24,7 +24,7 @@
   --profit-bg: #e8f5ec;
   --loss: #b3261e;
   --loss-bg: #fdecea;
-  /* A fill under --on-accent text: the danger button and "over your max". */
+  /* A fill under --on-accent text: the delete button in a confirmation, and "over your max". */
   --loss-fill: #b3261e;
   --warning: #8f5200;
   --warning-bg: #fff4e0;
@@ -188,7 +188,7 @@ h2 {
   }
 
   /* A button as wide as the page is hard to read as a button. */
-  .section > .button {
+  .section > .button:not(.button--quiet) {
     align-self: start;
     width: auto;
     min-width: 12rem;
@@ -205,16 +205,3 @@ h2 {
   white-space: nowrap;
 }
 
-/* A button that looks like a link, for a less important action. */
-.link-button {
-  align-self: center;
-  min-height: 2.75rem;
-  padding: 0 0.5rem;
-  border: none;
-  background: none;
-  color: var(--accent-text);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
-}

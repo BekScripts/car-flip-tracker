@@ -51,26 +51,24 @@ export default function OverheadPage() {
       />
       {shownYear !== null && (
         <div className="year-switch" role="group" aria-label="Year">
-          <button
-            type="button"
-            className="link-button"
+          <Button
+            variant="quiet"
             onClick={() => {
               setYear(shownYear - 1)
             }}
           >
             ‹ {shownYear - 1}
-          </button>
+          </Button>
           <strong aria-current="true">{shownYear}</strong>
           {thisYear !== null && shownYear < thisYear && (
-            <button
-              type="button"
-              className="link-button"
+            <Button
+              variant="quiet"
               onClick={() => {
                 setYear(shownYear + 1 === thisYear ? null : shownYear + 1)
               }}
             >
               {shownYear + 1} ›
-            </button>
+            </Button>
           )}
         </div>
       )}

@@ -44,7 +44,7 @@ export function ConfirmDialog({
       <div>{children}</div>
       {error !== null && <ErrorState message={error} />}
       <Button
-        variant={danger ? 'danger' : 'primary'}
+        variant={danger ? 'danger-filled' : 'primary'}
         disabled={busy}
         onClick={() => void confirm()}
       >

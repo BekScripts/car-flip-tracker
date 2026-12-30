@@ -31,23 +31,13 @@
   text-decoration: none;
 }
 
-.tab svg {
-  width: 1.5rem;
-  height: 1.5rem;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .tab[aria-current] {
   color: var(--accent-text);
   box-shadow: inset 0 3px var(--accent);
 }
 
 /* The current tab's icon is drawn heavier, so it does not rely on color alone. */
-.tab[aria-current] svg {
+.tab[aria-current] .icon {
   stroke-width: 2.25;
 }
 

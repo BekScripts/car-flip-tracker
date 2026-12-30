@@ -20,13 +20,8 @@ export function CarRow({ car, today: now }: { car: Car; today: string }) {
           <span>{days} in this stage</span>
         </span>
       }
-      value={
-        price && (
-          <>
-            <span className="car-row__price-label">{price.label}</span> {formatMoney(price.cents)}
-          </>
-        )
-      }
+      valueLabel={price?.label}
+      value={price ? formatMoney(price.cents) : undefined}
     />
   )
 }

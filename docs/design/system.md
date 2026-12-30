@@ -16,10 +16,12 @@ Contrast is WCAG 2.2, measured for each pair by [contrast.py](contrast.py) (run 
 | Secondary text | `#545e69` | surface / page / raised `#eceef0` | 6.6 / 6.1 / 5.7 |
 | Accent text, links | `#0d6470` | surface / page | 6.8 / 6.3 |
 | Main button label | `#ffffff` | accent `#0d6470` | 6.8 |
-| Danger button and "over your max" label | `#ffffff` | loss fill `#b3261e` | 6.5 |
+| Delete button in a confirmation, and "over your max" label | `#ffffff` | loss fill `#b3261e` | 6.5 |
 | Profit | `#17703a` | surface / profit band `#e8f5ec` | 6.2 / 5.5 |
 | Loss | `#b3261e` | surface / loss band `#fdecea` | 6.5 / 5.7 |
 | Overdue, warning | `#8f5200` | surface / warning band `#fff4e0` | 6.2 / 5.7 |
+| Text on the warning band, and a total row | `#16191d` | warning band / raised | 16.2 / 15.2 |
+| Edge of the warning band | `#8f5200` | page | 5.7 |
 | Field and button borders | `#7d8792` | surface / page | 3.7 / 3.3 |
 | Focus ring | `#0d6470` | surface | 6.8 |
 | Hairlines between rows | `#dfe3e7` | surface | decoration only, never the only edge of a control |
@@ -32,10 +34,12 @@ Contrast is WCAG 2.2, measured for each pair by [contrast.py](contrast.py) (run 
 | Secondary text | `#a1aab4` | surface / page / raised `#20252a` | 7.4 / 8.0 / 6.6 |
 | Accent text, links | `#6fcfd9` | surface / page | 9.7 / 10.5 |
 | Main button label | `#ffffff` | accent `#137d8a` | 4.9 |
-| Danger button and "over your max" label | `#ffffff` | loss fill `#b3261e` | 6.5 |
+| Delete button in a confirmation, and "over your max" label | `#ffffff` | loss fill `#b3261e` | 6.5 |
 | Profit | `#5fd08b` | surface / profit band `#10301d` | 9.1 / 7.4 |
 | Loss | `#ff8f86` | surface / loss band `#3a1715` | 7.9 / 7.3 |
 | Overdue, warning | `#f0b44c` | surface / warning band `#33270f` | 9.4 / 7.9 |
+| Text on the warning band, and a total row | `#ebeef1` | warning band / raised | 12.5 / 13.3 |
+| Edge of the warning band | `#f0b44c` | page | 10.2 |
 | Field and button borders | `#77818c` | surface / page | 4.4 / 4.8 |
 | Focus ring | `#137d8a` | surface | 3.6 |
 
@@ -107,6 +111,7 @@ Section headings are short sentences in sentence case ("In progress", "Cost so f
 | Secondary | outline in the border color | other actions: "Bid calculator", "Add expense", "Edit sale" |
 | Quiet | accent text, no border | moves and links: "Move to another stage", "All cars" |
 | Danger | outline and label in the loss color | "Delete car". It always asks or offers Undo, as now |
+| Danger, confirming | loss fill, white label | only the button that deletes in a confirmation, so it never looks like Cancel beside it |
 
 - All are at least 44px tall, with the label in 15px, weight 600. An icon goes before the label.
 - Filters (the stage toggles on Cars) are controls too: 44px tall, with an edge in the border color, the same focus ring, and the accent fill when selected. A hairline is never the only edge of something that can be pressed.

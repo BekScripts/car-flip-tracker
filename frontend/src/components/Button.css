@@ -2,6 +2,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 0.375rem;
   min-height: 3rem;
   width: 100%;
   padding: 0.5rem 1rem;
@@ -26,7 +27,25 @@
   color: var(--text);
 }
 
+/* Moves and links: accent text, no border, only as wide as its label. */
+.button--quiet {
+  display: inline-flex;
+  align-self: center;
+  width: auto;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border: none;
+  background: none;
+  color: var(--accent-text);
+}
+
 .button--danger {
+  border-color: var(--loss);
+  background: var(--surface);
+  color: var(--loss);
+}
+
+.button--danger-filled {
   background: var(--loss-fill);
   color: var(--on-accent);
 }

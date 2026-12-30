@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import buttonCss from './Button.css?raw'
 import { Button } from './Button.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Profit } from './Profit.tsx'
@@ -123,7 +124,7 @@ describe('toast', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
 
     expect(onUndo).toHaveBeenCalledOnce()
-    expect(await screen.findByText('Could not undo. Could not reach the API.')).toBeDefined()
+    expect(await screen.findByText('Could not undo. Could not reach the server. Check the connection.')).toBeDefined()
   })
 })
 
@@ -171,15 +172,45 @@ describe('ConfirmDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete car' }))
     expect(await screen.findByText('Closed')).toBeDefined()
   })
+
+  it('fills the button that deletes, so it never looks like Cancel beside it', () => {
+    render(<DeleteCar onConfirm={() => Promise.resolve()} />)
+
+    expect(screen.getByRole('button', { name: 'Delete car' }).className).toBe(
+      'button button--danger-filled',
+    )
+    expect(screen.getByRole('button', { name: 'Cancel' }).className).toBe(
+      'button button--secondary',
+    )
+  })
+
+  it('leaves a danger button outside a confirmation outlined', () => {
+    render(<Button variant="danger">Delete expense</Button>)
+
+    expect(screen.getByRole('button', { name: 'Delete expense' }).className).toBe(
+      'button button--danger',
+    )
+    expect(buttonCss).toMatch(/\.button--danger \{[^}]*border-color: var\(--loss\)/)
+    expect(buttonCss).toMatch(/\.button--danger-filled \{[^}]*background: var\(--loss-fill\)/)
+  })
 })
 
 describe('Profit', () => {
   it.each([
     [125050, '+$1,250.50'],
-    [-30000, '-$300.00'],
+    [-30000, '−$300.00'],
     [0, '$0.00'],
   ])('shows %i with a sign, not only a color', (cents, text) => {
     render(<Profit cents={cents} />)
     expect(screen.getByText(text)).toBeDefined()
+  })
+
+  it.each([
+    [283500, 'Profit +$2,835.00'],
+    [-65000, 'Loss \u2212$650.00'],
+    [0, 'Profit $0.00'],
+  ])('says the word for %i when asked', (cents, text) => {
+    const { container } = render(<Profit cents={cents} word />)
+    expect(container.textContent).toBe(text)
   })
 })

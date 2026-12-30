@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useLoad } from '../api/data.ts'
 import { ALL_DATA_URL, yearFileUrl } from '../api/export.ts'
 import { fetchOverheadYear } from '../api/overhead.ts'
+import { Button } from '../components/Button.tsx'
 import { List, ListRow } from '../components/List.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { formatMoney } from '../format/money.ts'
@@ -40,26 +41,24 @@ function Downloads({ thisYear }: { thisYear: number | null }) {
       <h2 id="downloads-title">Downloads</h2>
       {shownYear !== null && (
         <div className="year-switch" role="group" aria-label="Year">
-          <button
-            type="button"
-            className="link-button"
+          <Button
+            variant="quiet"
             onClick={() => {
               setYear(shownYear - 1)
             }}
           >
             ‹ {shownYear - 1}
-          </button>
+          </Button>
           <strong aria-current="true">{shownYear}</strong>
           {thisYear !== null && shownYear < thisYear && (
-            <button
-              type="button"
-              className="link-button"
+            <Button
+              variant="quiet"
               onClick={() => {
                 setYear(shownYear + 1 === thisYear ? null : shownYear + 1)
               }}
             >
               {shownYear + 1} ›
-            </button>
+            </Button>
           )}
         </div>
       )}

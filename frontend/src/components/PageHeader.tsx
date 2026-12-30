@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { Link } from 'wouter'
+import { Icon } from './Icon.tsx'
 import './PageHeader.css'
 
 interface PageHeaderProps {
@@ -20,7 +21,8 @@ export function PageHeader({ title, back, action }: PageHeaderProps) {
     <header className="page-header">
       {back && (
         <Link to={back.to} className="page-header__back">
-          <span aria-hidden="true">‹</span> {back.label}
+          <Icon name="back" />
+          {back.label}
         </Link>
       )}
       <div className="page-header__row">

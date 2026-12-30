@@ -58,32 +58,30 @@ export function NextStep({ car }: { car: CarDetail }) {
         </Button>
       )}
       {others.some((stage) => stage !== 'lost') && (
-        <button
-          type="button"
-          className="link-button"
+        <Button
+          variant="quiet"
           onClick={() => {
             setOpen({ title: 'Move to another stage' })
           }}
         >
           Move to another stage
-        </button>
+        </Button>
       )}
       {sellable && car.stage !== 'listed' && (
-        <button type="button" className="link-button" onClick={sell}>
+        <Button variant="quiet" onClick={sell}>
           Mark as sold
-        </button>
+        </Button>
       )}
       {/* Last, so a mistaken win is not undone by mistake too. Sellable cars are the won ones. */}
       {sellable && (
-        <button
-          type="button"
-          className="link-button"
+        <Button
+          variant="quiet"
           onClick={() => {
             setUndoing(true)
           }}
         >
           Undo the win
-        </button>
+        </Button>
       )}
       {open && (
         <MoveSheet
