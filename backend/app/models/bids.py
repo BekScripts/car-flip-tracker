@@ -44,6 +44,10 @@ class BidDefaults(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
+    @classmethod
+    def owned_by(cls, user_id: int) -> ColumnElement[bool]:
+        return cls.user_id == user_id
+
 
 class BidEstimate(Base):
     """What a car is expected to cost and sell for. Kept after it is bought, to compare."""

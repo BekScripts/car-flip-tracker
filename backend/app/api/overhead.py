@@ -208,6 +208,20 @@ def users_overhead(db: Session, user_id: int) -> list[Overhead]:
     )
 
 
+def year_payments(db: Session, user_id: int, year: int) -> list[tuple[Overhead, overhead.Payment]]:
+    """What was paid in a year, up to today in APP_TIMEZONE, the oldest first."""
+    until = min(dates.today(), dt.date(year, 12, 31))
+    found = []
+    for row in users_overhead(db, user_id):
+        for payment in overhead.payments(
+            row.id, OverheadCategory(row.category), schedule_of(row), until
+        ):
+            if payment.date.year == year:
+                found.append((row, payment))
+    found.sort(key=lambda item: (item[1].date, item[0].id))
+    return found
+
+
 @router.get("")
 def list_overhead(session: CurrentSession, db: Db) -> list[OverheadResponse]:
     """Every overhead cost, the latest first date first, with what repeats next."""
@@ -222,18 +236,10 @@ def get_year(
 
     This year when left out.
     """
-    today = dates.today()
-    year = year or today.year
-    until = min(today, dt.date(year, 12, 31))
-    found = []
-    for row in users_overhead(db, session.user_id):
-        for payment in overhead.payments(
-            row.id, OverheadCategory(row.category), schedule_of(row), until
-        ):
-            if payment.date.year == year:
-                found.append((row, payment))
+    year = year or dates.today().year
+    found = year_payments(db, session.user_id, year)
     totals = overhead.year_totals((payment for _, payment in found), year)
-    found.sort(key=lambda item: (item[1].date, item[0].id), reverse=True)
+    found.reverse()
     return YearResponse(
         year=year,
         total_cents=totals.total_cents,

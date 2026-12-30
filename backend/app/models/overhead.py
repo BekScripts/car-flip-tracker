@@ -98,3 +98,7 @@ class OverheadAmountChange(Base):
     amount_cents: Mapped[int]
 
     overhead: Mapped[Overhead] = relationship(back_populates="amount_changes")
+
+    @classmethod
+    def owned_by(cls, user_id: int) -> ColumnElement[bool]:
+        return cls.overhead.has(Overhead.user_id == user_id)
