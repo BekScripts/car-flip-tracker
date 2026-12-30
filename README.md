@@ -25,6 +25,8 @@ Edit `.env`:
 - Set `APP_ORIGIN` to the exact address you will open in the browser. The default matches
   `WEB_PORT=8080`; if you change the port, change both. Logging in from any other address fails,
   including `http://127.0.0.1:8080` when it is set to `http://localhost:8080`.
+- Set `APP_TIMEZONE` to where the business is, if not New York. It decides what "today" is, as a
+  name like `America/Chicago`.
 
 Postgres only reads the password when it first creates its data volume. Changing it in `.env` later
 does not change it in the database.
@@ -120,7 +122,8 @@ GitHub Actions runs the same checks on every pull request, plus `docker compose 
 
 ## Database migrations
 
-The api container runs `alembic upgrade head` each time it starts. To
+The api container runs `alembic upgrade head` each time it starts. The models are in
+`backend/app/models/`, one file per area, and are imported from `app.models`. To
 create a migration after changing models, with the development stack running (`--user` lets the container
 write the new file into your checkout):
 

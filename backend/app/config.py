@@ -1,6 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -18,6 +19,8 @@ class Settings(BaseSettings):
     # session cookie is marked Secure.
     app_origin: str = Field(min_length=1)
     app_env: Literal["production", "development"] = "production"
+    # Decides what "today" is. Never use the server's own date.
+    app_timezone: str = "America/New_York"
     postgres_user: str = Field(min_length=1)
     postgres_password: str = Field(min_length=1)
     postgres_db: str = Field(min_length=1)
@@ -43,6 +46,19 @@ class Settings(BaseSettings):
         if value != origin:
             raise ValueError(f"{problem}. Did you mean {origin}?")
         return value
+
+    @field_validator("app_timezone")
+    @classmethod
+    def check_app_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except ValueError, ZoneInfoNotFoundError:
+            raise ValueError("must be a time zone name, like America/New_York") from None
+        return value
+
+    @property
+    def timezone(self) -> ZoneInfo:
+        return ZoneInfo(self.app_timezone)
 
     @property
     def secure_cookies(self) -> bool:

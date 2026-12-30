@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from functools import lru_cache
 
 from sqlalchemy import Engine, MetaData, create_engine
@@ -18,6 +18,11 @@ NAMING_CONVENTION = {
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+def one_of(column: str, values: Iterable[str]) -> str:
+    """SQL for a check constraint that only lets a text column hold one of the given values."""
+    return f"{column} IN ({', '.join(f"'{value}'" for value in values)})"
 
 
 @lru_cache
