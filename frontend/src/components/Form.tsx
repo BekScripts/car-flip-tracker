@@ -84,10 +84,22 @@ export function Form({ onSubmit, children }: FormProps) {
   )
 }
 
-export function SubmitButton({ children }: { children: string }) {
+/**
+ * A form can have more than one, such as "Save" and "Save and add another". The first one is used
+ * when Enter is pressed. onClick runs just before the form is submitted, so it can tell which one.
+ */
+export function SubmitButton({
+  children,
+  variant,
+  onClick,
+}: {
+  children: string
+  variant?: 'primary' | 'secondary'
+  onClick?: () => void
+}) {
   const { saving } = useContext(FormContext)
   return (
-    <Button type="submit" disabled={saving}>
+    <Button type="submit" variant={variant} disabled={saving} onClick={onClick}>
       {saving ? 'Saving…' : children}
     </Button>
   )

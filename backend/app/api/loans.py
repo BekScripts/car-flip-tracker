@@ -27,6 +27,10 @@ router = APIRouter()
 
 # 30 years. Far above any car loan, it keeps the due date math small.
 MAX_TERM_MONTHS = 360
+# A date typed with a two-digit year, such as 0026, is far outside these and is refused.
+EARLIEST_START = dt.date(2000, 1, 1)
+# How far ahead the start, and the first due date after the start, may be.
+MAX_MONTHS_AHEAD = 12
 
 PositiveCents = Annotated[int, Field(gt=0, le=MAX_INTEGER)]
 Apr = Annotated[int, Field(ge=0, le=loans.MAX_APR_BASIS_POINTS)]
@@ -394,8 +398,16 @@ def check_loan(
 ) -> None:
     """Refuse terms and shares that do not fit, and work out the APR or the monthly payment."""
     problems: dict[str, str] = {}
-    if values["first_due_date"] <= values["start_date"]:
+    start, first_due = values["start_date"], values["first_due_date"]
+    # Due dates past the year 9999 would break every figure, so the dates stay near today.
+    if start < EARLIEST_START:
+        problems["start_date"] = f"Must be in {EARLIEST_START.year} or later"
+    elif start > loans.add_months(dates.today(), MAX_MONTHS_AHEAD):
+        problems["start_date"] = "Must not be more than a year from today"
+    if first_due <= start:
         problems["first_due_date"] = "Must be after the start date"
+    elif "start_date" not in problems and first_due > loans.add_months(start, MAX_MONTHS_AHEAD):
+        problems["first_due_date"] = "Must be within a year of the start date"
 
     principal, term = values["principal_cents"], values["term_months"]
     apr, payment = values["apr_basis_points"], values["monthly_payment_cents"]
@@ -406,6 +418,11 @@ def check_loan(
         values["monthly_payment_cents"] = loans.monthly_payment(principal, apr, term)
         if values["monthly_payment_cents"] == 0:
             problems["monthly_payment_cents"] = "Comes out below one cent. Check the principal"
+        elif values["monthly_payment_cents"] > MAX_INTEGER:
+            problems["monthly_payment_cents"] = (
+                "Comes out above the largest amount that can be stored."
+                " Check the principal, APR and term"
+            )
     elif apr is None:
         try:
             values["apr_basis_points"] = loans.apr_from_payment(principal, payment, term)

@@ -7,28 +7,11 @@ from sqlalchemy.orm import Session
 
 from app.dates import today
 from app.models import Car, Expense, Stage, User
-from tests.conftest import PASSWORD
+from tests.conftest import field_errors
 from tests.factories import PURCHASE_DATE, SALE_DATE, make_car, make_expense, make_user
 
 VIN = "1HGCM82633A004352"
 SALE = {"sale_price_cents": 1_250_000, "sale_date": "2026-05-15"}
-
-
-@pytest.fixture
-def owner(db: Session, client: TestClient) -> User:
-    """A user logged in on the client."""
-    user = make_user(db)
-    response = client.post("/api/auth/login", json={"email": user.email, "password": PASSWORD})
-    assert response.status_code == 200
-    return user
-
-
-def field_errors(response: Any) -> dict[str, str]:
-    assert response.status_code == 422
-    return {
-        ".".join(map(str, error["loc"][1:])): error["msg"].removeprefix("Value error, ")
-        for error in response.json()["detail"]
-    }
 
 
 def sell(client: TestClient, car: Car, **fields: Any) -> dict[str, Any]:

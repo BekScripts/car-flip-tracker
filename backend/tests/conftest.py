@@ -1,6 +1,7 @@
 import os
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from alembic import command
@@ -37,6 +38,7 @@ get_settings.cache_clear()
 from app import auth  # noqa: E402
 from app.db import Base, get_engine, get_sessionmaker  # noqa: E402
 from app.main import app, create_app  # noqa: E402
+from app.models import User  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -95,3 +97,25 @@ def https_client() -> Iterator[TestClient]:
 def user(db: Session) -> str:
     auth.create_user(db, EMAIL, PASSWORD)
     return EMAIL
+
+
+@pytest.fixture
+def owner(db: Session, client: TestClient) -> User:
+    """A user logged in on the client."""
+    # Here, because tests.factories imports this module.
+    from tests.factories import make_user
+
+    user = make_user(db)
+    response = client.post("/api/auth/login", json={"email": user.email, "password": PASSWORD})
+    assert response.status_code == 200
+    return user
+
+
+def field_errors(response: Any) -> dict[str, str]:
+    """The message of each invalid field of a 422 response, by its name like "shares.0.car_id"."""
+    assert response.status_code == 422
+    # Without Pydantic's prefix, as the screens show them.
+    return {
+        ".".join(map(str, error["loc"][1:])): error["msg"].removeprefix("Value error, ")
+        for error in response.json()["detail"]
+    }

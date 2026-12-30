@@ -152,3 +152,55 @@
   margin: 0;
   padding-inline-start: 1.25rem;
 }
+
+/* The profit or loss of a sold car comes first, and large. */
+.result-headline {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  color: var(--muted);
+}
+
+.result-headline .profit {
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sale-estimate {
+  margin: -0.25rem 0 0;
+  font-weight: 600;
+}
+
+.sale-estimate__cost {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.875rem;
+}
+
+/* Out of the way while empty, but still in the page, so a screen reader hears what it says. */
+.expense-added:empty {
+  position: absolute;
+}
+
+.expense-added {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.refund {
+  color: var(--ok);
+}
+
+.refund-tag {
+  padding: 0.125rem 0.625rem;
+  border: 1px solid currentcolor;
+  border-radius: 1rem;
+  color: var(--ok);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}

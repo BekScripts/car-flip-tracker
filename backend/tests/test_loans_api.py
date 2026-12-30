@@ -11,10 +11,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import dates
+from app.api.fields import MAX_INTEGER
 from app.api.loans import OVERPAID
 from app.loans import monthly_payment
-from app.models import Car, LoanPayment, LoanShare, Stage, User
-from tests.conftest import PASSWORD
+from app.models import Car, Loan, LoanPayment, LoanShare, Stage, User
+from tests.conftest import field_errors
 from tests.factories import make_car, make_loan, make_loan_payment, make_user
 
 D = dt.date
@@ -33,23 +34,6 @@ LOAN = {
 @pytest.fixture(autouse=True)
 def _today(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dates, "today", lambda: TODAY)
-
-
-@pytest.fixture
-def owner(db: Session, client: TestClient) -> User:
-    """A user logged in on the client."""
-    user = make_user(db)
-    response = client.post("/api/auth/login", json={"email": user.email, "password": PASSWORD})
-    assert response.status_code == 200
-    return user
-
-
-def field_errors(response: Any) -> dict[str, str]:
-    assert response.status_code == 422, response.json()
-    return {
-        ".".join(map(str, error["loc"][1:])): error["msg"].removeprefix("Value error, ")
-        for error in response.json()["detail"]
-    }
 
 
 def loan_body(shares: dict[Car, int], **fields: Any) -> dict[str, Any]:
@@ -390,6 +374,88 @@ def test_refuses_loans_that_do_not_add_up(
     response = client.post("/api/loans", json=loan_body({car: 1_000_000}) | fields)
 
     assert field_errors(response) == errors
+
+
+@pytest.mark.parametrize(
+    ("period", "errors"),
+    [
+        # "26" typed for the year.
+        (("0026-03-03", "0026-04-03"), {"start_date": "Must be in 2000 or later"}),
+        (("1999-12-31", "2000-01-31"), {"start_date": "Must be in 2000 or later"}),
+        # A year from TODAY is Jun 3, 2027.
+        (("2027-06-04", "2027-07-04"), {"start_date": "Must not be more than a year from today"}),
+        # Due dates past the year 9999 would break every figure.
+        (
+            ("2026-03-03", "9999-06-01"),
+            {"first_due_date": "Must be within a year of the start date"},
+        ),
+        (
+            ("2026-03-03", "2027-03-04"),
+            {"first_due_date": "Must be within a year of the start date"},
+        ),
+    ],
+)
+def test_refuses_dates_far_from_today(
+    client: TestClient,
+    owner: User,
+    db: Session,
+    period: tuple[str, str],
+    errors: dict[str, str],
+) -> None:
+    car = make_car(db, owner, Stage.REPAIR)
+    start, first_due = period
+
+    response = client.post(
+        "/api/loans",
+        json=loan_body({car: 1_000_000}, start_date=start, first_due_date=first_due),
+    )
+
+    assert field_errors(response) == errors
+    assert db.scalar(select(func.count()).select_from(Loan)) == 0
+    assert client.get("/api/loans").json()["loans"] == []
+
+
+def test_accepts_dates_up_to_a_year_ahead(client: TestClient, owner: User, db: Session) -> None:
+    car = make_car(db, owner, Stage.REPAIR)
+
+    later = create(client, {car: 500_000}, start_date="2027-06-03", first_due_date="2028-06-03")
+    earliest = create(client, {car: 500_000}, start_date="2000-01-01", first_due_date="2000-02-01")
+
+    assert (later["start_date"], earliest["start_date"]) == ("2027-06-03", "2000-01-01")
+
+
+def test_dates_are_checked_on_update_too(client: TestClient, owner: User, db: Session) -> None:
+    car = make_car(db, owner, Stage.REPAIR)
+    loan = create(client, {car: 1_000_000})
+
+    response = client.patch(f"/api/loans/{loan['id']}", json={"first_due_date": "9999-06-01"})
+
+    assert field_errors(response) == {"first_due_date": "Must be within a year of the start date"}
+    db.expire_all()
+    assert db.get(Loan, loan["id"]).first_due_date == D(2026, 4, 3)
+    assert client.get("/api/loans").status_code == 200
+
+    response = client.patch(f"/api/loans/{loan['id']}", json={"start_date": "0026-03-03"})
+
+    assert field_errors(response) == {"start_date": "Must be in 2000 or later"}
+    db.expire_all()
+    assert db.get(Loan, loan["id"]).start_date == D(2026, 3, 3)
+
+
+def test_refuses_a_worked_out_payment_too_large_to_store(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = make_car(db, owner, Stage.REPAIR)
+
+    response = client.post(
+        "/api/loans", json=loan_body({car: MAX_INTEGER}, apr_basis_points=730, term_months=1)
+    )
+
+    assert field_errors(response) == {
+        "monthly_payment_cents": "Comes out above the largest amount that can be stored."
+        " Check the principal, APR and term"
+    }
+    assert db.scalar(select(func.count()).select_from(Loan)) == 0
 
 
 def test_a_car_is_in_a_loan_only_once(client: TestClient, owner: User, db: Session) -> None:
