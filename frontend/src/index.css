@@ -4,12 +4,20 @@
   --fg: #0f172a;
   --muted: #475569;
   --card: #ffffff;
+  --hover: #f1f5f9;
   --border: #e2e8f0;
+  /* Darker than --border, because the edge of an input or button has to be easy to see. */
+  --control-border: #7c8aa0;
   --ok: #15803d;
   --ok-bg: #dcfce7;
   --error: #b91c1c;
   --error-bg: #fee2e2;
+  /* Links and marks on the page. The fills are for backgrounds under white text. */
   --accent: #1d4ed8;
+  --accent-fill: #1d4ed8;
+  --danger-fill: #b91c1c;
+  --radius: 0.75rem;
+  --tab-bar-height: 3.75rem;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
   color: var(--fg);
@@ -21,14 +29,17 @@
   :root {
     --bg: #0f172a;
     --fg: #f1f5f9;
-    --muted: #94a3b8;
+    --muted: #a3b1c6;
     --card: #1e293b;
+    --hover: #273449;
     --border: #334155;
+    --control-border: #7c8aa0;
     --ok: #4ade80;
-    --ok-bg: #14532d;
+    --ok-bg: #14402a;
     --error: #fca5a5;
-    --error-bg: #7f1d1d;
-    --accent: #3b82f6;
+    --error-bg: #5c1a1a;
+    --accent: #93c5fd;
+    --accent-fill: #2563eb;
   }
 }
 
@@ -43,6 +54,22 @@ body {
   min-height: 100dvh;
 }
 
+/* The same clear outline on everything that can be reached with the keyboard. */
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin: 0.5rem 0;
+}
+
+h2 {
+  font-size: 1.125rem;
+  margin: 0.5rem 0 0;
+}
+
 .page {
   display: flex;
   flex-direction: column;
@@ -53,112 +80,28 @@ body {
   margin: 0 auto;
 }
 
-h1 {
-  font-size: 1.5rem;
-  margin: 0.5rem 0;
-}
-
-.card {
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: var(--card);
-  padding: 1rem;
-  font-size: 1rem;
-}
-
-.card p {
-  margin: 0.25rem 0 0;
-  color: var(--muted);
-}
-
-.card--loading {
+/* A part of a screen, with an h2 above it. */
+.section {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 0.75rem;
-  color: var(--muted);
 }
 
-.card--ok {
-  border-color: var(--ok);
-  background: var(--ok-bg);
-}
-
-.card--ok strong {
-  color: var(--ok);
-}
-
-.card--error {
-  border-color: var(--error);
-  background: var(--error-bg);
-}
-
-.card--error strong {
-  color: var(--error);
-}
-
-dl {
+/* A short list of names and values. */
+.facts {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 0.25rem 1rem;
   margin: 0.75rem 0 0;
 }
 
-dt {
+.facts dt {
   color: var(--muted);
 }
 
-dd {
+.facts dd {
   margin: 0;
   font-weight: 600;
-}
-
-.button {
-  min-height: 3rem;
-  width: 100%;
-  border: none;
-  border-radius: 0.75rem;
-  background: var(--accent);
-  color: #fff;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.button--secondary {
-  border: 1px solid var(--border);
-  background: var(--card);
-  color: var(--fg);
-}
-
-.button:disabled {
-  opacity: 0.6;
-  cursor: progress;
-}
-
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  font-weight: 600;
-}
-
-/* At least 16px, or iOS zooms in when the field is focused. */
-.field input {
-  min-height: 3rem;
-  width: 100%;
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: var(--card);
-  color: var(--fg);
-  padding: 0 1rem;
-  font: inherit;
-  font-weight: 400;
 }
 
 .account {
@@ -171,29 +114,15 @@ dd {
   color: var(--fg);
 }
 
-.spinner {
-  width: 1.25rem;
-  height: 1.25rem;
-  border: 3px solid var(--border);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation: none;
-  }
-}
-
 @media (min-width: 48rem) {
   .page {
     padding-top: 3rem;
+  }
+
+  /* A button as wide as the page is hard to read as a button. */
+  .section > .button {
+    align-self: start;
+    width: auto;
+    min-width: 12rem;
   }
 }

@@ -2,11 +2,12 @@
 
 Private web app for tracking cars from auction bid to sale: costs, loans and profit.
 
-So far it has a login and a home page showing whether the API and database are healthy. There is no
-public sign-up: users are created from the command line.
+So far it has a login, an empty Home screen, and a More screen with your account, log out and
+whether the API and database are healthy. There is no public sign-up: users are created from the
+command line.
 
 - `backend/`: FastAPI, SQLAlchemy 2, Alembic
-- `frontend/`: React, TypeScript, Vite
+- `frontend/`: React, TypeScript, Vite, wouter for routing
 - `docker-compose.yml`: `db` (Postgres), `api`, and `web` (nginx, serves the frontend and proxies `/api`)
 
 ## Setup
@@ -64,6 +65,12 @@ an email within 15 minutes, logging in with it is blocked until the 15 minutes h
 The app listens on 127.0.0.1 only, so other devices cannot reach it directly. To install it on the
 home server and use it from your phone, follow [docs/server-setup.md](docs/server-setup.md).
 
+### Add to the home screen
+
+The app has a web manifest and icons, so a phone can add it to its home screen and open it without
+the browser bars: in Safari, Share, then Add to Home Screen; in Chrome, the menu, then Add to Home
+screen or Install app. Chrome only offers to install it over HTTPS, or on `localhost`.
+
 ### Useful commands
 
 ```sh
@@ -85,6 +92,10 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 Open <http://localhost:5173>. The development setup sets `APP_ORIGIN` to this address by itself, and
 serves the API docs at <http://localhost:5173/api/docs>. This replaces the containers from the normal run and uses the same
 database volume, so develop on a different machine from the server.
+
+Every shared component (buttons, list rows, stats, sheets, form fields, toasts and so on) is shown
+with made-up data at <http://localhost:5173/dev/components>, linked from the More screen. That page
+is only in the development setup. Build new screens from these components, and add a new one there.
 
 After changing dependencies, run the command again with `--renew-anon-volumes` so the web container
 picks up the new packages.
