@@ -15,7 +15,17 @@ from app import cars, dates
 from app.api.ownership import get_owned_or_404
 from app.api.security import CurrentSession
 from app.db import get_db
-from app.models import PURCHASED_STAGES, VIN_PATTERN, Car, Expense, Stage, StageChange, TitleType
+from app.models import (
+    PURCHASED_STAGES,
+    VIN_PATTERN,
+    Car,
+    Expense,
+    Loan,
+    LoanShare,
+    Stage,
+    StageChange,
+    TitleType,
+)
 
 router = APIRouter(prefix="/cars")
 
@@ -193,6 +203,8 @@ class DeletionResponse(BaseModel):
 
     expenses: int
     stage_changes: int
+    # Why the car cannot be deleted, as deleting it would say. Empty when it can be.
+    refusal: str | None
 
 
 Db = Annotated[Session, Depends(get_db)]
@@ -332,11 +344,35 @@ def move_car(car_id: int, body: StageMove, session: CurrentSession, db: Db) -> C
 def preview_deletion(car_id: int, session: CurrentSession, db: Db) -> DeletionResponse:
     """What deleting the car would delete with it, so the screen can warn first."""
     car = get_owned_or_404(db, Car, car_id, session.user_id)
-    return DeletionResponse(expenses=len(car.expenses), stage_changes=len(car.stage_changes))
+    return DeletionResponse(
+        expenses=len(car.expenses),
+        stage_changes=len(car.stage_changes),
+        refusal=deletion_refusal(db, car),
+    )
 
 
 @router.delete("/{car_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_car(car_id: int, session: CurrentSession, db: Db) -> None:
-    """Delete the car with its expenses and stage history."""
-    db.delete(get_owned_or_404(db, Car, car_id, session.user_id))
+    """Delete the car with its expenses and stage history. Not while it is in a loan."""
+    car = get_owned_or_404(db, Car, car_id, session.user_id)
+    refusal = deletion_refusal(db, car)
+    if refusal:
+        raise HTTPException(status.HTTP_409_CONFLICT, refusal)
+    db.delete(car)
     db.commit()
+
+
+def deletion_refusal(db: Session, car: Car) -> str | None:
+    """A car in a loan stays, or the loan's figures would silently change."""
+    lenders = db.scalars(
+        select(Loan.lender)
+        .join(Loan.shares)
+        .where(LoanShare.car_id == car.id)
+        .order_by(Loan.start_date, Loan.id)
+    ).all()
+    if not lenders:
+        return None
+    if len(lenders) == 1:
+        return f"This car is in a loan with {lenders[0]}. Remove it from the loan first."
+    names = ", ".join(lenders[:-1]) + f" and {lenders[-1]}"
+    return f"This car is in loans with {names}. Remove it from the loans first."
