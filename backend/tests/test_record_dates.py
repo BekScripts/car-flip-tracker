@@ -125,15 +125,6 @@ CASES: dict[str, tuple[Prepare, str]] = {
 }
 
 
-# Accepted by the date type, then refused by a rule that stays: editing a sale refuses a date after
-# today for its payoffs, even without any.
-OTHER_RULES = {
-    ("edit sale, sale date", "2027-12-30"): {
-        "sale_date": "Must not be in the future to pay off the loans with the sale"
-    },
-}
-
-
 def saved(db: Session) -> list[list[Any]]:
     """Every row a refused date could have changed."""
     db.rollback()
@@ -153,9 +144,6 @@ def test_dates_from_2000_to_a_year_from_today_are_accepted(
 
     response = send(day)
 
-    if (case, day) in OTHER_RULES:
-        assert field_errors(response) == OTHER_RULES[case, day]
-        return
     assert response.status_code in (200, 201), response.json()
     assert day in response.text
 

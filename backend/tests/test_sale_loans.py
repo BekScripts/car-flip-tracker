@@ -656,6 +656,113 @@ def test_a_new_sale_date_the_payoff_cannot_have_is_refused(
     assert payments(db) == [(D(2026, 6, 1), 509_000, car.id, True)]
 
 
+FUTURE = "2026-07-01"
+IN_THE_FUTURE = "Must not be in the future to pay off the loans with the sale"
+
+
+def move_sale_to_the_future(client: TestClient, car: Car) -> dict[str, Any]:
+    response = client.patch(f"/api/cars/{car.id}/sale", json={"sale_date": FUTURE})
+    assert response.status_code == 200, response.json()
+    assert response.json()["sale_date"] == FUTURE
+    assert [change["date"] for change in response.json()["stage_changes"]][-1] == FUTURE
+    return response.json()
+
+
+def test_a_future_sale_date_is_allowed_without_loans(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = make_car(db, owner, Stage.LISTED)
+    sell(client, car, sale_date="2026-06-01")
+
+    changed = move_sale_to_the_future(client, car)
+
+    assert (changed["moved_payoffs"], changed["deleted_payoffs"], changed["kept_payoffs"]) == (
+        [],
+        [],
+        [],
+    )
+    assert payments(db) == []
+
+
+def test_a_future_sale_date_is_allowed_without_a_payoff_with_the_sale(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = make_car(db, owner, Stage.LISTED)
+    make_loan(db, owner, {car: 500_000}, fees_cents=0)
+    sell(client, car, sale_date="2026-06-01", pay_off_loans=False)
+
+    changed = move_sale_to_the_future(client, car)
+
+    assert changed["moved_payoffs"] == []
+    assert payments(db) == []
+
+
+def test_a_future_sale_date_is_refused_when_a_payoff_would_move(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = make_car(db, owner, Stage.LISTED)
+    make_loan(db, owner, {car: 500_000}, fees_cents=0)
+    sell(client, car, sale_date="2026-06-01")
+    before = client.get(f"/api/cars/{car.id}").json()
+
+    response = client.patch(f"/api/cars/{car.id}/sale", json={"sale_date": FUTURE})
+
+    assert field_errors(response) == {"sale_date": IN_THE_FUTURE}
+    assert client.get(f"/api/cars/{car.id}").json() == before
+    assert payments(db) == [(D(2026, 6, 1), 509_000, car.id, True)]
+
+
+def change_payoff(client: TestClient, loan_id: int) -> None:
+    """As the owner, to the lender's statement of 5,123.45 on Jun 4."""
+    [payment] = client.get(f"/api/loans/{loan_id}").json()["payments"]
+    response = client.patch(
+        f"/api/loan-payments/{payment['id']}", json={"date": "2026-06-04", "amount_cents": 512_345}
+    )
+    assert response.status_code == 200, response.json()
+
+
+def test_a_future_sale_date_is_allowed_when_the_owner_changed_the_only_payoff(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = make_car(db, owner, Stage.LISTED)
+    loan = make_loan(db, owner, {car: 500_000}, fees_cents=0)
+    sell(client, car, sale_date="2026-06-01")
+    change_payoff(client, loan.id)
+
+    changed = move_sale_to_the_future(client, car)
+
+    assert changed["kept_payoffs"] == [
+        {
+            "loan_id": loan.id,
+            "lender": "Westlake Floor Plan",
+            "date": "2026-06-04",
+            "amount_cents": 512_345,
+        }
+    ]
+    assert changed["moved_payoffs"] == []
+    assert payments(db) == [(D(2026, 6, 4), 512_345, car.id, True)]
+
+
+def test_a_future_sale_date_is_refused_when_one_of_two_payoffs_would_move(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = make_car(db, owner, Stage.LISTED)
+    westlake = make_loan(db, owner, {car: 500_000}, fees_cents=0)
+    make_loan(db, owner, {car: 150_000}, lender="Credit Union", apr_basis_points=0, fees_cents=0)
+    sell(client, car, sale_date="2026-06-01")
+    change_payoff(client, westlake.id)
+    before = client.get(f"/api/cars/{car.id}").json()
+
+    response = client.patch(f"/api/cars/{car.id}/sale", json={"sale_date": FUTURE})
+
+    assert field_errors(response) == {"sale_date": IN_THE_FUTURE}
+    assert client.get(f"/api/cars/{car.id}").json() == before
+    assert payments(db) == [
+        (D(2026, 6, 1), 150_000, car.id, True),
+        (D(2026, 6, 4), 512_345, car.id, True),
+    ]
+
+
 # The payoff in the loans API
 
 
