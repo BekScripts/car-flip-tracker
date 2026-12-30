@@ -207,6 +207,33 @@ describe('navigation', () => {
     await submitLogin()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'More' })).toBeDefined()
+    expect(window.location.pathname).toBe('/more')
+  })
+
+  it('shows Home after logging in at /login, replacing the address', async () => {
+    window.history.replaceState(null, '', '/login')
+    const entries = window.history.length
+    stubApi({ ...replies, 'GET /api/auth/me': unauthorized, 'POST /api/auth/login': loggedIn })
+
+    render(<App />)
+    await submitLogin()
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeDefined()
+    expect(window.location.pathname).toBe('/')
+    // Replaced, not added, so Back does not return to /login.
+    expect(window.history.length).toBe(entries)
+  })
+
+  it('shows Home when opening /login while logged in, replacing the address', async () => {
+    window.history.replaceState(null, '', '/login')
+    const entries = window.history.length
+    stubApi(replies)
+
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeDefined()
+    expect(window.location.pathname).toBe('/')
+    expect(window.history.length).toBe(entries)
   })
 
   it('says when there is nothing at an address', async () => {

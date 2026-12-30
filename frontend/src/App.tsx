@@ -13,6 +13,14 @@ type State =
   | { kind: 'loggedIn'; user: User }
   | { kind: 'failed'; message: string }
 
+/**
+ * "/login" is not a screen, but password managers and old bookmarks open it. Once logged in, show
+ * Home there instead, replacing the address so Back does not return to it.
+ */
+function leaveLoginAddress() {
+  if (window.location.pathname === '/login') window.history.replaceState(null, '', '/')
+}
+
 export default function App() {
   const [state, setState] = useState<State>({ kind: 'checking' })
   const [attempt, setAttempt] = useState(0)
@@ -28,6 +36,7 @@ export default function App() {
     fetchMe(controller.signal)
       .then((user) => {
         if (controller.signal.aborted) return
+        if (user) leaveLoginAddress()
         setState(user ? { kind: 'loggedIn', user } : { kind: 'loggedOut' })
       })
       .catch((error: unknown) => {
@@ -44,6 +53,7 @@ export default function App() {
       return (
         <LoginPage
           onLogin={(user) => {
+            leaveLoginAddress()
             setState({ kind: 'loggedIn', user })
           }}
         />
