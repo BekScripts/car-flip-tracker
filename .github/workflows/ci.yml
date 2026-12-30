@@ -90,6 +90,16 @@ jobs:
           fetch-depth: 0 # The test clones this checkout, which a shallow one does not allow.
       - run: scripts/test-stack.sh
 
+  backup:
+    name: Backup and restore
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # The test clones this checkout, which a shallow one does not allow.
+      - run: scripts/test-backup.sh
+
   scripts:
     name: Shellcheck
     runs-on: ubuntu-24.04

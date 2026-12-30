@@ -7,7 +7,8 @@ Puts the app on a home Linux server and opens it on your phone from anywhere, ov
 >
 > - Never use `tailscale funnel`, and never forward a port to the server on your router. Either one
 >   puts the app on the public internet.
-> - Do not enter real data until backups work. For now, losing the server's disk loses everything.
+> - Do not enter real data until backups work (step 9). Without them, losing the server's disk loses
+>   everything.
 
 You need a server with Ubuntu or Debian, a user on it that can use `sudo`, and a Tailscale account.
 Run every command on the server unless a step says otherwise. Commands were checked against the
@@ -198,6 +199,102 @@ again.
 
 You may have to log in once more there. Tailscale must be connected whenever you use it.
 
+## 9. Backups
+
+Every night the server backs up the database with [restic](https://restic.readthedocs.io/), encrypts
+it before it leaves the house, and sends it to a storage bucket outside the house. Any storage that
+speaks the S3 protocol works, such as Backblaze B2, Cloudflare R2, Wasabi or Amazon S3, so you can
+switch provider later.
+
+**At the provider**, in a browser: create a private bucket, then an access key that can only use that
+bucket. Note the bucket's S3 endpoint, shown on the bucket's page.
+
+**On the server**, this creates `backup.env`, readable by your user only, with a random encryption
+password:
+
+```sh
+install -m 600 backup.env.example backup.env
+sed -i "s|^RESTIC_PASSWORD=.*|RESTIC_PASSWORD=$(openssl rand -base64 33)|" backup.env
+nano backup.env
+```
+
+In the editor, set `RESTIC_REPOSITORY` to `s3:` followed by the endpoint, the bucket and a folder name,
+and fill in the access key.
+
+**Keep a copy of `backup.env` away from the server**, for example in a password manager or printed on
+paper. It holds the encryption password: without it, nobody can open the backups, not even you. If the
+server dies, it goes with it.
+
+Set up the storage, then take the first backup and test restoring it:
+
+```sh
+scripts/backup.sh init
+scripts/backup.sh
+scripts/restore-test.sh
+```
+
+Each one ends with `Backup done`, `Restore test passed` or an error. Then run them on a schedule:
+
+```sh
+scripts/install-backup-timers.sh
+```
+
+It asks for your `sudo` password and lists the two timers:
+
+- **Backup** every night at 03:30. It keeps every backup of the last 3 days, and before that the last
+  backup of each of the last 7 days, 4 weeks and 12 months. It deletes older ones, and checks that
+  the stored backups are intact.
+- **Restore test** every Sunday at 05:00. It reads back a tenth of the stored data to find damage,
+  restores the latest backup into a separate database, checks that the migrations and the data match
+  the backup, then deletes that database.
+
+If the server was off at that time, they run as soon as it is back on. Only one backup, restore or
+restore test runs at a time; the next one waits.
+
+`scripts/deploy.sh` also backs up before every update, since an update can change the database.
+
+**Check** when the last good backup and restore test ran, and see the logs of the last runs:
+
+```sh
+cat backup-status/last-backup backup-status/last-restore-test
+journalctl -u car-flip-tracker-backup -u car-flip-tracker-restore-test -n 50
+```
+
+A run that fails ends its log with a line starting with `FAILED:`, and
+`systemctl --failed` lists it.
+
+## Restore a backup
+
+List the backups:
+
+```sh
+scripts/restore.sh --list
+```
+
+Restore one into a separate database, `carflip_restore`, which the app does not use. Without an ID it
+takes the latest. The live database is not touched:
+
+```sh
+scripts/restore.sh 1a2b3c4d
+```
+
+It prints how to look at that database and how to delete it.
+
+To **replace the live database** with a backup, add `--replace-live`. It asks you to type
+`replace carflip` to confirm, takes a fresh backup of the live database first, then swaps the
+databases and restarts the app. Changes made after the chosen backup are lost.
+
+```sh
+scripts/restore.sh 1a2b3c4d --replace-live
+```
+
+**On a new server**, after the old one died: follow steps 1 to 6, put your copy of `backup.env` in the
+folder with `install -m 600`, then run `scripts/restore.sh --replace-live` and step 9's
+`scripts/install-backup-timers.sh`.
+
+Only the database is backed up. To also back up a folder, such as uploaded files, add it to
+`backup_folders` in `scripts/backup-lib.sh`.
+
 ## Everyday use
 
 **Update** to the latest version. Your data stays:
@@ -242,4 +339,7 @@ docker image prune
 | The page does not open on the phone | Check that Tailscale is connected on the phone, then run `tailscale status` and `tailscale serve status` on the server |
 | The page opens, but logging in always fails | `APP_ORIGIN` must be exactly the address in the browser. Fix `.env` and run `scripts/deploy.sh` |
 | `deploy.sh` says the app did not start | Read the api logs it printed above the error |
+| `deploy.sh` says the backup failed | Read the messages above it, fix the problem and run `scripts/deploy.sh` again. The running version was not touched |
+| A backup or restore test failed | Run `journalctl -u car-flip-tracker-backup -u car-flip-tracker-restore-test -n 100` and read the lines above `FAILED:` |
+| A backup waits for another one | Only one runs at a time. `systemctl list-timers 'car-flip-tracker-*'` shows when the timers run |
 | Forgot the password | See "Reset the password" in the [README](../README.md#reset-the-password) |
