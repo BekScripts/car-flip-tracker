@@ -1,10 +1,28 @@
 // Read and shown as UTC, so a date without a time never moves to the day before.
 const formatter = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
 
+/** "2026-12-29", as the API sends it, as midnight UTC. */
+function parseDate(date: string): Date {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new RangeError(`Not a date: ${date}`)
+  return new Date(`${date}T00:00:00Z`)
+}
+
 /** "2026-12-29", as the API sends it, is "Dec 29, 2026". */
 export function formatDate(date: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new RangeError(`Not a date: ${date}`)
-  return formatter.format(new Date(`${date}T00:00:00Z`))
+  return formatter.format(parseDate(date))
+}
+
+const withWeekday = new Intl.DateTimeFormat('en-US', {
+  weekday: 'long',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+
+/** "2026-12-30" is "Wednesday, Dec 30, 2026". */
+export function formatDayDate(date: string): string {
+  return withWeekday.format(parseDate(date))
 }
 
 /** Today on this device, as "2026-12-29". */

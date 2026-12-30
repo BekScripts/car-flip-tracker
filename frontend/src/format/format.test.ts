@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate } from './date.ts'
+import { formatDate, formatDayDate } from './date.ts'
 import { formatDollars, formatMoney, formatProfit, parseMoney } from './money.ts'
 import { formatPercent, parsePercent } from './percent.ts'
 
@@ -149,5 +149,13 @@ describe('formatDate', () => {
 
   it.each(['', '12/31/2026', '2026-12-31T23:00:00Z', '2026-13-01'])('refuses %j', (text) => {
     expect(() => formatDate(text)).toThrow(RangeError)
+  })
+})
+
+describe('formatDayDate', () => {
+  it('starts with the day of the week', () => {
+    expect(formatDayDate('2026-12-30')).toBe('Wednesday, Dec 30, 2026')
+    expect(formatDayDate('2027-01-01')).toBe('Friday, Jan 1, 2027')
+    expect(() => formatDayDate('2026-13-01')).toThrow(RangeError)
   })
 })

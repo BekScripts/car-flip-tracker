@@ -1,0 +1,29 @@
+/* The login page: the title and the form in one panel, narrow and near the top. */
+.login {
+  max-width: 26rem;
+  padding-top: max(2rem, env(safe-area-inset-top));
+}
+
+.login__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.5rem 1rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.login h1 {
+  margin: 0;
+}
+
+@media (min-width: 48rem) {
+  .login {
+    padding-top: 6rem;
+  }
+
+  .login__panel {
+    padding: 2rem 1.5rem;
+  }
+}

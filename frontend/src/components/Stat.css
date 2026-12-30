@@ -1,6 +1,7 @@
 /*
  * One panel. Each stat draws the line on its left and on its top, and the panel cuts off the ones
- * on its own edges, so the lines follow however the stats wrap. A long amount wraps in its cell.
+ * on its own edges, so the lines follow however the stats wrap. A stat is as wide as its amount, so
+ * a long amount moves to a line of its own instead of breaking inside the number.
  */
 .stat-group {
   display: flex;
@@ -18,13 +19,12 @@
   border: 1px solid var(--hairline);
   border-radius: var(--radius);
   background: var(--surface);
-  overflow-wrap: anywhere;
-  container-type: inline-size;
 }
 
-/* Two on a row on a phone. */
+/* Two on a row on a phone, unless an amount needs more room. */
 .stat-group > .stat {
-  flex: 1 1 9.5rem;
+  flex: 1 1 auto;
+  min-width: min(9.5rem, 100%);
   border: none;
   border-radius: 0;
   background: none;
@@ -36,28 +36,33 @@
 .stat dt,
 .stat__note {
   margin: 0;
+  overflow-wrap: anywhere;
+  /* Labels wrap, so only the amount decides how wide a stat is. */
+  contain: inline-size;
   color: var(--muted);
   font-size: var(--font-size-detail);
 }
 
 .stat__value {
   margin: 0;
-  /* Smaller in a narrow box, so an amount like $18,450.50 stays on one line on a phone. */
-  font-size: clamp(1.125rem, 14cqi, var(--font-size-figure));
+  font-size: var(--font-size-figure);
   font-weight: 700;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
+  /* Never inside a number. Only an amount wider than the whole panel breaks. */
+  overflow-wrap: break-word;
 }
 
 .figure {
   margin: 0;
   min-width: 0;
-  overflow-wrap: anywhere;
+  container-type: inline-size;
 }
 
 .figure dt,
 .figure__note {
   margin: 0;
+  overflow-wrap: anywhere;
   color: var(--muted);
   font-size: var(--font-size-detail);
 }
@@ -68,7 +73,9 @@
 
 .figure__value {
   margin: 0.125rem 0 0;
-  font-size: var(--font-size-hero);
+  /* −$9,999,999.99 stays on one line: smaller only in a box too narrow for it at full size. */
+  font-size: max(var(--font-size-detail), min(var(--font-size-hero), 13cqi));
+  white-space: nowrap;
   font-weight: 700;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
