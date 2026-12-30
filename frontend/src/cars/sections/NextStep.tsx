@@ -18,7 +18,7 @@ import { SaleSheet } from '../SaleSheet.tsx'
 
 type Open = { to: Stage; title: string } | { to?: never; title: string } | null
 
-/** One main button for the next step, and the other moves behind it. */
+/** One main button for the next step, and the other moves under it as quiet buttons that wrap. */
 export function NextStep({ car }: { car: CarDetail }) {
   const [open, setOpen] = useState<Open>(null)
   const [selling, setSelling] = useState(false)
@@ -27,6 +27,7 @@ export function NextStep({ car }: { car: CarDetail }) {
   const others = movesFrom(car.stage).filter((stage) => stage !== next?.to)
   // A car can be sold from any stage between bought and listed, such as as-is from repair.
   const sellable = (WORKING_STAGES as readonly Stage[]).includes(car.stage)
+  const moves = others.some((stage) => stage !== 'lost')
   if (!next && others.length === 0) return null
   const sell = () => {
     setSelling(true)
@@ -54,31 +55,35 @@ export function NextStep({ car }: { car: CarDetail }) {
           Didn’t get it
         </Button>
       )}
-      {others.some((stage) => stage !== 'lost') && (
-        <Button
-          variant="quiet"
-          onClick={() => {
-            setOpen({ title: 'Move to another stage' })
-          }}
-        >
-          Move to another stage
-        </Button>
-      )}
-      {sellable && car.stage !== 'listed' && (
-        <Button variant="quiet" onClick={sell}>
-          {SELL_LABEL}
-        </Button>
-      )}
-      {/* Last, so a mistaken win is not undone by mistake too. Sellable cars are the won ones. */}
-      {sellable && (
-        <Button
-          variant="quiet"
-          onClick={() => {
-            setUndoing(true)
-          }}
-        >
-          Undo the win
-        </Button>
+      {(moves || sellable) && (
+        <div className="next-step__more">
+          {moves && (
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setOpen({ title: 'Move to another stage' })
+              }}
+            >
+              Move to another stage
+            </Button>
+          )}
+          {sellable && car.stage !== 'listed' && (
+            <Button variant="quiet" onClick={sell}>
+              {SELL_LABEL}
+            </Button>
+          )}
+          {/* Last, so a mistaken win is not undone by mistake too. Sellable cars are the won ones. */}
+          {sellable && (
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setUndoing(true)
+              }}
+            >
+              Undo the win
+            </Button>
+          )}
+        </div>
       )}
       {open && (
         <MoveSheet

@@ -32,7 +32,7 @@ function Costs({ carId }: { carId: number }) {
 
   return (
     <section className="section" aria-labelledby="costs-title">
-      <h2 id="costs-title">Costs</h2>
+      <h2 id="costs-title">Expenses</h2>
       <LoadedState result={expenses}>
         {(list) => (
           <>
@@ -45,6 +45,15 @@ function Costs({ carId }: { carId: number }) {
                   : undefined
               }
             />
+            <Button
+              variant="secondary"
+              icon="plus"
+              onClick={() => {
+                setOpen('new')
+              }}
+            >
+              Add expense
+            </Button>
             {list.categories.length > 0 && (
               <Bars
                 bars={list.categories.map(({ category, total_cents: cents }) => ({
@@ -54,13 +63,6 @@ function Costs({ carId }: { carId: number }) {
                 }))}
               />
             )}
-            <Button
-              onClick={() => {
-                setOpen('new')
-              }}
-            >
-              Add expense
-            </Button>
             {list.expenses.length === 0 ? (
               <EmptyState title="No expenses yet">
                 Add fees, shipping, parts and anything else this car costs, as it happens.

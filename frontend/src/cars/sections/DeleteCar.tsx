@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useLocation } from 'wouter'
 import { deleteCar, fetchDeletion, type CarDetail, type Deletion } from '../../api/cars.ts'
 import { describeError } from '../../api/client.ts'
@@ -13,24 +13,37 @@ export function DeleteCar({ car }: { car: CarDetail }) {
   const [, navigate] = useLocation()
   const showToast = useToast()
   const [checking, setChecking] = useState(false)
+  // Set at once, so a second press in the same moment is also refused.
+  const busy = useRef(false)
   const [deletion, setDeletion] = useState<Deletion | null>(null)
 
   async function ask() {
+    // Pressed again while checking: nothing more is sent or opened.
+    if (busy.current) return
+    busy.current = true
     setChecking(true)
     try {
       setDeletion(await fetchDeletion(car.id, new AbortController().signal))
     } catch (error) {
       showToast(`Could not check what goes with the car. ${describeError(error)}`)
     } finally {
+      busy.current = false
       setChecking(false)
     }
   }
 
   return (
     <section className="section">
-      <Button variant="secondary" disabled={checking} onClick={() => void ask()}>
+      {/*
+        Never disabled, so it keeps the focus while the check runs, and the dialogs can give it
+        back when they close. A screen reader hears that it is busy.
+      */}
+      <Button variant="danger" aria-disabled={checking} onClick={() => void ask()}>
         Delete car
       </Button>
+      <span className="visually-hidden" aria-live="polite">
+        {checking ? 'Checking what goes with the car…' : ''}
+      </span>
       {deletion?.refusal && (
         <Sheet
           title="This car cannot be deleted"

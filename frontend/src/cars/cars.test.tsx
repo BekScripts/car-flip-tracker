@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Expense, ExpenseList } from '../api/expenses.ts'
+import type { LoanDetail } from '../api/loans.ts'
 import App from '../App.tsx'
 import { today } from '../format/date.ts'
 import { jsonResponse, makeCar, makeResults, sentBody, stubApi } from '../testing.ts'
@@ -215,9 +216,7 @@ describe('the car page', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByRole('button', { name: 'Bid on it again' })).toBeDefined()
-    expect(screen.getByRole('region', { name: 'Summary' }).textContent).toContain(
-      'Went for$9,100.00',
-    )
+    expect(screen.getByText('Went for').parentElement?.textContent).toBe('Went for$9,100.00')
     expect(sentBody(fetchMock, 'POST /api/cars/1/stage')).toEqual({
       stage: 'lost',
       date: today(),
@@ -472,10 +471,11 @@ describe('selling a car', () => {
     const text = results().textContent
     expect(text).toContain('Sale price$11,500.00')
     expect(text).toContain('Purchase price$9,000.00Repairs$1,000.00Selling$300.00')
-    expect(text).toContain('Total cost$10,300.00Return11.65%Days held30 days')
+    expect(text).toContain('Return 11.65%')
+    expect(text).toContain('Total cost$10,300.00Days held30 days')
     expect(text).not.toContain('Shipping')
     // The profit comes first, above the list of expenses.
-    const costs = screen.getByRole('region', { name: 'Costs' })
+    const costs = screen.getByRole('region', { name: 'Expenses' })
     expect(results().compareDocumentPosition(costs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(sentBody(fetchMock, 'POST /api/cars/1/sale')).toEqual({
@@ -551,7 +551,7 @@ describe('selling a car', () => {
     await waitFor(() => {
       expect(results().textContent).toContain('Loss−\u2060$500.00')
     })
-    expect(results().textContent).toContain('Return−5%')
+    expect(results().textContent).toContain('Return −5%')
     expect(sentBody(fetchMock, 'PATCH /api/cars/1/sale')).toEqual({
       sale_price_cents: 950000,
       sale_date: '2026-12-01',
@@ -584,7 +584,8 @@ describe('selling a car', () => {
     expect(await screen.findByRole('heading', { name: 'Cost so far' })).toBeDefined()
     await waitFor(() => {
       expect(results().textContent).toBe(
-        'Cost so farTotal cost so far$10,000.00Break-even price$10,000.00Days held58 days',
+        'Cost so farPurchase price$9,000.00Repairs$1,000.00Total cost so far$10,000.00' +
+          'Break-even price$10,000.00Days held58 days',
       )
     })
     expect(screen.getByRole('button', { name: 'Mark as sold' })).toBeDefined()
@@ -613,7 +614,7 @@ describe('the costs of a car', () => {
     return { replies, fetchMock }
   }
 
-  const costs = () => screen.getByRole('region', { name: 'Costs' })
+  const costs = () => screen.getByRole('region', { name: 'Expenses' })
 
   it('adds an expense, and the total updates', async () => {
     const { replies, fetchMock } = openCosts(noExpenses)
@@ -814,7 +815,7 @@ describe('the costs of a car', () => {
     open('/cars/1')
 
     expect(await screen.findByRole('button', { name: 'I won it' })).toBeDefined()
-    expect(screen.queryByRole('region', { name: 'Costs' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Expenses' })).toBeNull()
   })
 })
 
@@ -1246,5 +1247,676 @@ describe('editing a car', () => {
       listed_date: null,
       listed_where: '',
     })
+  })
+})
+
+/** A loan as the API sends it: $10,000.00 for the car, with $865.00 overdue. */
+function makeLoan(fields: Partial<LoanDetail> = {}): LoanDetail {
+  const car = { id: 1, year: 2018, make: 'Toyota', model: 'Camry', trim: null, stage: 'repair' }
+  return {
+    id: 5,
+    lender: 'Westlake Floor Plan',
+    start_date: '2026-11-01',
+    principal_cents: 1000000,
+    apr_basis_points: 730,
+    term_months: 12,
+    monthly_payment_cents: 86500,
+    first_due_date: '2026-12-01',
+    fees_cents: 0,
+    notes: null,
+    created_at: '2026-11-01T15:00:00Z',
+    updated_at: '2026-11-01T15:00:00Z',
+    cars: [car],
+    paid_cents: 0,
+    paid_principal_cents: 0,
+    paid_interest_cents: 0,
+    paid_overpaid_cents: 0,
+    balance_cents: 1000000,
+    payoff_cents: 1011600,
+    next_due: { date: '2027-01-01', amount_cents: 86500 },
+    overdue_cents: 86500,
+    progress_basis_points: 0,
+    shares: [
+      {
+        car,
+        principal_cents: 1000000,
+        fees_cents: 0,
+        balance_cents: 1000000,
+        payoff_cents: 1011600,
+        interest_cents: 11600,
+        paid_cents: 0,
+      },
+    ],
+    payments: [],
+    ...fields,
+  } as LoanDetail
+}
+
+/** The same loan for this car and a Civic, half each. */
+function sharedLoan(fields: Partial<LoanDetail> = {}): LoanDetail {
+  const loan = makeLoan(fields)
+  const civic = { id: 2, year: 2017, make: 'Honda', model: 'Civic', trim: null, stage: 'repair' }
+  const half = {
+    principal_cents: 500000,
+    fees_cents: 0,
+    balance_cents: 500000,
+    payoff_cents: 505800,
+    interest_cents: 5800,
+    paid_cents: 0,
+  }
+  return {
+    ...loan,
+    cars: [...loan.cars, civic],
+    shares: [
+      { ...half, car: loan.cars[0] },
+      { ...half, car: civic },
+    ],
+  } as LoanDetail
+}
+
+const loanList = (...loans: LoanDetail[]) => ({
+  loans: [...loans].reverse(),
+  owed_cents: 0,
+  due_this_month_cents: 0,
+  interest_paid_this_year_cents: 0,
+})
+
+const repairCar = makeCar({
+  stage: 'repair',
+  stage_date: '2026-11-12',
+  purchase_price_cents: 900000,
+  purchase_date: '2026-11-01',
+  auction_source: 'Copart',
+})
+
+/** The car page of a car, with its results, expenses and loans. */
+function openCar(car = repairCar, loans: LoanDetail[] = [], results = makeResults()) {
+  const replies: Record<string, () => Response | Promise<Response>> = {
+    'GET /api/auth/me': loggedIn,
+    'GET /api/cars/1': () => jsonResponse(200, car),
+    'GET /api/cars/1/results': () => jsonResponse(200, results),
+    'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
+    'GET /api/loans': () => jsonResponse(200, loanList(...loans)),
+  }
+  for (const loan of loans) {
+    replies[`GET /api/loans/${String(loan.id)}`] = () => jsonResponse(200, loan)
+  }
+  const fetchMock = stubApi(replies)
+  open('/cars/1')
+  return { replies, fetchMock }
+}
+
+/** The parts of the page by where they stand: above both columns, then each column. */
+function layout() {
+  const name = (part: Element) =>
+    part.getAttribute('aria-label') ??
+    document.getElementById(part.getAttribute('aria-labelledby') ?? '')?.textContent ??
+    part.querySelector('button')?.textContent
+  const parts = (selector: string) => [...document.querySelectorAll(selector)].map(name)
+  return {
+    above: parts('.car > section'),
+    left: parts('.car__column:first-child > section'),
+    right: parts('.car__column:last-child > section'),
+  }
+}
+
+const region = (name: string) => screen.getByRole('region', { name })
+/** What is said under the stage at the top, such as "Max bid$6,000.00". */
+const stagePrice = () => document.querySelector('.car-summary__price')?.textContent ?? null
+
+describe('the parts of the car page', () => {
+  it('for a car in bidding: next step and bid, then progress, details and delete', async () => {
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, makeCar({ auction_source: 'Copart' })),
+    })
+    open('/cars/1')
+
+    expect(await screen.findByRole('button', { name: 'I won it' })).toBeDefined()
+    expect(layout()).toEqual({
+      above: [],
+      left: ['Next step', 'Bid'],
+      right: ['Progress', 'Details', 'Delete car'],
+    })
+    // Not checked for a car that cannot be in a loan.
+    expect(screen.queryByText(/overdue/)).toBeNull()
+  })
+
+  it('for a bought car: what needs attention above, the money and the work below', async () => {
+    openCar(repairCar, [makeLoan()])
+
+    expect(await screen.findByRole('button', { name: 'List it' })).toBeDefined()
+    expect(layout()).toEqual({
+      above: ['Needs attention'],
+      left: ['Next step', 'Cost so far', 'Expenses'],
+      right: ['Loan', 'Progress', 'Details', 'Delete car'],
+    })
+  })
+
+  it('for a sold car: the result first', async () => {
+    const sold = makeCar({
+      ...repairCar,
+      stage: 'sold',
+      sale_price_cents: 1150000,
+      sale_date: '2026-12-01',
+    })
+    openCar(sold, [], makeResults({ profit_cents: 150000, return_basis_points: 1500 }))
+
+    expect(await screen.findByRole('heading', { name: 'Result' })).toBeDefined()
+    expect(layout()).toEqual({
+      above: [],
+      left: ['Result', 'Expenses'],
+      right: ['Loan', 'Progress', 'Details', 'Delete car'],
+    })
+  })
+
+  it('for a lost car: the next step, then progress, details and delete', async () => {
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, makeCar({ stage: 'lost', auction_source: 'Copart' })),
+    })
+    open('/cars/1')
+
+    expect(await screen.findByRole('button', { name: 'Bid on it again' })).toBeDefined()
+    expect(layout()).toEqual({
+      above: [],
+      left: ['Next step'],
+      right: ['Progress', 'Details', 'Delete car'],
+    })
+  })
+
+  it('has the title with Edit, the stage, and the other moves after the main one', async () => {
+    openCar()
+
+    expect(await screen.findByRole('heading', { level: 1, name: '2018 Toyota Camry' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/cars/1/edit')
+    expect(document.querySelector('.car-summary__stage')?.textContent).toMatch(
+      /^Repair\d+ days in this stage, since Nov 12, 2026$/,
+    )
+    const moves = within(region('Next step'))
+      .getAllByRole('button')
+      .map((button) => button.textContent)
+    expect(moves).toEqual(['List it', 'Move to another stage', 'Mark as sold', 'Undo the win'])
+  })
+
+  it('has the steps with their dates, the current one, and every stage change', async () => {
+    openCar(
+      makeCar({
+        ...repairCar,
+        stage_changes: [
+          { id: 1, stage: 'bidding', date: '2026-10-28' },
+          { id: 2, stage: 'bought', date: '2026-11-01' },
+          { id: 3, stage: 'repair', date: '2026-11-12' },
+        ],
+      }),
+    )
+
+    const progress = await screen.findByRole('region', { name: 'Progress' })
+    const steps = within(progress).getAllByRole('listitem').slice(0, 6)
+    expect(steps.map((step) => step.textContent)).toEqual([
+      'Bidding (done)Oct 28, 2026',
+      'Bought (done)Nov 1, 2026',
+      'Shipping (done)',
+      'RepairNov 12, 2026',
+      'Listed',
+      'Sold',
+    ])
+    expect(steps[3]?.getAttribute('aria-current')).toBe('step')
+    expect(within(progress).getByText('Every stage change (3)')).toBeDefined()
+  })
+})
+
+describe('the amounts of the car page', () => {
+  const amounts = {
+    max_bid_cents: 600000,
+    purchase_price_cents: 900000,
+    purchase_date: '2026-11-01',
+    asking_price_cents: 1200000,
+  }
+  /** How often an amount is on the page. */
+  const times = (text: string) => screen.queryAllByText(text, { exact: true }).length
+
+  it('shows the max bid while bidding under the stage, and not in Details', async () => {
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, makeCar({ auction_source: 'Copart' })),
+    })
+    open('/cars/1')
+
+    await screen.findByRole('button', { name: 'I won it' })
+    expect(stagePrice()).toBe('Max bid$6,000.00')
+    expect(region('Details').textContent).not.toContain('Max bid')
+    expect(times('$6,000.00')).toBe(1)
+  })
+
+  it('shows the asking price once listed under the stage, the max bid in Details', async () => {
+    openCar(makeCar({ ...amounts, stage: 'listed', listed_date: '2026-11-20' }))
+
+    await screen.findByText('Total cost so far')
+    expect(stagePrice()).toBe('Asking$12,000.00')
+    expect(region('Details').textContent).toContain('Max bid$6,000.00')
+    expect(region('Details').textContent).not.toContain('Asking')
+    expect(region('Details').textContent).not.toContain('Paid')
+    expect(region('Cost so far').textContent).toContain('Purchase price$9,000.00')
+    expect(times('$12,000.00')).toBe(1)
+    expect(times('$6,000.00')).toBe(1)
+    expect(times('$9,000.00')).toBe(1)
+  })
+
+  it('shows what a lost car went for under the stage, the max bid in Details', async () => {
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () =>
+        jsonResponse(200, makeCar({ stage: 'lost', lost_sold_for_cents: 910000 })),
+    })
+    open('/cars/1')
+
+    await screen.findByRole('button', { name: 'Bid on it again' })
+    expect(stagePrice()).toBe('Went for$9,100.00')
+    expect(region('Details').textContent).toBe('DetailsMax bid$6,000.00')
+  })
+
+  it('shows no price under the stage in repair, and both prices in Details', async () => {
+    openCar(makeCar({ ...amounts, stage: 'repair' }))
+
+    await screen.findByText('Total cost so far')
+    expect(stagePrice()).toBeNull()
+    expect(region('Details').textContent).toContain('Max bid$6,000.00')
+    expect(region('Details').textContent).toContain('Asking$12,000.00')
+    expect(times('$9,000.00')).toBe(1)
+  })
+
+  it('shows the sale price of a sold car only in its result', async () => {
+    const sold = makeCar({
+      ...amounts,
+      stage: 'sold',
+      sale_price_cents: 1150000,
+      sale_date: '2026-12-01',
+    })
+    openCar(sold, [], makeResults({ profit_cents: 150000, return_basis_points: 1500 }))
+
+    await screen.findByRole('heading', { name: 'Result' })
+    expect(stagePrice()).toBeNull()
+    expect(region('Result').textContent).toContain('Sale price$11,500.00')
+    expect(screen.queryByText('Sold for')).toBeNull()
+    expect(region('Details').textContent).toContain('Max bid$6,000.00')
+    expect(region('Details').textContent).toContain('Asking$12,000.00')
+    expect(times('$11,500.00')).toBe(1)
+    expect(times('$9,000.00')).toBe(1)
+  })
+
+  it('lists the cost groups in the API’s order, including one below 0, then the total', async () => {
+    const results = makeResults({
+      total_cost_cents: 1035050,
+      cost_groups: [
+        { group: 'purchase', total_cents: 900000 },
+        { group: 'auction_fees', total_cents: 0 },
+        { group: 'shipping', total_cents: 65000 },
+        { group: 'repairs', total_cents: 100000 },
+        { group: 'selling', total_cents: 0 },
+        { group: 'other', total_cents: -35000 },
+        { group: 'loan', total_cents: 5050 },
+      ],
+      break_even_cents: 1035050,
+      days_held: 58,
+    })
+    openCar(repairCar, [], results)
+
+    const cost = await screen.findByRole('region', { name: 'Cost so far' })
+    await within(cost).findByText('Total cost so far')
+    expect(cost.textContent).toBe(
+      'Cost so far' +
+        'Purchase price$9,000.00Shipping$650.00Repairs$1,000.00Other−⁠$350.00' +
+        'Loan cost$50.50Total cost so far$10,350.50' +
+        'Break-even price$10,350.50Days held58 days',
+    )
+  })
+
+  it.each([
+    [150000, 1500, 'Profit+$1,500.00', 'Return 15%', 'profit'],
+    [-50000, -500, 'Loss−⁠$500.00', 'Return −5%', 'loss'],
+    [0, 0, 'Profit$0.00', 'Return 0%', 'even'],
+  ])('shows a result of %i cents in words and with its sign', async (cents, percent, words, ret) => {
+    const sold = makeCar({
+      ...repairCar,
+      stage: 'sold',
+      sale_price_cents: 1000000 + cents,
+      sale_date: '2026-12-01',
+    })
+    openCar(
+      sold,
+      [],
+      makeResults({ profit_cents: cents, return_basis_points: percent, cash_left_cents: 400000 }),
+    )
+
+    const result = await screen.findByRole('region', { name: 'Result' })
+    await within(result).findByText('Total cost')
+    expect(result.querySelector('.car-result__figure')?.textContent).toBe(words)
+    expect(result.querySelector('.car-result__return')?.textContent).toBe(ret)
+    expect(result.textContent).toContain(
+      'Purchase price$9,000.00Repairs$1,000.00Total cost$10,000.00Days held30 daysCash left$4,000.00',
+    )
+    expect(within(result).getByRole('button', { name: 'Edit sale' })).toBeDefined()
+    expect(within(result).getByRole('button', { name: 'Undo sale' })).toBeDefined()
+  })
+
+  it('shows every fact in Details, each with its label, in order', async () => {
+    const car = makeCar({
+      ...amounts,
+      stage: 'sold',
+      vin: '1FTEW1EF5GFA12345',
+      mileage: 123456,
+      title_type: 'rebuilt',
+      color: 'Blue',
+      location: 'Lot B',
+      body_type: 'Sedan',
+      auction_source: 'Copart',
+      lot_number: '4455',
+      auction_date: '2026-10-28',
+      link: 'https://example.com/1',
+      listed_date: '2026-11-20',
+      listed_where: 'Facebook',
+      sale_price_cents: 1150000,
+      sale_date: '2026-12-01',
+      buyer_name: 'Sam Rivera',
+      damage_notes: 'Front bumper',
+      notes: 'Runs well',
+    })
+    openCar(car, [], makeResults({ profit_cents: 150000, return_basis_points: 1500 }))
+
+    const details = await screen.findByRole('region', { name: 'Details' })
+    expect(details.textContent).toBe(
+      'Details' +
+        'VIN1FTEW1EF5GFA12345Mileage123,456TitleRebuiltColorBlueLocationLot BBodySedan' +
+        'AuctionCopartLot4455Auction dateOct 28, 2026Max bid$6,000.00Linkhttps://example.com/1' +
+        'Bought onNov 1, 2026Asking$12,000.00Listed onNov 20, 2026Listed atFacebook' +
+        'Sold onDec 1, 2026BuyerSam RiveraDamageFront bumperNotesRuns well',
+    )
+  })
+})
+
+describe('the loans of a car', () => {
+  const attention = () => screen.queryByRole('region', { name: 'Needs attention' })
+
+  it('shows an overdue loan above the next step, and the car’s share', async () => {
+    openCar(repairCar, [makeLoan()])
+
+    const band = await screen.findByRole('link', { name: /Overdue loan payment/ })
+    expect(band.textContent).toBe('Overdue loan payment Westlake Floor Plan$865.00')
+    expect(band.getAttribute('href')).toBe('/loans/5')
+    const loan = region('Loan')
+    expect(within(loan).getByRole('link', { name: 'Westlake Floor Plan' })).toBeDefined()
+    expect(loan.textContent).toContain(
+      'Payoff today$10,116.00Principal left$10,000.00Interest a day$2.00Overdue$865.00',
+    )
+    expect(loan.textContent).not.toContain('share')
+    expect(loan.textContent).toContain(
+      'These are estimates. The lender’s statement is the final word.',
+    )
+  })
+
+  it('says an overdue amount is for the whole loan when the loan has more cars', async () => {
+    openCar(repairCar, [sharedLoan()])
+
+    const band = await screen.findByRole('link', { name: /Overdue loan payment/ })
+    expect(band.textContent).toBe(
+      'Overdue loan payment Westlake Floor Plan · on the whole loan, for 2 cars$865.00',
+    )
+    const loan = region('Loan')
+    expect(loan.textContent).toContain('This car’s share · shared with 1 more')
+    expect(loan.textContent).toContain(
+      'Payoff today$5,058.00Principal left$5,000.00Interest a day$1.00',
+    )
+    expect(loan.textContent).toContain('Overdue on the whole loan, for 2 cars$865.00')
+  })
+
+  it('shows each of two loans, and only the overdue one needs attention', async () => {
+    const credit = makeLoan({ id: 6, lender: 'Credit Union', overdue_cents: 0 })
+    openCar(repairCar, [makeLoan(), credit])
+
+    await screen.findByRole('link', { name: /Overdue loan payment/ })
+    expect(within(attention() as HTMLElement).getAllByRole('link')).toHaveLength(1)
+    const loan = region('Loan')
+    expect(
+      within(loan)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Westlake Floor Plan', 'Credit Union', 'Add loan'])
+    expect(loan.textContent?.match(/Overdue/g)).toHaveLength(1)
+  })
+
+  it('says when the car’s share is paid off', async () => {
+    const loan = sharedLoan({ overdue_cents: 0 })
+    const paidOff = {
+      ...loan,
+      shares: loan.shares.map((share) =>
+        share.car.id === 1 ? { ...share, balance_cents: 0, payoff_cents: 0 } : share,
+      ),
+    }
+    openCar(repairCar, [paidOff])
+
+    const section = await screen.findByRole('region', { name: 'Loan' })
+    await within(section).findByText('Paid off')
+    expect(section.textContent).toContain('This car’s share · shared with 1 more')
+    expect(section.textContent).toContain('Payoff todayPaid off')
+    expect(section.textContent).not.toContain('Principal left')
+    expect(attention()).toBeNull()
+  })
+
+  it('says there is no loan, and offers to add one', async () => {
+    openCar()
+
+    const section = await screen.findByRole('region', { name: 'Loan' })
+    expect(await within(section).findByText('No loan on this car.')).toBeDefined()
+    expect(within(section).getByRole('link', { name: 'Add loan' }).getAttribute('href')).toBe(
+      '/loans/new?car=1',
+    )
+    expect(attention()).toBeNull()
+  })
+
+  it('waits for the overdue check before the next step, so the button does not move', async () => {
+    const { replies } = openCar(repairCar, [makeLoan()])
+    let answer: (response: Response) => void = () => undefined
+    replies['GET /api/loans'] = () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve
+      })
+
+    await screen.findByRole('heading', { level: 1, name: '2018 Toyota Camry' })
+    expect(screen.getByText('Loading…')).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'List it' })).toBeNull()
+
+    answer(jsonResponse(200, loanList(makeLoan())))
+    const band = await screen.findByRole('link', { name: /Overdue loan payment/ })
+    const button = screen.getByRole('button', { name: 'List it' })
+    expect(band.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('says when the loans cannot be checked, keeps the rest working, and tries again', async () => {
+    const { replies } = openCar(repairCar, [makeLoan()])
+    replies['GET /api/loans'] = () => jsonResponse(500, {})
+
+    const failed = await screen.findByText('Could not check for overdue payments')
+    expect(screen.getByRole('button', { name: 'List it' })).toBeDefined()
+    expect(await screen.findByText('Total cost so far')).toBeDefined()
+    expect(screen.queryByText(/\$865\.00/)).toBeNull()
+
+    replies['GET /api/loans'] = () => jsonResponse(200, loanList(makeLoan()))
+    const alert = failed.closest('.section') as HTMLElement
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByRole('link', { name: /Overdue loan payment/ })).toBeDefined()
+    expect(screen.queryByText('Could not check for overdue payments')).toBeNull()
+  })
+
+  it('keeps the last band after a save until the new answer is there', async () => {
+    const { replies } = openCar(repairCar, [makeLoan()])
+    await screen.findByRole('link', { name: /Overdue loan payment/ })
+    let answer: (response: Response) => void = () => undefined
+    replies['GET /api/loans'] = () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve
+      })
+    replies['POST /api/cars/1/expenses'] = () => jsonResponse(201, makeExpense())
+    replies['GET /api/expenses/suggestions'] = () =>
+      jsonResponse(200, { vendors: [], descriptions: [] })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }))
+    type('Amount', '45')
+    type('Category', 'parts')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    expect(screen.getByRole('link', { name: /Overdue loan payment/ })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'List it' })).toBeDefined()
+    const paid = makeLoan({ overdue_cents: 0 })
+    replies['GET /api/loans/5'] = () => jsonResponse(200, paid)
+    answer(jsonResponse(200, loanList(paid)))
+    await waitFor(() => {
+      expect(attention()).toBeNull()
+    })
+  })
+})
+
+describe('deleting a car, and the focus', () => {
+  const refusal = 'This car is in a loan with Westlake Floor Plan. Remove it from the loan first.'
+
+  /** The car page, with the check of what goes with the car answering only when told. */
+  function openDeletion(deletion: Record<string, unknown>) {
+    let reply: ((response: Response) => void) | null = null
+    const fetchMock = stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, makeCar({ auction_source: 'Copart' })),
+      'GET /api/cars/1/deletion': () =>
+        new Promise<Response>((resolve) => {
+          reply = resolve
+        }),
+    })
+    open('/cars/1')
+    return {
+      fetchMock,
+      answer: async (response: Response = jsonResponse(200, deletion)) => {
+        await waitFor(() => {
+          expect(reply).not.toBeNull()
+        })
+        reply?.(response)
+      },
+    }
+  }
+
+  /** Press Delete car from the keyboard, and let the check answer. */
+  async function press(answer: (response?: Response) => Promise<void>, response?: Response) {
+    const button = await screen.findByRole('button', { name: 'Delete car' })
+    button.focus()
+    fireEvent.click(button)
+    // It keeps the focus while it checks, and says it is busy.
+    expect(button).toHaveProperty('disabled', false)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(button)
+    expect(screen.getByText('Checking what goes with the car…')).toBeDefined()
+    await answer(response)
+    return button
+  }
+
+  const closeWith = {
+    Escape: (dialog: HTMLElement) => {
+      ;(dialog as HTMLDialogElement).close()
+    },
+    Cancel: (dialog: HTMLElement) => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    },
+    // The ✕ at the top, named Close.
+    '✕': (dialog: HTMLElement) => {
+      fireEvent.click(dialog.querySelector('.sheet__close') as HTMLElement)
+    },
+  }
+
+  it.each(Object.keys(closeWith) as (keyof typeof closeWith)[])(
+    'gives the focus back to Delete car after %s in "Delete this car?"',
+    async (how) => {
+      const { answer } = openDeletion({ expenses: 0, stage_changes: 1, refusal: null })
+      const button = await press(answer)
+
+      const dialog = await screen.findByRole('dialog', { name: 'Delete this car?' })
+      closeWith[how](dialog)
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull()
+      })
+      expect(document.activeElement).toBe(button)
+      expect(button.getAttribute('aria-disabled')).toBe('false')
+    },
+  )
+
+  const refusalClose = {
+    Escape: closeWith.Escape,
+    Close: (dialog: HTMLElement) => {
+      fireEvent.click(within(dialog).getByText('Close'))
+    },
+    '✕': closeWith['✕'],
+  }
+
+  it.each(Object.keys(refusalClose) as (keyof typeof refusalClose)[])(
+    'gives the focus back to Delete car after %s in "This car cannot be deleted"',
+    async (how) => {
+      const { answer } = openDeletion({ expenses: 0, stage_changes: 1, refusal })
+      const button = await press(answer)
+
+      const dialog = await screen.findByRole('dialog', { name: 'This car cannot be deleted' })
+      refusalClose[how](dialog)
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull()
+      })
+      expect(document.activeElement).toBe(button)
+    },
+  )
+
+  it('keeps the focus on Delete car when the check fails, and says why', async () => {
+    const { answer } = openDeletion({})
+    const button = await press(answer, jsonResponse(500, {}))
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('status').at(-1)?.textContent).toContain(
+        'Could not check what goes with the car.',
+      )
+    })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(button)
+    expect(button.getAttribute('aria-disabled')).toBe('false')
+  })
+
+  it('sends and opens nothing more when pressed again while checking', async () => {
+    const { answer, fetchMock } = openDeletion({ expenses: 0, stage_changes: 1, refusal: null })
+    const button = await screen.findByRole('button', { name: 'Delete car' })
+    fireEvent.click(button)
+    fireEvent.click(button)
+    await answer()
+
+    expect(await screen.findByRole('dialog', { name: 'Delete this car?' })).toBeDefined()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    const checks = fetchMock.mock.calls.filter(([path]) => path === '/api/cars/1/deletion')
+    expect(checks).toHaveLength(1)
+  })
+})
+
+describe('turning the screen across 900px on the car page', () => {
+  it('keeps an open expense sheet, what was typed in it, and the focus', async () => {
+    const width = screenWidth(false)
+    const { replies } = openCar()
+    replies['GET /api/expenses/suggestions'] = () =>
+      jsonResponse(200, { vendors: [], descriptions: [] })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }))
+    const sheet = screen.getByRole('dialog', { name: 'Add expense' })
+    type('Amount', '45')
+    type('Description', 'Brake pads')
+    const description = screen.getByLabelText('Description')
+    description.focus()
+    width.cross()
+
+    expect(screen.getByRole('dialog', { name: 'Add expense' })).toBe(sheet)
+    expect(screen.getByLabelText('Amount')).toHaveProperty('value', '45')
+    expect(document.activeElement).toBe(description)
   })
 })

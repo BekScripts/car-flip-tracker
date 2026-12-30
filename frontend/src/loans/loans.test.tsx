@@ -523,10 +523,11 @@ describe('the loans', () => {
     open('/cars/1')
 
     const section = await screen.findByRole('region', { name: 'Loan' })
+    expect(within(section).getByRole('link', { name: 'Westlake Floor Plan' })).toBeDefined()
     // $10,000.00 x 7.30% / 365 = $2.00 a day.
-    const row = await within(section).findByRole('link', { name: /Westlake/ })
-    expect(row.textContent).toContain('$2.00 a day in interest')
-    expect(row.textContent).toContain('$10,116.00')
+    expect(section.textContent).toContain(
+      'Payoff today$10,116.00Principal left$10,000.00Interest a day$2.00',
+    )
   })
 })
 

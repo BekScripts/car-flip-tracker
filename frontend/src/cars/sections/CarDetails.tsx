@@ -1,35 +1,50 @@
+import type { ReactNode } from 'react'
 import type { CarDetail } from '../../api/cars.ts'
-import { isWebAddress } from '../../domain/cars.ts'
+import { Ledger, LedgerRow } from '../../components/Ledger.tsx'
+import { isWebAddress, TITLE_TYPES } from '../../domain/cars.ts'
 import { formatDate } from '../../format/date.ts'
 import { formatMoney } from '../../format/money.ts'
-import { Fact, Facts } from '../Facts.tsx'
 
-/** Everything else known about the car. */
+/**
+ * Everything else known about the car, left out while empty. Paid and Sold for are in Cost so far
+ * and Result, and the price under the stage is not repeated here.
+ */
 export function CarDetails({ car }: { car: CarDetail }) {
   const money = (cents: number | null) => (cents === null ? null : formatMoney(cents))
   const date = (value: string | null) => (value === null ? null : formatDate(value))
+  const facts: [string, ReactNode][] = [
+    ['VIN', car.vin && <span className="vin">{car.vin}</span>],
+    ['Mileage', car.mileage?.toLocaleString('en-US')],
+    ['Title', car.title_type && TITLE_TYPES[car.title_type]],
+    ['Color', car.color],
+    ['Location', car.location],
+    ['Body', car.body_type],
+    ['Auction', car.auction_source],
+    ['Lot', car.lot_number],
+    ['Auction date', date(car.auction_date)],
+    ['Max bid', car.stage === 'bidding' ? null : money(car.max_bid_cents)],
+    ['Link', car.link && <CarLink link={car.link} />],
+    ['Bought on', date(car.purchase_date)],
+    ['Asking', car.stage === 'listed' ? null : money(car.asking_price_cents)],
+    ['Listed on', date(car.listed_date)],
+    ['Listed at', car.listed_where],
+    ['Sold on', date(car.sale_date)],
+    ['Buyer', car.buyer_name],
+    ['Damage', car.damage_notes && <span className="note">{car.damage_notes}</span>],
+    ['Notes', car.notes && <span className="note">{car.notes}</span>],
+  ]
+  const shown = facts.filter(([, value]) => value !== null && value !== undefined && value !== '')
+  if (shown.length === 0) return null
   return (
-    <section className="section" aria-labelledby="details-title">
+    <section className="section car-details" aria-labelledby="details-title">
       <h2 id="details-title">Details</h2>
-      <Facts>
-        <Fact label="Body">{car.body_type}</Fact>
-        <Fact label="Auction">{car.auction_source}</Fact>
-        <Fact label="Lot">{car.lot_number}</Fact>
-        <Fact label="Auction date">{date(car.auction_date)}</Fact>
-        <Fact label="Max bid">{money(car.max_bid_cents)}</Fact>
-        <Fact label="Link">{car.link && <CarLink link={car.link} />}</Fact>
-        <Fact label="Paid">{money(car.purchase_price_cents)}</Fact>
-        <Fact label="Bought on">{date(car.purchase_date)}</Fact>
-        <Fact label="Asking">{money(car.asking_price_cents)}</Fact>
-        <Fact label="Listed on">{date(car.listed_date)}</Fact>
-        <Fact label="Listed at">{car.listed_where}</Fact>
-        <Fact label="Sold for">{money(car.sale_price_cents)}</Fact>
-        <Fact label="Sold on">{date(car.sale_date)}</Fact>
-        <Fact label="Buyer">{car.buyer_name}</Fact>
-        <Fact label="Went for">{money(car.lost_sold_for_cents)}</Fact>
-        <Fact label="Damage">{car.damage_notes && <p className="note">{car.damage_notes}</p>}</Fact>
-        <Fact label="Notes">{car.notes && <p className="note">{car.notes}</p>}</Fact>
-      </Facts>
+      <Ledger>
+        {shown.map(([label, value]) => (
+          <LedgerRow key={label} label={label}>
+            {value}
+          </LedgerRow>
+        ))}
+      </Ledger>
     </section>
   )
 }
