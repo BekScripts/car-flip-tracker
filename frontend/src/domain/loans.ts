@@ -1,5 +1,5 @@
 import type { LoanCar, LoanDetail, LoanSummary } from '../api/loans.ts'
-import type { DatedPayoff, MovedPayoff, Payoff } from '../api/sales.ts'
+import type { DatedPayoff, LaterOverpaid, MovedPayoff, Payoff } from '../api/sales.ts'
 import { formatDate } from '../format/date.ts'
 import { formatMoney } from '../format/money.ts'
 import { carName } from './cars.ts'
@@ -42,6 +42,23 @@ export function payoffsText(payoffs: readonly Payoff[]): string {
   return listed(payoffs.map((payoff) => `${formatMoney(payoff.amount_cents)} to ${payoff.lender}`))
 }
 
+/** "$500.00 paid to Westlake after Jun 1, 2026", or null when none of it is above the payoff. */
+function paidAfter(payoffs: readonly LaterOverpaid[], date: string): string | null {
+  const parts = payoffs
+    .filter((payoff) => payoff.later_overpaid_cents > 0)
+    .map((payoff) => `${formatMoney(payoff.later_overpaid_cents)} paid to ${payoff.lender}`)
+  return parts.length === 0 ? null : `${listed(parts)} after ${formatDate(date)}`
+}
+
+/** Before a payoff on the date: what it would make later payments overpay, or null. */
+export function laterOverpaidWarning(payoffs: readonly LaterOverpaid[], date: string) {
+  const paid = paidAfter(payoffs, date)
+  return paid === null
+    ? null
+    : `${paid} would be above the payoff, and count as loan cost that lowers the profit. ` +
+        'Check the sale date, or leave the payoff off.'
+}
+
 /** What a new sale date did to the payoffs recorded with the sale, in sentences. */
 export function payoffChanges({
   moved,
@@ -59,6 +76,12 @@ export function payoffChanges({
           payoff.new_amount_cents,
         )}, was ${formatMoney(payoff.old_amount_cents)}.`,
     ),
+    ...moved.flatMap((payoff) => {
+      const paid = paidAfter([payoff], payoff.new_date)
+      return paid === null
+        ? []
+        : [`${paid} is now above the payoff and counts as loan cost. Check the sale date.`]
+    }),
     ...deleted.map(
       (payoff) =>
         `Deleted ${ofLender(payoff)} of ${formatMoney(payoff.amount_cents)}, because other ` +

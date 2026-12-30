@@ -270,7 +270,14 @@ def test_the_payoff_is_recorded_with_the_sale(client: TestClient, owner: User, d
     # Mar 3 to Jun 1 is 90 days at 100 cents a day.
     assert payoffs(client, car, date="2026-06-01") == {
         "date": "2026-06-01",
-        "payoffs": [{"loan_id": loan.id, "lender": "Westlake Floor Plan", "amount_cents": 509_000}],
+        "payoffs": [
+            {
+                "loan_id": loan.id,
+                "lender": "Westlake Floor Plan",
+                "amount_cents": 509_000,
+                "later_overpaid_cents": 0,
+            }
+        ],
         "total_cents": 509_000,
     }
     sold = sell(client, car, sale_date="2026-06-01")
@@ -314,6 +321,99 @@ def test_a_payoff_that_cannot_be_dated_then_stops_the_sale(
     assert field_errors(response) == {"sale_date": message}
     assert client.get(f"/api/cars/{car.id}").json()["stage"] == "listed"
     assert payments(db) == []
+
+
+# A sale dated before payments already recorded
+
+
+def test_a_payoff_before_a_later_payment_says_what_it_would_overpay(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = make_car(db, owner, Stage.LISTED)
+    loan = make_loan(db, owner, {car: 500_000}, apr_basis_points=0, fees_cents=0)
+    make_loan_payment(db, loan, date=D(2026, 6, 10), amount_cents=50_000)
+
+    # Paid off on Jun 1, the 500.00 of Jun 10 is above the payoff and counts as loan cost.
+    [early] = payoffs(client, car, date="2026-06-01")["payoffs"]
+    assert (early["amount_cents"], early["later_overpaid_cents"]) == (500_000, 50_000)
+    # On or after the payment, it is part of the payoff and nothing is overpaid.
+    for day in ("2026-06-10", "2026-06-15"):
+        [later] = payoffs(client, car, date=day)["payoffs"]
+        assert (later["amount_cents"], later["later_overpaid_cents"]) == (450_000, 0)
+
+    # Still allowed, and it costs exactly what was said.
+    sell(client, car, sale_date="2026-06-01", sale_price_cents=1_000_000)
+    assert results(client, car)["cost_groups"][-1] == {"group": "loan", "total_cents": 50_000}
+
+
+def test_with_interest_the_whole_later_payment_is_overpaid(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = make_car(db, owner, Stage.LISTED)
+    loan = make_loan(db, owner, {car: 500_000}, fees_cents=0)
+    make_loan_payment(db, loan, date=D(2026, 6, 10), amount_cents=12_345, car_id=car.id)
+
+    [payoff] = payoffs(client, car, date="2026-06-01")["payoffs"]
+
+    assert (payoff["amount_cents"], payoff["later_overpaid_cents"]) == (509_000, 12_345)
+
+
+def test_a_later_payment_for_the_other_car_overpays_nothing(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = make_car(db, owner, Stage.LISTED)
+    other = make_car(db, owner, Stage.REPAIR)
+    loan = make_loan(db, owner, {car: 500_000, other: 500_000}, fees_cents=0)
+    make_loan_payment(db, loan, date=D(2026, 6, 10), amount_cents=50_000, car_id=other.id)
+    # A normal payment goes to the shares still open, so only to the other car's once this one
+    # is paid off.
+    make_loan_payment(db, loan, date=D(2026, 6, 12), amount_cents=30_000)
+
+    [payoff] = payoffs(client, car, date="2026-06-01")["payoffs"]
+
+    assert (payoff["amount_cents"], payoff["later_overpaid_cents"]) == (509_000, 0)
+
+
+def test_a_payment_on_the_payoff_day_is_not_later(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = make_car(db, owner, Stage.LISTED)
+    loan = make_loan(db, owner, {car: 500_000}, apr_basis_points=0, fees_cents=0)
+    make_loan_payment(db, loan, date=D(2026, 6, 1), amount_cents=50_000)
+
+    [payoff] = payoffs(client, car, date="2026-06-01")["payoffs"]
+
+    assert (payoff["amount_cents"], payoff["later_overpaid_cents"]) == (450_000, 0)
+
+
+def test_a_new_sale_date_before_a_later_payment_says_what_it_would_overpay(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = make_car(db, owner, Stage.LISTED)
+    loan = make_loan(db, owner, {car: 500_000}, apr_basis_points=0, fees_cents=0)
+    make_loan_payment(db, loan, date=D(2026, 6, 10), amount_cents=50_000)
+    sell(client, car, sale_date="2026-06-15")
+
+    changed = client.patch(f"/api/cars/{car.id}/sale", json={"sale_date": "2026-06-01"}).json()
+
+    assert changed["moved_payoffs"] == [
+        {
+            "loan_id": loan.id,
+            "lender": "Westlake Floor Plan",
+            "old_date": "2026-06-15",
+            "old_amount_cents": 450_000,
+            "new_date": "2026-06-01",
+            "new_amount_cents": 500_000,
+            "later_overpaid_cents": 50_000,
+        }
+    ]
+    assert results(client, car)["cost_groups"][-1] == {"group": "loan", "total_cents": 50_000}
+
+    # Moved back after the payment, nothing is overpaid.
+    changed = client.patch(f"/api/cars/{car.id}/sale", json={"sale_date": "2026-06-12"}).json()
+    [moved] = changed["moved_payoffs"]
+    assert (moved["new_amount_cents"], moved["later_overpaid_cents"]) == (450_000, 0)
+    assert results(client, car)["cost_groups"][-1] == {"group": "loan", "total_cents": 0}
 
 
 # Undoing the sale
@@ -389,6 +489,7 @@ def test_a_new_sale_date_moves_the_payoff_at_that_dates_amount(
             "old_amount_cents": 404_720,
             "new_date": "2026-05-01",
             "new_amount_cents": 402_240,
+            "later_overpaid_cents": 0,
         }
     ]
     assert (response.json()["deleted_payoffs"], response.json()["kept_payoffs"]) == ([], [])
@@ -479,6 +580,7 @@ def test_a_payoff_the_owner_changed_keeps_its_date_and_amount(
             "old_amount_cents": 150_000,
             "new_date": "2026-06-02",
             "new_amount_cents": 150_000,
+            "later_overpaid_cents": 0,
         }
     ]
     assert payments(db) == [

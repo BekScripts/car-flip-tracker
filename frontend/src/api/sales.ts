@@ -23,10 +23,21 @@ export interface Payoff {
   amount_cents: number
 }
 
+/**
+ * Paid toward the car after the date, that would be above the payoff amount once it is paid off
+ * then. It would count as loan cost, so a sale dated too early would lower the profit.
+ */
+export interface LaterOverpaid {
+  lender: string
+  later_overpaid_cents: number
+}
+
+export interface PayoffOnDate extends Payoff, LaterOverpaid {}
+
 export interface PayoffList {
   date: string
   /** One for each loan the car still owes on, the oldest loan first. */
-  payoffs: Payoff[]
+  payoffs: PayoffOnDate[]
   total_cents: number
 }
 
@@ -34,7 +45,7 @@ export interface DatedPayoff extends Payoff {
   date: string
 }
 
-export interface MovedPayoff {
+export interface MovedPayoff extends LaterOverpaid {
   loan_id: number
   lender: string
   old_date: string
