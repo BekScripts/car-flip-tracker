@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { CarDetail } from '../../api/cars.ts'
 import { save, useLoad } from '../../api/data.ts'
+import { fetchCarLoans } from '../../api/loans.ts'
 import { fetchResults, type Results } from '../../api/results.ts'
 import { undoSale } from '../../api/sales.ts'
 import { Button } from '../../components/Button.tsx'
@@ -8,6 +9,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog.tsx'
 import { Profit } from '../../components/Profit.tsx'
 import { LoadedState } from '../../components/States.tsx'
 import { useToast } from '../../components/toast.ts'
+import { payoffsText } from '../../domain/loans.ts'
 import { PURCHASED_STAGES } from '../../domain/stages.ts'
 import { COST_GROUPS } from '../../domain/results.ts'
 import { formatDays } from '../../format/date.ts'
@@ -77,6 +79,9 @@ function SaleResult({
         <Fact label="Total cost">{formatMoney(results.total_cost_cents)}</Fact>
         <Fact label="Return">{percent !== null && formatPercent(percent)}</Fact>
         <Fact label="Days held">{formatDays(results.days_held)}</Fact>
+        <Fact label="Cash left">
+          {results.cash_left_cents === null ? null : formatMoney(results.cash_left_cents)}
+        </Fact>
       </Facts>
     </>
   )
@@ -114,17 +119,49 @@ function SaleActions({ car }: { car: CarDetail }) {
           confirmLabel="Undo sale"
           onCancel={close}
           onConfirm={async () => {
-            await save(() => undoSale(car.id))
+            const undone = await save(() => undoSale(car.id))
             close()
-            showToast('Sale undone')
+            const deleted = undone.deleted_payoffs
+            showToast(
+              deleted.length > 0
+                ? `Sale undone. Deleted the loan payoff of ${payoffsText(deleted)}.`
+                : 'Sale undone',
+            )
           }}
         >
           <p>
             The car goes back to listed, and its sale price, date and buyer are cleared. Its
             expenses stay, selling fees included.
           </p>
+          <PayoffsDeletedWithUndo carId={car.id} />
         </ConfirmDialog>
       )}
     </>
+  )
+}
+
+/** The loan payoffs recorded with the sale, which undoing it deletes. */
+function PayoffsDeletedWithUndo({ carId }: { carId: number }) {
+  const loans = useLoad(`loans of car ${String(carId)}`, (signal) => fetchCarLoans(carId, signal))
+  if (loans.error !== null) {
+    return <p>Could not check for loan payoffs recorded with the sale. Undoing deletes them too.</p>
+  }
+  if (!loans.data || loans.loading) return <p>Checking for loan payoffs…</p>
+  const payoffs = loans.data.flatMap((loan) =>
+    loan.payments
+      .filter((payment) => payment.with_sale && payment.car_id === carId)
+      .map((payment) => ({
+        loan_id: loan.id,
+        lender: loan.lender,
+        amount_cents: payment.amount_cents,
+      })),
+  )
+  if (payoffs.length === 0) return null
+  return (
+    <p>
+      The loan {payoffs.length === 1 ? 'payoff' : 'payoffs'} recorded with the sale{' '}
+      {payoffs.length === 1 ? 'is' : 'are'} deleted too: {payoffsText(payoffs)}. The car’s share
+      is owed again and gathers interest.
+    </p>
   )
 }

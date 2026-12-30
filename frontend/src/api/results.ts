@@ -15,6 +15,11 @@ export interface Results {
   return_basis_points: number | null
   /** Only while unsold: the owner's own cash in the car. */
   money_tied_up_cents: number | null
+  /**
+   * Only once sold: the sale price less the expenses and loan payments from the sale date on, and
+   * what is still owed on the car's loans.
+   */
+  cash_left_cents: number | null
 }
 
 /** Only for cars from bought to sold. */

@@ -1,4 +1,6 @@
 import { vi } from 'vitest'
+import type { CarDetail } from './api/cars.ts'
+import type { Results } from './api/results.ts'
 
 export function jsonResponse(
   status: number,
@@ -23,4 +25,77 @@ export function stubApi(replies: Record<string, Reply>) {
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
+}
+
+/** The JSON body sent with the request, such as "POST /api/cars". */
+export function sentBody(fetchMock: ReturnType<typeof stubApi>, request: string): unknown {
+  const [method, path] = request.split(' ')
+  const calls = fetchMock.mock.calls.filter(
+    ([callPath, init]) => callPath === path && (init?.method ?? 'GET') === method,
+  )
+  const init = calls.at(-1)?.[1]
+  return JSON.parse(init?.body as string)
+}
+
+/** A car as the API sends it, in bidding unless fields say otherwise. */
+export function makeCar(fields: Partial<CarDetail> = {}): CarDetail {
+  const car: CarDetail = {
+    id: 1,
+    year: 2018,
+    make: 'Toyota',
+    model: 'Camry',
+    trim: null,
+    vin: null,
+    color: null,
+    mileage: null,
+    body_type: null,
+    title_type: null,
+    auction_source: null,
+    lot_number: null,
+    location: null,
+    link: null,
+    damage_notes: null,
+    notes: null,
+    stage: 'bidding',
+    stage_date: '2026-03-02',
+    auction_date: null,
+    max_bid_cents: 600000,
+    purchase_price_cents: null,
+    purchase_date: null,
+    asking_price_cents: null,
+    listed_date: null,
+    listed_where: null,
+    sale_price_cents: null,
+    sale_date: null,
+    buyer_name: null,
+    lost_sold_for_cents: null,
+    created_at: '2026-03-02T15:00:00Z',
+    updated_at: '2026-03-02T15:00:00Z',
+    stage_changes: [{ id: 1, stage: 'bidding', date: '2026-03-02' }],
+    ...fields,
+  }
+  return car
+}
+
+/** The results of a bought car: $9,000 paid and $1,000 of repairs, held 30 days. */
+export function makeResults(fields: Partial<Results> = {}): Results {
+  return {
+    total_cost_cents: 1000000,
+    cost_groups: [
+      { group: 'purchase', total_cents: 900000 },
+      { group: 'auction_fees', total_cents: 0 },
+      { group: 'shipping', total_cents: 0 },
+      { group: 'repairs', total_cents: 100000 },
+      { group: 'selling', total_cents: 0 },
+      { group: 'other', total_cents: 0 },
+      { group: 'loan', total_cents: 0 },
+    ],
+    break_even_cents: 1000000,
+    days_held: 30,
+    profit_cents: null,
+    return_basis_points: null,
+    money_tied_up_cents: 1000000,
+    cash_left_cents: null,
+    ...fields,
+  }
 }

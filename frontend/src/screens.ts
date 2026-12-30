@@ -7,6 +7,9 @@ import CarPage from './cars/CarPage.tsx'
 import CarsPage from './cars/CarsPage.tsx'
 import EditCarPage from './cars/EditCarPage.tsx'
 import HomePage from './HomePage.tsx'
+import AddLoanPage from './loans/AddLoanPage.tsx'
+import LoanPage from './loans/LoanPage.tsx'
+import LoansPage from './loans/LoansPage.tsx'
 import MorePage from './MorePage.tsx'
 
 interface Tab {
@@ -29,6 +32,11 @@ export const TABS: readonly Tab[] = [
     icon: 'M5 17H3v-5l2-5h14l2 5v5h-2M3 12h18M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0m6 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
   },
   {
+    path: '/loans',
+    label: 'Loans',
+    icon: 'M3 7h18v10H3zM7 12h.01M17 12h.01M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5',
+  },
+  {
     path: '/business',
     label: 'Business',
     icon: 'M3 8h18v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM8 8V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3M3 13h18',
@@ -49,6 +57,9 @@ export const SCREENS: Readonly<
   '/cars/:id': CarPage,
   '/cars/:id/edit': EditCarPage,
   '/bid': BidPage,
+  '/loans': LoansPage,
+  '/loans/new': AddLoanPage,
+  '/loans/:id': LoanPage,
   '/business': BusinessPage,
   '/business/overhead': OverheadPage,
   '/more': MorePage,
