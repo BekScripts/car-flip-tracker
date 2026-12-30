@@ -145,3 +145,31 @@ with this file, stop and ask. If a rule changes, change this file in the same PR
 Florida Statute 320.27 presumes that someone who buys, sells or deals in three or more vehicles in
 any 12 months is a dealer. The app counts the different cars bought or sold in the last 12 months.
 It informs only. It never says whether a license is needed.
+
+## Reports
+
+- A report covers the cars sold in a year, or all time. Every car figure is the car's own result,
+  and every overhead payment is counted as in Overhead, so the totals match the other screens and
+  the downloads.
+- **Totals**: revenue (the sale prices), total cost, profit, overhead, business profit, cars sold,
+  average profit, return and average days held.
+- **Over time**: each month of the year, or each year of all time, with its cars sold, their
+  profit, the overhead and the business profit, also when they are all 0.
+- **Cars**: each car sold, the best profit first. On a tie the later sale comes first.
+- **By make** and **by auction source**: cars sold, profit, average profit, return and average days
+  held, most cars first, then by name. Names that differ only in capitals or spaces around them are
+  one group, written as on the car sold last. Cars without an auction source are a group with an
+  empty name.
+- **Where the money goes**: each cost group added up over the cars sold.
+- The **return of a group** is its total profit / its total cost, not the average of percentages.
+  It is empty when the total cost is 0. Averages are empty without cars. Round only at the end.
+- Overhead counts up to today. A sold car with an open loan uses today's loan cost.
+- **Bids**: a **won bid** is a car that was in `bidding` and is now `bought` or later, dated its
+  purchase date. A **lost bid** is a car now in `lost`, dated when it moved there. A car added as
+  already bought, or still in `bidding`, is neither. **Win rate** = won / (won + lost), empty
+  without any.
+- For lost bids, the average of what the car went for minus our maximum bid, over the lost cars
+  that have both, and how many cars that is.
+- The **years** to choose from run from the first year with a sale, an overhead payment or a bid
+  result to this year, or to a later year with a sale or bid result dated in it, so that all time
+  adds up.
