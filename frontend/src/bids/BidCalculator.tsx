@@ -8,6 +8,7 @@ import {
   type SetStateAction,
 } from 'react'
 import { calculateBid, type AtBid, type Estimates, type MaxBid } from '../api/bids.ts'
+import { fetchRepairsFigure, type RepairsFigure } from '../api/comparison.ts'
 import { useLoad } from '../api/data.ts'
 import { MoneyField, PercentField, SelectField } from '../components/fields.tsx'
 import { FormContext } from '../components/form-context.ts'
@@ -93,6 +94,7 @@ export function BidCalculator({
   const [bid, setBid] = useState<number | null>(null)
   const [bidProblem, setBidProblem] = useState('')
   const figures = useBidFigures(draft, bid, bidProblem)
+  const repairsHint = useRepairsHint()
   const set = setterOf(onChange)
   // The fields are not in a Form, so this is how they show what cannot be read.
   const errors = { ...problemsOf(draft), ...(bidProblem && { bid_cents: bidProblem }) }
@@ -124,6 +126,7 @@ export function BidCalculator({
         <MoneyField
           label="Repairs"
           name="repairs_cents"
+          hint={repairsHint}
           value={draft.repairs_cents}
           onChange={set('repairs_cents')}
         />
@@ -274,6 +277,31 @@ function targetOf(draft: BidDraft): number | null {
   return draft.target_kind === 'amount'
     ? draft.target_profit_cents
     : draft.target_profit_basis_points
+}
+
+/**
+ * How far off the earlier repair estimates were, as the hint of the Repairs field. It only informs,
+ * and nothing waits for it: while it loads, or when it does not load, there is no hint. Once it has
+ * loaded it stays, also when loading it again fails.
+ */
+function useRepairsHint(): string | undefined {
+  const { data } = useLoad('repairs figure', fetchRepairsFigure)
+  return data && repairsHintOf(data)
+}
+
+/** The figures as the API sends them, in words. Nothing while too few cars count. */
+function repairsHintOf({
+  average_difference_cents: average,
+  share_basis_points: share,
+  cars,
+}: RepairsFigure): string | undefined {
+  if (average === null) return undefined
+  const start = `Over ${String(cars)} sold cars, repairs cost`
+  if (average === 0) return `${start} as much as estimated on average.`
+  // Without a sign, because the words say which way.
+  const [more, over] = average > 0 ? ['more', 'over'] : ['less', 'under']
+  const ratio = share === null || share === 0 ? '' : ` (${formatPercent(Math.abs(share))} ${over})`
+  return `${start} ${formatMoney(Math.abs(average))} ${more} per car than estimated${ratio}.`
 }
 
 /**
