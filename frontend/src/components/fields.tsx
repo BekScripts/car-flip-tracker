@@ -162,6 +162,8 @@ interface AmountFieldProps extends FieldProps {
   value: number | null
   /** Null while the field is empty or cannot be read. An unreadable field cannot be submitted. */
   onChange: (value: number | null) => void
+  /** Focus it as soon as it appears, when typing the amount is the first thing to do. */
+  autoFocus?: boolean
 }
 
 /** Dollars, given as integer cents. */
@@ -179,6 +181,7 @@ function AmountField({
   name,
   hint,
   required,
+  autoFocus,
   value,
   onChange,
   parse,
@@ -208,6 +211,11 @@ function AmountField({
   useEffect(() => {
     ref.current?.setCustomValidity(problem)
   }, [problem])
+
+  // Not the autoFocus attribute, which runs before a sheet around the field has opened.
+  useEffect(() => {
+    if (autoFocus) ref.current?.focus()
+  }, [autoFocus])
 
   return (
     <Field label={label} frame={frame}>

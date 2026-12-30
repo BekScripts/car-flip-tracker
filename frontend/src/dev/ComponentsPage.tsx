@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { Loaded } from '../api/data.ts'
 import { ApiError } from '../api/client.ts'
+import { Bars } from '../components/Bars.tsx'
 import { Button, ButtonLink } from '../components/Button.tsx'
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
 import {
@@ -48,6 +49,17 @@ export default function ComponentsPage() {
           <Stat label="Loss" value={<Profit cents={-30000} />} />
           <Stat label="A very large amount" value={formatMoney(123456789012)} />
         </StatGroup>
+      </Example>
+
+      <Example title="Bars">
+        <Bars
+          bars={[
+            { label: 'Shipping', value: 65000, text: formatMoney(65000) },
+            { label: 'Parts', value: 124550, text: formatMoney(124550) },
+            { label: 'Detailing', value: 15000, text: formatMoney(15000) },
+            { label: 'Other, with more refunded than spent', value: -2500, text: formatMoney(-2500) },
+          ]}
+        />
       </Example>
 
       <Example title="List">
