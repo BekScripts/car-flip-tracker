@@ -122,6 +122,21 @@ with this file, stop and ask. If a rule changes, change this file in the same PR
   their own values once saved.
 - Estimates are kept after the car is bought, to compare with what happened.
 
+## Exports
+
+- The files for a year use the same figures as the screens, so their totals match:
+  - **Cars sold**: the cars sold in the year, with the sale price, each cost group, the total cost
+    and the profit, and a last row of totals.
+  - **Overhead**: each payment dated in the year up to today, and a last row with the total.
+  - **Transactions**: every amount paid or received in the year: purchases, sales, expenses,
+    refunds, loan principal received, lender fees on the loan's start date, loan payments and
+    overhead up to today. Money in and money out are separate columns.
+- **All data** holds every record of the user, but nothing about logging in: no password, session
+  or failed login, and no other user's records.
+- Amounts are in dollars with two decimals, such as `-1450.00`, and dates like `2026-05-15`. Text
+  that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a `'` in front, so that a
+  spreadsheet never runs it as a formula. Numbers are never changed.
+
 ## Dealer count
 
 Florida Statute 320.27 presumes that someone who buys, sells or deals in three or more vehicles in

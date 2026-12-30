@@ -76,6 +76,14 @@ The app has a web manifest and icons, so a phone can add it to its home screen a
 the browser bars: in Safari, Share, then Add to Home Screen; in Chrome, the menu, then Add to Home
 screen or Install app. Chrome only offers to install it over HTTPS, or on `localhost`.
 
+### Download your data
+
+Under Business, then Downloads, pick a year and download the files for the accountant: the cars sold
+with their costs and profit, the overhead, and every transaction, as CSV files that open in Excel,
+Numbers and Google Sheets. All data downloads everything you entered as one JSON file, to keep a copy
+or move it to another app. It has no password and nothing else about logging in. What each file holds
+is in "Exports" in [docs/domain.md](docs/domain.md).
+
 ### Useful commands
 
 ```sh
