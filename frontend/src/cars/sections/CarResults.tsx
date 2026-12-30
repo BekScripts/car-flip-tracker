@@ -126,6 +126,7 @@ function SaleActions({ car }: { car: CarDetail }) {
               deleted.length > 0
                 ? `Sale undone. Deleted the loan payoff of ${payoffsText(deleted)}.`
                 : 'Sale undone',
+              { stays: deleted.length > 0 },
             )
           }}
         >
