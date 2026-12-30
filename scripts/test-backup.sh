@@ -174,23 +174,35 @@ cp "$tmp/backup.env" backup.env
 cmp -s backup-status/last-backup "$tmp/last-backup" || fail "a failed backup changed last-backup"
 pass "last-backup still shows the last good backup"
 
-echo "== Only the last backup of each day is kept"
-yesterday="$(python3 -c 'import datetime as d; print(d.date.today() - d.timedelta(days=1))')"
-for time in "01:00:00" "02:00:00"; do
-  (
+echo "== Every backup of the last 3 days is kept, and before that the last of each day"
+# backup_at <days ago> <time>: a small backup dated in the past. Prints its ID.
+backup_at() {
+  local day id
+  day="$(python3 -c 'import datetime as d, sys
+print(d.datetime.now(d.UTC).date() - d.timedelta(days=int(sys.argv[1])))' "$1")"
+  id="$(
     # shellcheck source=scripts/backup-lib.sh
     source scripts/backup-lib.sh
-    restic backup --quiet --host "$snapshot_host" --time "$yesterday $time" /etc/hostname
-  )
-done
-earlier="$(snapshots --path /etc/hostname | head -1)"
-later="$(snapshots --path /etc/hostname | tail -1)"
+    restic backup --host "$snapshot_host" --time "$day $2" /etc/hostname |
+      sed -n 's/^snapshot \([0-9a-f]*\) saved$/\1/p'
+  )"
+  [ -n "$id" ] || fail "could not make a backup dated $day $2"
+  echo "$id"
+}
+# restic keeps the oldest backup while there are fewer than the rules ask for, so this one is the
+# oldest, and the ones below are removed or kept by the rules alone.
+oldest="$(backup_at 60 12:00:00)"
+earlier_old="$(backup_at 5 01:00:00)"
+later_old="$(backup_at 5 02:00:00)"
+earlier_recent="$(backup_at 2 01:00:00)"
+later_recent="$(backup_at 2 02:00:00)"
 scripts/backup.sh >/dev/null
 kept="$(snapshots)"
-grep -q "$later" <<<"$kept" || fail "the last backup of yesterday was removed"
-! grep -q "$earlier" <<<"$kept" || fail "an earlier backup of yesterday was kept"
-! grep -q "$first" <<<"$kept" || fail "an earlier backup of today was kept"
-pass "kept $(wc -w <<<"$kept") backups: the last of each day"
+for id in "$oldest" "$later_old" "$earlier_recent" "$later_recent" "$first"; do
+  grep -q "^${id:0:8}" <<<"$kept" || fail "backup $id was removed. Kept: $kept"
+done
+! grep -q "^${earlier_old:0:8}" <<<"$kept" || fail "an earlier backup of 5 days ago was kept"
+pass "kept $(wc -w <<<"$kept") backups: all of the last 3 days, and the last of each day before"
 
 echo "== Replace the live database"
 latest="$(snapshots --path /car-flip-tracker | tail -1)"
@@ -202,6 +214,8 @@ fails_with "not confirmed" scripts/restore.sh --replace-live <<<"yes"
 scripts/restore.sh "$latest" --replace-live <<<"replace carflip" | tee "$tmp/output"
 [ "$(data carflip)" = "$latest_data" ] || fail "the live database does not hold the backup"
 pass "the live database holds the backup"
+grep -q "^$latest" <<<"$(snapshots)" || fail "the backup before replacing removed the restored one"
+pass "the restored backup from today is still stored"
 fresh="$(sed -n 's/^The backup taken just before is snapshot \([0-9a-f]*\)\.$/\1/p' "$tmp/output")"
 [ -n "$fresh" ] || fail "restore.sh did not report the backup it took first"
 scripts/restore.sh "$fresh" >/dev/null

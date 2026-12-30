@@ -241,8 +241,9 @@ scripts/install-backup-timers.sh
 
 It asks for your `sudo` password and lists the two timers:
 
-- **Backup** every night at 03:30. It keeps the last backup of each of the last 7 days, 4 weeks and 12
-  months, deletes older ones, and checks that the stored backups are intact.
+- **Backup** every night at 03:30. It keeps every backup of the last 3 days, and before that the last
+  backup of each of the last 7 days, 4 weeks and 12 months. It deletes older ones, and checks that
+  the stored backups are intact.
 - **Restore test** every Sunday at 05:00. It reads back a tenth of the stored data to find damage,
   restores the latest backup into a separate database, checks that the migrations and the data match
   the backup, then deletes that database.

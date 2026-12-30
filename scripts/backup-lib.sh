@@ -4,8 +4,10 @@
 # migration and, per table, the row count and a hash of the data, from the same moment as the dump.
 
 restic_image="restic/restic:0.20.0"
-# Copies to keep. Within a day only the last one is kept.
-keep=(--keep-daily 7 --keep-weekly 4 --keep-monthly 12)
+# Copies to keep: every one from the last 3 days, so that a backup before an update or a restore
+# never removes a good one from the same day, and before that the last one of each day, week and
+# month.
+keep=(--keep-within 3d --keep-daily 7 --keep-weekly 4 --keep-monthly 12)
 # Fixed, so that restic sees every backup as coming from the same machine and folder.
 snapshot_host="car-flip-tracker"
 snapshot_dir="/car-flip-tracker"
@@ -106,8 +108,10 @@ record_status() {
 
 # dump_database <folder>: writes database.dump and manifest.tsv from one snapshot of the database.
 dump_database() {
-  local folder="$1" snapshot line finished=""
+  local folder="$1" snapshot line finished="" psql_pid
   coproc LIVE { psql; }
+  # Bash clears LIVE_PID as soon as psql exits, which can be before the wait below.
+  psql_pid="$LIVE_PID"
   echo "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SELECT pg_export_snapshot();" >&"${LIVE[1]}"
   IFS= read -r snapshot <&"${LIVE[0]}" || fail "could not start reading the database."
   docker compose exec -T db sh -c \
@@ -123,7 +127,7 @@ dump_database() {
   done >"$folder/manifest.tsv"
   [ -n "$finished" ] || fail "could not count the rows of the database."
   printf 'COMMIT;\n\\q\n' >&"${LIVE[1]}"
-  wait "$LIVE_PID"
+  wait "$psql_pid"
 }
 
 # back_up <tag>: backs up the live database, removes copies that are no longer kept, and checks
