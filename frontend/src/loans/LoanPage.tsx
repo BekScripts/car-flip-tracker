@@ -1,0 +1,161 @@
+import { useState } from 'react'
+import { useLoad } from '../api/data.ts'
+import { fetchLoan, type LoanDetail, type Payment } from '../api/loans.ts'
+import { Button } from '../components/Button.tsx'
+import { List, ListRow } from '../components/List.tsx'
+import { PageHeader } from '../components/PageHeader.tsx'
+import { Stat, StatGroup } from '../components/Stat.tsx'
+import { EmptyState, LoadedState } from '../components/States.tsx'
+import { Fact, Facts } from '../cars/Facts.tsx'
+import { carName } from '../domain/cars.ts'
+import { ESTIMATES_NOTE, EXTRA_PAYMENTS_NOTE } from '../domain/loans.ts'
+import { formatDate } from '../format/date.ts'
+import { formatMoney } from '../format/money.ts'
+import { formatPercent } from '../format/percent.ts'
+import { PaymentSheet } from './PaymentSheet.tsx'
+import './loans.css'
+
+/** One loan: what was agreed, what is paid and owed, each car's share and every payment. */
+export default function LoanPage({ params }: { params: Record<string, string | undefined> }) {
+  const id = params.id ?? ''
+  const loan = useLoad(`loan ${id}`, (signal) => fetchLoan(id, signal))
+  return (
+    <>
+      <PageHeader title={loan.data?.lender ?? 'Loan'} back={{ to: '/loans', label: 'Loans' }} />
+      <LoadedState result={loan}>{(data) => <Loan loan={data} />}</LoadedState>
+    </>
+  )
+}
+
+function Loan({ loan }: { loan: LoanDetail }) {
+  // The payment being edited, or 'new'.
+  const [open, setOpen] = useState<Payment | 'new' | null>(null)
+  const close = () => {
+    setOpen(null)
+  }
+  const money = (cents: number) => formatMoney(cents)
+  return (
+    <>
+      <StatGroup>
+        <Stat label="Payoff today" value={money(loan.payoff_cents)} />
+        <Stat
+          label="Balance"
+          value={money(loan.balance_cents)}
+          note={`${formatPercent(loan.progress_basis_points)} paid off`}
+        />
+      </StatGroup>
+      <section className="section" aria-labelledby="due-title">
+        <h2 id="due-title">Due</h2>
+        {loan.overdue_cents > 0 && (
+          <p className="loan-overdue" role="alert">
+            Overdue: {money(loan.overdue_cents)}
+          </p>
+        )}
+        <p className="loan-due">
+          {loan.next_due
+            ? `Next payment: ${money(loan.next_due.amount_cents)} on ${formatDate(
+                loan.next_due.date,
+              )}`
+            : loan.payoff_cents === 0
+              ? 'Paid off. Nothing more is due.'
+              : 'The last due date has passed.'}
+        </p>
+        <p className="loan-note">{EXTRA_PAYMENTS_NOTE}</p>
+        <Button
+          onClick={() => {
+            setOpen('new')
+          }}
+        >
+          Record payment
+        </Button>
+      </section>
+      <section className="section" aria-labelledby="terms-title">
+        <h2 id="terms-title">Loan</h2>
+        <Facts>
+          <Fact label="Amount">{money(loan.principal_cents)}</Fact>
+          <Fact label="Rate">{formatPercent(loan.apr_basis_points)} APR</Fact>
+          <Fact label="Monthly payment">{money(loan.monthly_payment_cents)}</Fact>
+          <Fact label="Term">{`${String(loan.term_months)} months`}</Fact>
+          <Fact label="Started">{formatDate(loan.start_date)}</Fact>
+          <Fact label="First due">{formatDate(loan.first_due_date)}</Fact>
+          <Fact label="Lender fees">{loan.fees_cents > 0 ? money(loan.fees_cents) : null}</Fact>
+          <Fact label="Paid so far">{money(loan.paid_cents)}</Fact>
+          <Fact label="To principal">{money(loan.paid_principal_cents)}</Fact>
+          <Fact label="To interest">{money(loan.paid_interest_cents)}</Fact>
+          <Fact label="Above payoff">
+            {loan.paid_overpaid_cents > 0 ? money(loan.paid_overpaid_cents) : null}
+          </Fact>
+          <Fact label="Notes">{loan.notes && <p className="note">{loan.notes}</p>}</Fact>
+        </Facts>
+      </section>
+      <section className="section" aria-labelledby="cars-title">
+        <h2 id="cars-title">{loan.shares.length === 1 ? 'Car' : 'Cars'}</h2>
+        <List>
+          {loan.shares.map((share) => (
+            <ListRow
+              key={share.car.id}
+              to={`/cars/${String(share.car.id)}`}
+              title={carName(share.car)}
+              subtitle={`${money(share.principal_cents)} of the loan, ${money(
+                share.balance_cents,
+              )} left`}
+              value={share.payoff_cents === 0 ? 'Paid off' : money(share.payoff_cents)}
+              note={
+                share.payoff_cents === 0 ? undefined : <span className="count">Payoff today</span>
+              }
+            />
+          ))}
+        </List>
+      </section>
+      <section className="section" aria-labelledby="payments-title">
+        <h2 id="payments-title">Payments</h2>
+        {loan.payments.length === 0 ? (
+          <EmptyState title="No payments yet" />
+        ) : (
+          <List>
+            {loan.payments.map((payment) => (
+              <PaymentRow
+                key={payment.id}
+                loan={loan}
+                payment={payment}
+                onClick={() => {
+                  setOpen(payment)
+                }}
+              />
+            ))}
+          </List>
+        )}
+      </section>
+      <p className="loan-note">{ESTIMATES_NOTE}</p>
+      {open && (
+        <PaymentSheet loan={loan} payment={open === 'new' ? undefined : open} onClose={close} />
+      )}
+    </>
+  )
+}
+
+function PaymentRow({
+  loan,
+  payment,
+  onClick,
+}: {
+  loan: LoanDetail
+  payment: Payment
+  onClick: () => void
+}) {
+  const car = loan.shares.find((share) => share.car.id === payment.car_id)?.car
+  const split = [
+    `${formatMoney(payment.principal_cents)} principal`,
+    `${formatMoney(payment.interest_cents)} interest`,
+    ...(payment.overpaid_cents > 0 ? [`${formatMoney(payment.overpaid_cents)} above payoff`] : []),
+  ].join(', ')
+  return (
+    <ListRow
+      onClick={onClick}
+      title={formatDate(payment.date)}
+      subtitle={[car && `${carName(car)} only`, split].filter(Boolean).join(' · ')}
+      value={formatMoney(payment.amount_cents)}
+      note={payment.with_sale ? <span className="loan-tag">With sale</span> : undefined}
+    />
+  )
+}

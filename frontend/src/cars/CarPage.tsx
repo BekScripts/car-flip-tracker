@@ -8,6 +8,7 @@ import { carName } from '../domain/cars.ts'
 import { CarBid } from './sections/CarBid.tsx'
 import { CarCosts } from './sections/CarCosts.tsx'
 import { CarDetails } from './sections/CarDetails.tsx'
+import { CarLoans } from './sections/CarLoans.tsx'
 import { CarResults } from './sections/CarResults.tsx'
 import { CarSummary } from './sections/CarSummary.tsx'
 import { DeleteCar } from './sections/DeleteCar.tsx'
@@ -25,6 +26,7 @@ const SECTIONS: readonly ComponentType<{ car: CarDetail }>[] = [
   CarBid,
   CarResults,
   CarCosts,
+  CarLoans,
   StageTracker,
   CarDetails,
   DeleteCar,

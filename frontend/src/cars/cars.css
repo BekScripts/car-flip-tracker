@@ -204,3 +204,8 @@
   font-weight: 600;
   white-space: nowrap;
 }
+
+.sale-estimate__cash {
+  display: block;
+  font-size: 1.125rem;
+}
