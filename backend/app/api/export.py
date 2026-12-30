@@ -24,6 +24,7 @@ from app.models import (
     BidDefaults,
     BidEstimate,
     Car,
+    DealerLicense,
     Expense,
     Loan,
     LoanPayment,
@@ -89,6 +90,7 @@ EXPORTED: tuple[Any, ...] = (
     LoanPayment,
     Overhead,
     OverheadAmountChange,
+    DealerLicense,
 )
 NOT_EXPORTED = ("users", "sessions", "login_failures")
 

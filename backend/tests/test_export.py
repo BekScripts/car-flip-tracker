@@ -17,6 +17,7 @@ from app.models import (
     BidDefaults,
     BidEstimate,
     Car,
+    DealerLicense,
     ExpenseCategory,
     LoginFailure,
     Stage,
@@ -419,6 +420,34 @@ def test_all_data_is_the_users_own_without_logins(
     assert other.email not in text
     for word in ("password", "token", "session", "login", "user_id"):
         assert word not in text
+
+
+def test_all_data_holds_the_users_own_dealer_license(
+    client: TestClient, db: Session, owner: User
+) -> None:
+    other = make_user(db)
+    db.add(DealerLicense(user_id=other.id, number="OTHER-1", expiry_date=dt.date(2027, 1, 1)))
+    db.commit()
+    data = json.loads(client.get("/api/export/data.json").content)
+    assert data["dealer_licenses"] == []
+
+    saved = client.put(
+        "/api/dealer-license", json={"number": "VI-1234567", "expiry_date": "2027-03-31"}
+    )
+    assert saved.status_code == 200
+
+    response = client.get("/api/export/data.json")
+    data = json.loads(response.content)
+    row = db.get_one(DealerLicense, owner.id)
+    assert data["dealer_licenses"] == [
+        {
+            "number": "VI-1234567",
+            "expiry_date": "2027-03-31",
+            "created_at": row.created_at.isoformat(),
+            "updated_at": row.updated_at.isoformat(),
+        }
+    ]
+    assert "OTHER-1" not in response.text
 
 
 @pytest.mark.parametrize(

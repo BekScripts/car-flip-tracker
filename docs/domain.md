@@ -165,6 +165,21 @@ Florida Statute 320.27 presumes that someone who buys, sells or deals in three o
 any 12 months is a dealer. The app counts the different cars bought or sold in the last 12 months.
 It informs only. It never says whether a license is needed.
 
+- **The last 12 months** run from the same day a year ago to today, both included. From February 29
+  it is February 28 of the year before. Including that first day means the count is never too low.
+- A car counts when it is now bought or later and its purchase date is in that time, or when it is
+  sold and its sale date is. Both in that time count once.
+- **Different cars** are told apart by VIN. A car sold and bought again later is two records with
+  one VIN and counts once. Records without a VIN each count as their own car.
+- Never counted: cars in `bidding` or `lost`, a win or a sale that was undone, and dates after today.
+- The list has one entry per different car, with each of its records that has a date in that time,
+  and which of its dates are. The latest date first.
+- Only what is recorded, and never a verdict: no limit, and no judgment about the license. The count
+  is the same with and without a license.
+- Each user can keep one **dealer license**: its number, as typed without spaces around it and at
+  most 50 characters, and its expiry date, from the year 2000 to 10 years after today. A past one
+  is allowed.
+
 ## Reports
 
 - A report covers the cars sold in a year, or all time. Every car figure is the car's own result,
