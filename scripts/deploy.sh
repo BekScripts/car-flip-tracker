@@ -31,7 +31,8 @@ tailscale_messages() {
 
 # Whether .env turns on docker-compose.tailscale.yml.
 uses_tailscale() {
-  docker compose config --services 2>/dev/null | grep -qx tailscale
+  # Not grep -q: it stops reading at the first match, and pipefail would count that as a failure.
+  docker compose config --services 2>/dev/null | grep -x tailscale >/dev/null
 }
 
 # The Tailscale machine's identity is kept in a volume that Docker Compose never creates or deletes.
