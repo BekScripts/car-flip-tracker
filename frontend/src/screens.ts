@@ -8,6 +8,7 @@ import CarsPage from './cars/CarsPage.tsx'
 import EditCarPage from './cars/EditCarPage.tsx'
 import HomePage from './HomePage.tsx'
 import AddLoanPage from './loans/AddLoanPage.tsx'
+import EditLoanPage from './loans/EditLoanPage.tsx'
 import LoanPage from './loans/LoanPage.tsx'
 import LoansPage from './loans/LoansPage.tsx'
 import MorePage from './MorePage.tsx'
@@ -60,6 +61,7 @@ export const SCREENS: Readonly<
   '/loans': LoansPage,
   '/loans/new': AddLoanPage,
   '/loans/:id': LoanPage,
+  '/loans/:id/edit': EditLoanPage,
   '/business': BusinessPage,
   '/business/overhead': OverheadPage,
   '/more': MorePage,

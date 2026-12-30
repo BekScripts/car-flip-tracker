@@ -194,6 +194,239 @@ describe('adding a loan', () => {
   })
 })
 
+describe('editing a loan', () => {
+  const share = (car: CarDetail, cents: number) => ({
+    car: loanCar(car),
+    principal_cents: cents,
+    fees_cents: 0,
+    balance_cents: cents,
+    payoff_cents: cents,
+    interest_cents: 0,
+    paid_cents: 0,
+  })
+  const twoCars = () =>
+    makeLoan({
+      cars: [loanCar(camry), loanCar(civic)],
+      shares: [share(camry, 600000), share(civic, 400000)],
+    })
+
+  function editingStubs(loan: LoanDetail) {
+    return {
+      'GET /api/auth/me': loggedIn,
+      'GET /api/loans/5': () => jsonResponse(200, loan),
+      'GET /api/cars': () => jsonResponse(200, [camry, civic]),
+      'PATCH /api/loans/5': () => jsonResponse(200, loan),
+    } as Record<string, () => Response | Promise<Response>>
+  }
+
+  it('fills in the loan, and works out the APR again when it is emptied', async () => {
+    const fetchMock = stubApi(editingStubs(makeLoan()))
+    open('/loans/5')
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Edit' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Edit loan' })).toBeDefined()
+    expect(screen.getByLabelText('Lender')).toHaveProperty('value', 'Westlake Floor Plan')
+    expect(screen.getByLabelText('Amount borrowed')).toHaveProperty('value', '10,000.00')
+    expect(screen.getByLabelText('APR')).toHaveProperty('value', '7.30')
+    expect(screen.getByLabelText('Monthly payment')).toHaveProperty('value', '865.00')
+    expect(screen.getByLabelText('Car')).toHaveProperty('value', '1')
+    expect(screen.getByLabelText('First payment due')).toHaveProperty('value', '2026-12-01')
+    type('APR', '')
+    type('Term in months', '24')
+    type('Lender fees', '150')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/loans/5')
+    })
+    expect(toast()).toBe('Saved the loan')
+    expect(sentBody(fetchMock, 'PATCH /api/loans/5')).toEqual({
+      lender: 'Westlake Floor Plan',
+      start_date: '2026-11-01',
+      principal_cents: 1000000,
+      apr_basis_points: null,
+      monthly_payment_cents: 86500,
+      term_months: 24,
+      first_due_date: '2026-12-01',
+      fees_cents: 15000,
+      notes: '',
+      shares: [{ car_id: 1, principal_cents: 1000000 }],
+    })
+  })
+
+  const fromBefore = /This is still the monthly payment from before you changed the/
+
+  it(
+    'says when the monthly payment is from before a change, and works it out again on request',
+    async () => {
+      const fetchMock = stubApi(editingStubs(makeLoan()))
+      open('/loans/5/edit')
+
+      await screen.findByLabelText('Amount borrowed')
+      expect(screen.queryByText(fromBefore)).toBeNull()
+      type('Amount borrowed', '15,000')
+      expect(screen.getByText(fromBefore).textContent).toContain('you changed the amount.')
+      type('Term in months', '24')
+      expect(screen.getByText(fromBefore).textContent).toContain('you changed the amount and term.')
+
+      // Back to what they were, nothing to say.
+      type('Amount borrowed', '10,000')
+      type('Term in months', '12')
+      expect(screen.queryByText(fromBefore)).toBeNull()
+      // A new payment typed in, nothing to say either.
+      type('APR', '12')
+      expect(screen.getByText(fromBefore).textContent).toContain('you changed the APR.')
+      type('Monthly payment', '888.49')
+      expect(screen.queryByText(fromBefore)).toBeNull()
+
+      type('Monthly payment', '865')
+      type('APR', '7.3')
+      type('Amount borrowed', '15,000')
+      fireEvent.click(screen.getByRole('button', { name: 'Work out the monthly payment again' }))
+      expect(screen.getByLabelText('Monthly payment')).toHaveProperty('value', '')
+      expect(screen.queryByText(fromBefore)).toBeNull()
+      expect(screen.getByText('Worked out from the APR when you save.')).toBeDefined()
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => {
+        expect(toast()).toBe('Saved the loan')
+      })
+      expect(sentBody(fetchMock, 'PATCH /api/loans/5')).toMatchObject({
+        principal_cents: 1500000,
+        apr_basis_points: 730,
+        monthly_payment_cents: null,
+        shares: [{ car_id: 1, principal_cents: 1500000 }],
+      })
+    },
+  )
+
+  it('keeps the monthly payment when saved as it is, as it can be the lender’s', async () => {
+    const fetchMock = stubApi(editingStubs(makeLoan()))
+    open('/loans/5/edit')
+
+    await screen.findByLabelText('Amount borrowed')
+    type('Amount borrowed', '15,000')
+    expect(screen.getByText(fromBefore)).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(toast()).toBe('Saved the loan')
+    })
+    expect(sentBody(fetchMock, 'PATCH /api/loans/5')).toMatchObject({
+      principal_cents: 1500000,
+      monthly_payment_cents: 86500,
+    })
+  })
+
+  it(
+    'says nothing about the payment when only the notes change, or the APR is emptied',
+    async () => {
+      stubApi(editingStubs(makeLoan()))
+      open('/loans/5/edit')
+
+      await screen.findByLabelText('Notes')
+      type('Notes', 'Rate checked with the lender')
+      expect(screen.queryByText(fromBefore)).toBeNull()
+      // An emptied APR is worked out from this payment, so the payment is meant to stay.
+      type('Amount borrowed', '15,000')
+      type('APR', '')
+      expect(screen.queryByText(fromBefore)).toBeNull()
+    },
+  )
+
+  it('changes the cars', async () => {
+    const fetchMock = stubApi(editingStubs(twoCars()))
+    open('/loans/5/edit')
+
+    // A loan with several cars opens split, and a car can be taken out.
+    expect(await screen.findByLabelText('Car 2')).toHaveProperty('value', '2')
+    expect(screen.getByLabelText('Part for car 1')).toHaveProperty('value', '6,000.00')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove car 2' }))
+    type('Part for car 1', '10,000')
+    expect(screen.getByText('The parts add up to the amount borrowed.')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(toast()).toBe('Saved the loan')
+    })
+    expect(sentBody(fetchMock, 'PATCH /api/loans/5')).toMatchObject({
+      shares: [{ car_id: 1, principal_cents: 1000000 }],
+    })
+  })
+
+  it('shows a refused change by its fields, and keeps what was typed', async () => {
+    const replies = editingStubs(twoCars())
+    replies['PATCH /api/loans/5'] = () =>
+      jsonResponse(422, {
+        detail: [
+          {
+            loc: ['body', 'start_date'],
+            msg: 'Value error, A payment is dated before this. Change or delete it first',
+          },
+          {
+            loc: ['body', 'shares'],
+            msg: 'Value error, A payment was made for a car left out here. Change or delete it first',
+          },
+        ],
+      })
+    stubApi(replies)
+    open('/loans/5/edit')
+
+    await screen.findByLabelText('Start date')
+    type('Start date', '2026-12-15')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove car 2' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const error = await screen.findByText('A payment is dated before this. Change or delete it first')
+    expect(screen.getByLabelText('Start date').getAttribute('aria-describedby')).toContain(error.id)
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Shares: A payment was made for a car left out here. Change or delete it first.',
+    )
+    expect(screen.getByLabelText('Start date')).toHaveProperty('value', '2026-12-15')
+    expect(window.location.pathname).toBe('/loans/5/edit')
+  })
+})
+
+describe('deleting a loan', () => {
+  it('warns that its payments go with it', async () => {
+    const payment = {
+      id: 9,
+      loan_id: 5,
+      date: '2026-12-01',
+      amount_cents: 86500,
+      car_id: null,
+      notes: null,
+      with_sale: false,
+      interest_cents: 1800,
+      principal_cents: 84700,
+      overpaid_cents: 0,
+    }
+    const loan = makeLoan({
+      payments: [payment, { ...payment, id: 10, car_id: 1, with_sale: true }],
+    })
+    const fetchMock = stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/loans/5': () => jsonResponse(200, loan),
+      'DELETE /api/loans/5': () => new Response(null, { status: 204 }),
+      'GET /api/loans': () => jsonResponse(200, listOf()),
+    })
+    open('/loans/5')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete loan' }))
+    const dialog = screen.getByRole('dialog', { name: 'Delete this loan?' })
+    expect(dialog.textContent).toContain(
+      'Its 2 payments go with it, payoffs recorded with a sale included, and the cars’ results ' +
+        'no longer count it. The cars stay. This cannot be undone.',
+    )
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete loan' }))
+
+    expect(await screen.findByText('No loans yet')).toBeDefined()
+    expect(window.location.pathname).toBe('/loans')
+    expect(toast()).toBe('Deleted the loan from Westlake Floor Plan')
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true)
+  })
+})
+
 describe('the loans', () => {
   it('lists overdue ones first, with what is owed and due', async () => {
     const onTime = makeLoan({ id: 6, lender: 'Credit Union', overdue_cents: 0 })

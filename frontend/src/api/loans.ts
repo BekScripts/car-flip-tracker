@@ -93,7 +93,10 @@ export interface LoanList {
   interest_paid_this_year_cents: number
 }
 
-/** What the API takes for a new loan. Leave out the APR or the monthly payment to work it out. */
+/**
+ * What the API takes for a new loan or an edit. Send the APR or the monthly payment empty, and
+ * it is worked out from the other.
+ */
 export interface LoanInput {
   lender: string
   start_date: string | null
@@ -137,6 +140,15 @@ export async function fetchCarLoans(carId: number, signal: AbortSignal): Promise
 
 export const createLoan = async (loan: LoanInput) =>
   (await sendJson('POST', '/api/loans', loan)) as LoanDetail
+
+/** Change the terms or the cars. Payments stay, and every figure is worked out again. */
+export const updateLoan = async (id: number, loan: LoanInput) =>
+  (await sendJson('PATCH', `/api/loans/${String(id)}`, loan)) as LoanDetail
+
+/** Delete the loan with its payments. The cars stay. */
+export const deleteLoan = async (id: number) => {
+  await sendJson('DELETE', `/api/loans/${String(id)}`)
+}
 
 export const createPayment = async (loanId: number, payment: PaymentInput) =>
   (await sendJson('POST', `/api/loans/${String(loanId)}/payments`, payment)) as SavedPayment
