@@ -62,11 +62,51 @@
     </div>
     <div>
       <section class="section" aria-labelledby="expenses">
-        <div class="section-head"><h2 id="expenses">Expenses <span class="money" style="color:var(--muted);font-weight:400">$1,350.00</span></h2></div>
-        <ul class="rows panel">
+        <div class="section-head">
+          <h2 id="expenses">Expenses <span class="money" style="color:var(--muted);font-weight:400">$1,350.00</span></h2>
+          <a class="btn btn--secondary" href="#"><svg class="icon"><use href="#i-plus"/></svg>Add expense</a>
+        </div>
+        <div class="panel">
+        <ul class="catbars" aria-label="Spent by category">
+          <li><span>Parts</span><span class="money">$875.00</span><span class="bar" aria-hidden="true"><span style="width:100%"></span></span></li>
+          <li><span>Labor</span><span class="money">$475.00</span><span class="bar" aria-hidden="true"><span style="width:54%"></span></span></li>
+        </ul>
+        <ul class="rows">
           <li><a class="row" href="#"><span class="row__title">Transmission work</span><span class="row__meta">Labor · Sep 20</span><span class="row__value money">$475.00</span></a></li>
           <li><a class="row" href="#"><span class="row__title">Transmission solenoid</span><span class="row__meta">Parts · RockAuto · Sep 15</span><span class="row__value money">$875.00</span></a></li>
         </ul>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="loan">
+        <div class="section-head"><h2 id="loan">Loan</h2></div>
+        <p class="small" style="margin:0 2px 12px">No loan on this car.</p>
+        <a class="btn btn--secondary" href="#"><svg class="icon"><use href="#i-plus"/></svg>Add loan</a>
+      </section>
+
+      <section class="section" aria-labelledby="progress">
+        <div class="section-head"><h2 id="progress">Progress</h2><a class="btn btn--quiet" href="#">Every change (2)</a></div>
+        <ol class="track panel">
+          <li class="done">Bidding</li>
+          <li class="done">Bought<small>Sep 1</small></li>
+          <li class="done">Shipping</li>
+          <li class="done">Repair</li>
+          <li class="done">Listed</li>
+          <li class="current" aria-current="step">Sold<small>Nov 18</small></li>
+        </ol>
+      </section>
+
+      <section class="section" aria-labelledby="details">
+        <div class="section-head"><h2 id="details">Details</h2></div>
+        <dl class="ledger panel">
+          <div><dt>Bought on</dt><dd>Sep 1, 2026</dd></div>
+          <div><dt>Asking price</dt><dd class="money">$8,800.00</dd></div>
+          <div><dt>Sold on</dt><dd>Nov 18, 2026</dd></div>
+        </dl>
+      </section>
+
+      <section class="section">
+        <a class="btn btn--danger" href="#">Delete car</a>
       </section>
     </div>
   </div>

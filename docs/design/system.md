@@ -64,7 +64,7 @@ The system font: San Francisco on an iPhone, Roboto on Android, Segoe UI on Wind
 | Figures in a group, the bid verdict | 20px | 700 |
 | Body, row titles, fields | 16px (never smaller in a field, or iOS zooms in) | 400, row titles 600 |
 | Section headings, labels, row details | 14–15px | 600–700 headings, 400 details |
-| Tab labels, small labels above an amount | 12px | 600 |
+| Tab labels, small labels above an amount, dates in the stage track | 12px, the smallest size anywhere | 600, dates 400 |
 
 Section headings are short sentences in sentence case ("In progress", "Cost so far"). No capitals for emphasis.
 
@@ -78,11 +78,17 @@ Section headings are short sentences in sentence case ("In progress", "Cost so f
 - A total row sits on the raised color, in bold. It is the last row of the parts it adds up.
 - Only figures the API gives. No figure is shown while it is being worked out for new input, and none after a failed load.
 
+### Overdue amounts
+
+- The API's overdue amount (`overdue_cents`) is for the **whole loan**. On the car page, the payoff and the principal are only this car's share. So when a loan covers more than one car, the overdue line says so ("Overdue on the whole loan, for 2 cars") and does not sit in the car's share as if it were the car's own. On Home and on Loans it is labelled with the lender, which is already per loan.
+- Home loads the loans on their own, next to the summary. When only the loans fail to load, Home says "Could not check for overdue payments" with "Try again", where the overdue band would be. Showing nothing would look like nothing is overdue.
+
 ## Spacing and shape
 
 - A 4px grid: 4, 8, 12, 16, 24 and 32px. 16px is the side margin on a phone, and 24px between sections.
 - Panels have a 1px hairline border and 8px corners. Controls have 6px corners. No pills.
-- Rows are at least 60px tall, with 16px on each side. Rows are separated by hairlines inside one panel, not boxed one by one.
+- Rows are at least 60px tall, with 16px on each side. On a phone a row is about 65px, and about 89px when a long name takes its second line. A name never takes a third. Rows are separated by hairlines inside one panel, not boxed one by one.
+- Cells that sit side by side, such as the stage counts on Home, wrap onto a second line on a narrow phone rather than squeeze a word into the next cell. The stage track runs down the screen on a phone and across from 600px.
 - Two columns from 900px on: about 60% for the work and 40% for the money. The page is at most 1,200px wide.
 
 ## Icons
@@ -101,6 +107,7 @@ Section headings are short sentences in sentence case ("In progress", "Cost so f
 | Danger | outline and label in the loss color | "Delete car". It always asks or offers Undo, as now |
 
 - All are at least 44px tall, with the label in 15px, weight 600. An icon goes before the label.
+- Filters (the stage toggles on Cars) are controls too: 44px tall, with an edge in the border color, the same focus ring, and the accent fill when selected. A hairline is never the only edge of something that can be pressed.
 - Fields are 48px tall with 16px text, the label above and help or error below. An error is in the loss color with the word of the problem, and the field gets a 2px border. Fields keep what was typed when saving fails, as now.
 - Focus: a 2px accent ring, 2px outside the control, on everything that can be reached with the keyboard.
 

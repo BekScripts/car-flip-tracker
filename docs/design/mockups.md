@@ -43,10 +43,10 @@ Mockup: [home.html](mockups/home.html)
 
 Mockup: [cars.html](mockups/cars.html)
 
-- Search and square stage filters at the top, with "Bid calculator" as a quiet link instead of a full-width button.
+- Search and square stage filters at the top: 44px tall, with an edge and a focus ring like any control. "Bid calculator" is a quiet link instead of a full-width button.
 - Two groups, "In progress" and "Sold and lost", instead of a heading per stage.
-- Rows of the same height. A long name keeps to two lines, and the full name is on the car page.
-- At a desk: a table with the next step for each car.
+- A long name keeps to two lines, so a row is about 65px, or 89px with a long name, and never taller. The full name is on the car page.
+- At a desk: a table. The car's name is the link that opens the car. "Next step" is plain text, because the step is done on the car page. "Timing" holds the days in stage, or the auction, sale or loss date, each saying which.
 
 **390px, light**
 
@@ -80,7 +80,8 @@ Mockup: [car.html](mockups/car.html)
 - One next step as the main button, the two other moves as quiet buttons in the same row.
 - "Cost so far" splits the total by group, using the cost groups the API already sends, with the total and break-even in the same right-aligned column.
 - The loan shows the overdue amount, the payoff, the principal left and the daily interest, with the note that these are estimates.
-- A horizontal stage track. Delete stays at the bottom, as an outlined button.
+- The stage track runs down the screen on a phone and across from 600px. Delete stays at the bottom, as an outlined button.
+- Add expense, the spending bars per category (now neutral, so they do not look like buttons), Add loan and every stage change stay.
 - At a desk: the money and the loan on the right, the work on the left.
 
 **390px, light**
@@ -121,7 +122,7 @@ Mockup: [car-loss.html](mockups/car-loss.html). "Loss" in words and a true minus
 
 ### A long car name
 
-The F-150 above: in the lists it keeps to two lines and ends with "…", so every row has the same height and the amounts stay in one column. On the car page the full name is the title. At a desk it fits on one line in the table.
+The F-150 above: in the lists it keeps to two lines and ends with "…", so its row grows to about 89px and no more, and the amounts stay in one column. On the car page the full name is the title. At a desk it fits on one line in the table.
 
 ### An overdue loan
 
@@ -142,3 +143,24 @@ Mockup: [home-failed.html](mockups/home-failed.html). No figure at all, because 
 | Before | After, light | After, dark |
 | --- | --- | --- |
 | <img src="img/before/failed-390-light.webp" width="240" alt="Failed load, before"> | <img src="img/after/home-failed-390-light.webp" width="240" alt="Failed load, after, light"> | <img src="img/after/home-failed-390-dark.webp" width="240" alt="Failed load, after, dark"> |
+
+## Kept, though not drawn
+
+The images show the main state of each screen. Everything the owner can do or see on these screens today stays. Nothing is removed. These are kept but not drawn:
+
+- **Car page, every stage:**
+  - the Edit button and the full edit form
+  - the sheets to add or edit an expense, move a stage, and record or edit a sale
+  - Add loan, which opens the add-loan page with this car filled in
+  - deleting an expense with Undo
+  - the list of every stage change
+  - the confirmation before deleting a car.
+- **Car page, the facts shown when they are filled in:** mileage, title, color, location, body, lot, auction date, link, listed date and place, buyer, damage notes and notes. They go in Details, as ledger rows. An amount already shown in "Cost so far" or the result is not repeated there.
+- **A car in bidding:** the Bid section with the maximum bid, the current bid, Save estimates and "Use … as the car's max bid", and "Didn't get it".
+- **A sold car:**
+  - Edit sale and Undo sale, with the confirmation that lists the loan payoffs it deletes
+  - "Cash left" after loan payoffs
+  - Return and Days held. The return is shown under the result.
+- **A lost car:** "Went for" and "Bid on it again".
+- **Coming before the build** ([plan.md](plan.md)): "Undo the win" from #45 on the car page, and the downloads from #25 under Business.
+

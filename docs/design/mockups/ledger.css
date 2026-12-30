@@ -532,22 +532,28 @@ a:focus-visible {
 }
 
 /* The pipeline: one cell per stage with its count, in stage order. */
+/* Five cells in a row where they fit, and three and two on a narrow phone, so a stage name never
+   runs into the next cell. The lines between cells follow the wrap. */
 .pipeline {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .pipeline li {
+  flex: 1 0 70px;
   min-width: 0;
   padding: 10px 4px 10px 10px;
-  border-left: 1px solid var(--hairline);
+  box-shadow: -1px 0 0 var(--hairline), 0 -1px 0 var(--hairline);
 }
 
-.pipeline li:first-child {
-  border-left: 0;
+@media (max-width: 379px) {
+  .pipeline li {
+    flex-basis: 90px;
+  }
 }
 
 .pipeline .count {
@@ -597,9 +603,10 @@ a:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--hairline);
+  /* The edge of a control: 3.7:1 in light, 4.4:1 in dark. A hairline would be too faint. */
+  border: 1px solid var(--control);
   border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--text);
@@ -607,9 +614,15 @@ a:focus-visible {
   font-weight: 600;
 }
 
-/* 36px tall, inside a 44px tall touch area: the row of filters keeps 4px above and below. */
+.filter:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Room for the focus ring of the first and last filter. */
 .filters {
-  padding: 4px 0;
+  padding: 4px 4px;
+  margin: 0 -4px;
 }
 
 .filter .num {
@@ -646,52 +659,60 @@ a:focus-visible {
   display: none;
 }
 
+/* The next step of a car in the desk table. Plain text: it is done on the car page. */
 .next {
-  color: var(--accent-text);
+  color: var(--text);
   font-size: 14px;
-  font-weight: 600;
 }
 
-/* The stage track on the car page: a line of steps with dates. */
+/* The stage track on the car page. A list down the screen on a phone, with each date on the right,
+   and a line across from 600px on. */
 .track {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
   margin: 0;
-  padding: var(--space-3) var(--space-4) var(--space-4);
+  padding: var(--space-2) var(--space-4);
   list-style: none;
 }
 
 .track li {
   position: relative;
-  padding-top: 18px;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 36px;
+  align-items: center;
+  padding-left: 26px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 
-.track li::before {
+/* The line between two steps, beneath the dots. */
+.track li + li::before {
   content: '';
   position: absolute;
-  top: 4px;
-  left: 0;
-  right: 0;
-  height: 3px;
+  z-index: 0;
+  left: 6px;
+  bottom: calc(50% + 7px);
+  height: 22px;
+  width: 3px;
   background: var(--hairline);
 }
 
 .track li::after {
   content: '';
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 11px;
-  height: 11px;
+  z-index: 1;
+  left: 1px;
+  top: calc(50% - 6.5px);
+  width: 13px;
+  height: 13px;
+  box-sizing: border-box;
   border: 2px solid var(--control);
   border-radius: 50%;
   background: var(--surface);
 }
 
-.track .done::before,
-.track .current::before {
+.track .done + li::before,
+.track .done + .current::before {
   background: var(--accent);
 }
 
@@ -710,13 +731,79 @@ a:focus-visible {
   border-width: 4px;
 }
 
-.track .current::before {
-  right: 50%;
+.track small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
-.track small {
+@media (min-width: 600px) {
+  .track {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding: var(--space-3) var(--space-4) var(--space-4);
+  }
+
+  .track li {
+    display: block;
+    min-height: 0;
+    padding: 20px 4px 0 0;
+    font-size: 13px;
+  }
+
+  .track li small {
+    display: block;
+  }
+
+  .track li + li::before {
+    left: -100%;
+    right: calc(100% - 4px);
+    bottom: auto;
+    top: 5px;
+    width: auto;
+    height: 3px;
+  }
+
+  .track li::after {
+    left: 0;
+    top: 0;
+  }
+}
+
+/* Spending by category: neutral bars, so they never look like something to press. */
+.catbars {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  list-style: none;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.catbars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px var(--space-3);
+  font-size: 14px;
+}
+
+.catbars .money {
+  font-weight: 600;
+}
+
+.catbars .bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--raised);
+}
+
+.catbars .bar span {
   display: block;
-  font-weight: 400;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--muted);
 }
 
 .next-step {
@@ -896,6 +983,16 @@ a:focus-visible {
 
   .table .car {
     font-weight: 600;
+  }
+
+  /* The name opens the car. */
+  .table .car a {
+    color: var(--accent-text);
+    text-decoration: none;
+  }
+
+  .table .car a:hover {
+    text-decoration: underline;
   }
 
   .toolbar {

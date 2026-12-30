@@ -89,22 +89,23 @@
     </ul>
   </div>
 
-  <!-- Desk: one table, grouped the same way, with the next step for each car. -->
+  <!-- Desk: one table, grouped the same way. The car's name opens the car, where the next step is
+       done. The next step is plain text here, not a link. -->
   <div class="panel desk-only">
     <table class="table">
       <thead>
-        <tr><th>Car</th><th>Stage</th><th class="right">In stage</th><th class="right">Amount</th><th>Next step</th></tr>
+        <tr><th>Car</th><th>Stage</th><th class="right">Timing</th><th class="right">Amount</th><th>Next step</th></tr>
       </thead>
       <tbody>
         <tr class="group"><td colspan="5">In progress · 4</td></tr>
-        <tr><td class="car">2019 Honda Civic EX</td><td><span class="stage stage--bidding">Bidding</span></td><td class="right num">Auction Jan 6</td><td class="right money"><span class="small">Max bid</span> $8,200.00</td><td class="next">I won it</td></tr>
-        <tr><td class="car">2017 Toyota RAV4 XLE</td><td><span class="stage stage--bought">Bought</span></td><td class="right num">10 days</td><td class="right money"><span class="small">Paid</span> $11,400.00</td><td class="next">It’s on its way</td></tr>
-        <tr><td class="car">2016 Ford F-150 SuperCrew Lariat 4x4 5.5 ft Box FX4 Off-Road</td><td><span class="stage stage--repair">Repair</span></td><td class="right num">48 days</td><td class="right money"><span class="small">Paid</span> $16,900.00</td><td class="next">List it</td></tr>
-        <tr><td class="car">2018 Nissan Altima 2.5 SV</td><td><span class="stage stage--listed">Listed</span></td><td class="right num">32 days</td><td class="right money"><span class="small">Asking</span> $10,900.00</td><td class="next">Mark as sold</td></tr>
+        <tr><td class="car"><a href="#">2019 Honda Civic EX</a></td><td><span class="stage stage--bidding">Bidding</span></td><td class="right num">Auction Jan 6</td><td class="right money"><span class="small">Max bid</span> $8,200.00</td><td class="next">I won it</td></tr>
+        <tr><td class="car"><a href="#">2017 Toyota RAV4 XLE</a></td><td><span class="stage stage--bought">Bought</span></td><td class="right num">10 days in stage</td><td class="right money"><span class="small">Paid</span> $11,400.00</td><td class="next">It’s on its way</td></tr>
+        <tr><td class="car"><a href="#">2016 Ford F-150 SuperCrew Lariat 4x4 5.5 ft Box FX4 Off-Road</a></td><td><span class="stage stage--repair">Repair</span></td><td class="right num">48 days in stage</td><td class="right money"><span class="small">Paid</span> $16,900.00</td><td class="next">List it</td></tr>
+        <tr><td class="car"><a href="#">2018 Nissan Altima 2.5 SV</a></td><td><span class="stage stage--listed">Listed</span></td><td class="right num">32 days in stage</td><td class="right money"><span class="small">Asking</span> $10,900.00</td><td class="next">Mark as sold</td></tr>
         <tr class="group"><td colspan="5">Sold and lost · 3</td></tr>
-        <tr><td class="car">2014 Chevrolet Malibu LT</td><td><span class="stage stage--sold">Sold</span></td><td class="right num">Nov 18, 2026</td><td class="right money"><span class="small">Sold for</span> $7,600.00</td><td></td></tr>
-        <tr><td class="car">2015 Mazda CX-5 Touring</td><td><span class="stage stage--sold">Sold</span></td><td class="right num">Oct 2, 2026</td><td class="right money"><span class="small">Sold for</span> $12,300.00</td><td></td></tr>
-        <tr><td class="car">2020 Kia Forte LXS</td><td><span class="stage stage--lost">Lost</span></td><td class="right num">Dec 12, 2026</td><td class="right money"><span class="small">Went for</span> $8,450.00</td><td></td></tr>
+        <tr><td class="car"><a href="#">2014 Chevrolet Malibu LT</a></td><td><span class="stage stage--sold">Sold</span></td><td class="right num">Sold Nov 18, 2026</td><td class="right money"><span class="small">Sold for</span> $7,600.00</td><td></td></tr>
+        <tr><td class="car"><a href="#">2015 Mazda CX-5 Touring</a></td><td><span class="stage stage--sold">Sold</span></td><td class="right num">Sold Oct 2, 2026</td><td class="right money"><span class="small">Sold for</span> $12,300.00</td><td></td></tr>
+        <tr><td class="car"><a href="#">2020 Kia Forte LXS</a></td><td><span class="stage stage--lost">Lost</span></td><td class="right num">Lost Dec 12, 2026</td><td class="right money"><span class="small">Went for</span> $8,450.00</td><td></td></tr>
       </tbody>
     </table>
   </div>

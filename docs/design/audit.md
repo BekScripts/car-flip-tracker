@@ -39,7 +39,7 @@ The redesign keeps all of this. The problems are about hierarchy, density and la
 <img src="img/before/cars-390-light.webp" width="260" alt="Cars at 390px, light, before"> <img src="img/before/cars-390-dark.webp" width="260" alt="Cars at 390px, dark, before">
 
 5. **Three full-width controls before the first car.** "Bid calculator" (a full-width button), the search field and the filter chips take about 230px. *At the auction*, the first car starts below the middle of the screen.
-6. **A long name pushes everything around.** "2016 Ford F-150 SuperCrew Lariat 4x4 5.5 ft Box FX4 Off-Road" takes three lines, and its price floats in the middle of the row. Rows have different heights, so the eye cannot run down a column.
+6. **A long name pushes everything around.** "2016 Ford F-150 SuperCrew Lariat 4x4 5.5 ft Box FX4 Off-Road" takes three lines, so its row is half again as tall as the others, and its price floats in the middle.
 7. **Pills everywhere.** Stage badges, filter chips and buttons are all rounded pills in pastel colors, so nothing reads as more important than anything else. In dark mode the "Bought" and "Sold" badges are dark-on-dark and hard to tell apart.
 8. **The next step is hidden.** Each car has an obvious next step ("List it", "It's on its way"), but the list does not show it. *At a desk*, seeing what needs doing means opening each car.
 9. **Inconsistent wording and wrapping.** "less than a day in this stage" wraps onto its own line under the badge, while "10 days in this stage" fits beside it.

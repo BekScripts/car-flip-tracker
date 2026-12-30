@@ -1,16 +1,16 @@
 # Design proposal for the redesign (#64, part of #63)
 
-What the app looks like now, two directions for the new look, and a plan to build the chosen one. Nothing in the app changes in this step.
+What the app looks like now, two directions for the new look, and a plan to build the chosen one. **Aziz chose A, Ledger** ([decision.md](decision.md)). Nothing in the app changes in this step.
 
 | Page | What is in it |
 | --- | --- |
 | [audit.md](audit.md) | 21 problems in the current app, with screenshots, and what must stay |
 | [references.md](references.md) | What the products named in #63 do well that fits here |
 | [directions.md](directions.md) | Home in two directions, and the recommendation: A, Ledger |
-| [mockups.md](mockups.md) | Before and after for Home, Cars and the car page at 390 and 1280px, light and dark, plus a loss, a long name, an overdue loan, no cars yet and a failed load |
+| [mockups.md](mockups.md) | Before and after for Home, Cars and the car page at 390 and 1280px, light and dark, plus a loss, a long name, an overdue loan, no cars yet and a failed load, and what is kept though not drawn |
 | [system.md](system.md) | The rules: colors with contrast, type, money, spacing, icons, buttons and fields, status without color |
 | [plan.md](plan.md) | Eight small PRs to build it, with the files each one touches |
-| [decision.md](decision.md) | Aziz's choice, once made |
+| [decision.md](decision.md) | Aziz's choice: A, Ledger |
 
 ## The mockups
 

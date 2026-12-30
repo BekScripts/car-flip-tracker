@@ -54,12 +54,20 @@
           <h2 id="expenses">Expenses <span class="money" style="color:var(--muted);font-weight:400">$2,652.50</span></h2>
           <a class="btn btn--secondary" href="#"><svg class="icon"><use href="#i-plus"/></svg>Add expense</a>
         </div>
-        <ul class="rows panel">
+        <div class="panel">
+          <ul class="catbars" aria-label="Spent by category">
+            <li><span>Auction fees</span><span class="money">$920.00</span><span class="bar" aria-hidden="true"><span style="width:100%"></span></span></li>
+            <li><span>Shipping</span><span class="money">$650.00</span><span class="bar" aria-hidden="true"><span style="width:71%"></span></span></li>
+            <li><span>Labor</span><span class="money">$600.00</span><span class="bar" aria-hidden="true"><span style="width:65%"></span></span></li>
+            <li><span>Parts</span><span class="money">$482.50</span><span class="bar" aria-hidden="true"><span style="width:52%"></span></span></li>
+          </ul>
+          <ul class="rows">
           <li><a class="row" href="#"><span class="row__title">Body work</span><span class="row__meta">Labor · Eastside Collision · Dec 3</span><span class="row__value money">$600.00</span></a></li>
           <li><a class="row" href="#"><span class="row__title">Front bumper and grille</span><span class="row__meta">Parts · LKQ · Nov 20</span><span class="row__value money">$482.50</span></a></li>
           <li><a class="row" href="#"><span class="row__title">Transport</span><span class="row__meta">Shipping · Montway · Nov 5</span><span class="row__value money">$650.00</span></a></li>
           <li><a class="row" href="#"><span class="row__title">Buyer fee</span><span class="row__meta">Auction fees · Manheim · Nov 2</span><span class="row__value money">$920.00</span></a></li>
-        </ul>
+          </ul>
+        </div>
       </section>
 
       <section class="section" style="order:6" aria-labelledby="progress">
@@ -109,7 +117,8 @@
             <div><dt style="color:var(--warning);font-weight:700">Overdue</dt><dd class="money" style="color:var(--warning)">$2,132.38</dd></div>
           </dl>
         </div>
-        <p class="small" style="margin:8px 2px 0">These are estimates. The lender’s statement is the final word.</p>
+        <p class="small" style="margin:8px 2px 12px">These are estimates. The lender’s statement is the final word.</p>
+        <a class="btn btn--secondary" href="#"><svg class="icon"><use href="#i-plus"/></svg>Add loan</a>
       </section>
 
       <section class="section" style="order:8">
