@@ -329,7 +329,7 @@ function AlertLists({
             title="Overdue loan payment"
             // The amount is for the whole loan, so it is labelled with the lender and all its cars.
             detail={[alert.loan?.lender, cars && carNames(cars)].filter(Boolean).join(' · ')}
-            amount={formatMoney(alert.amount_cents ?? 0)}
+            amount={alert.amount_cents !== null && formatMoney(alert.amount_cents)}
           />
         )
       })}
