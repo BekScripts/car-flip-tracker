@@ -437,27 +437,6 @@ describe('one save per item at a time', () => {
     expect(calls(fetchMock, 'PUT', '/api/cars/1/paperwork/title_received')).toHaveLength(1)
   })
 
-  it('sends nothing from the item’s sheet while Done is saving it', async () => {
-    const { replies, fetchMock } = openPaperwork()
-    const answer = held()
-    replies['PUT /api/cars/1/paperwork/title_received'] = answer.reply
-
-    await findSection()
-    fireEvent.click(await waitFor(() => doneButton('Title received')))
-    fireEvent.click(row('Title received'))
-    const sheet = screen.getByRole('dialog', { name: 'Title received' })
-    const saveButton = within(sheet).getByRole('button', { name: 'Saving…' })
-    expect(saveButton.getAttribute('aria-disabled')).toBe('true')
-    fireEvent.click(saveButton)
-
-    answer.release()
-    await waitFor(() => {
-      expect(within(sheet).getByRole('button', { name: 'Save' })).toBeDefined()
-    })
-    expect(calls(fetchMock, 'PUT', '/api/cars/1/paperwork/title_received')).toHaveLength(1)
-    expect(screen.getByRole('dialog', { name: 'Title received' })).toBe(sheet)
-  })
-
   it('saves two different items at once', async () => {
     const { replies, fetchMock } = openPaperwork()
     const first = held()
@@ -516,6 +495,194 @@ describe('one save per item at a time', () => {
   })
 })
 
+/** The status chosen in a sheet, in words. */
+const chosen = (sheet: HTMLElement) =>
+  within(sheet)
+    .getAllByRole('radio')
+    .filter((radio) => (radio as HTMLInputElement).checked)
+    .map((radio) => radio.closest('label')?.textContent)
+
+/** Press the row, and say whether its sheet opened. */
+function opens(name: string) {
+  fireEvent.click(row(name))
+  return screen.queryByRole('dialog') !== null
+}
+
+describe('an item that is saving opens no sheet until the list after the save is there', () => {
+  const doneList = listOf(
+    item('purchase_bill_of_sale'),
+    item('title_received', { state: 'done', date: '2026-12-30', note: 'At the bank' }),
+  )
+
+  it('after Done, while the request is on its way and while the list loads again', async () => {
+    const { replies, fetchMock } = openPaperwork(
+      repairCar,
+      reply(listOf(item('purchase_bill_of_sale'), item('title_received', { note: 'At the bank' }))),
+    )
+    await within(await findSection()).findByText('2 not ticked off')
+    const put = held(() => jsonResponse(200, cleanList))
+    const again = held(() => jsonResponse(200, doneList))
+    replies['PUT /api/cars/1/paperwork/title_received'] = put.reply
+    replies['GET /api/cars/1/paperwork'] = again.reply
+
+    const button = doneButton('Title received')
+    button.focus()
+    fireEvent.click(button)
+    expect(opens('Title received')).toBe(false)
+    expect(row('Title received').getAttribute('aria-disabled')).toBe('true')
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+
+    put.release()
+    await waitFor(() => {
+      expect(lastToast()).toContain('Ticked off “Title received”')
+    })
+    await waitFor(() => {
+      expect(calls(fetchMock, 'GET', '/api/cars/1/paperwork')).toHaveLength(2)
+    })
+    // The focus is on the row, and the list on screen is still the one from before.
+    expect(document.activeElement).toBe(row('Title received'))
+    expect(rows()[1]).toBe('Title received | Not ticked off | At the bank')
+    expect(opens('Title received')).toBe(false)
+    expect(doneButton('Title received').getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(doneButton('Title received'))
+    expect(calls(fetchMock, 'PUT', '/api/cars/1/paperwork/title_received')).toHaveLength(1)
+
+    again.release()
+    await waitFor(() => {
+      expect(rows()[1]).toBe('Title received | Done Dec 30, 2026 | At the bank')
+    })
+    expect(row('Title received').getAttribute('aria-disabled')).toBe('false')
+    expect(opens('Title received')).toBe(true)
+    const sheet = screen.getByRole('dialog', { name: 'Title received' })
+    expect(chosen(sheet)).toEqual(['Done'])
+    expect(within(sheet).getByLabelText('Done on')).toHaveProperty('value', '2026-12-30')
+
+    replies['PUT /api/cars/1/paperwork/title_received'] = () => jsonResponse(200, doneList)
+    replies['GET /api/cars/1/paperwork'] = reply(doneList)
+    fireEvent.change(within(sheet).getByLabelText('Note'), {
+      target: { value: 'In the safe' },
+    })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    expect(sentBody(fetchMock, 'PUT /api/cars/1/paperwork/title_received')).toEqual({
+      state: 'done',
+      date: '2026-12-30',
+      note: 'In the safe',
+    })
+  })
+
+  it('after the sheet’s Save, until the new list is there', async () => {
+    const { replies } = openPaperwork(repairCar, reply(doneList))
+    await within(await findSection()).findByText('1 not ticked off')
+    expect(opens('Title received')).toBe(true)
+    const sheet = screen.getByRole('dialog', { name: 'Title received' })
+    const saved = listOf(
+      item('purchase_bill_of_sale'),
+      item('title_received', { state: 'done', date: '2026-12-30', note: 'In the safe' }),
+    )
+    const again = held(() => jsonResponse(200, saved))
+    replies['PUT /api/cars/1/paperwork/title_received'] = () => jsonResponse(200, saved)
+    replies['GET /api/cars/1/paperwork'] = again.reply
+
+    fireEvent.change(within(sheet).getByLabelText('Note'), { target: { value: 'In the safe' } })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    expect(opens('Title received')).toBe(false)
+
+    again.release()
+    await waitFor(() => {
+      expect(rows()[1]).toBe('Title received | Done Dec 30, 2026 | In the safe')
+    })
+    expect(opens('Title received')).toBe(true)
+    expect(
+      within(screen.getByRole('dialog', { name: 'Title received' })).getByLabelText('Note'),
+    ).toHaveProperty('value', 'In the safe')
+  })
+
+  it('after Undo, also when Undo goes while the list after Done still loads', async () => {
+    const before = listOf(item('purchase_bill_of_sale'), item('title_received', { note: 'At the bank' }))
+    const { replies, fetchMock } = openPaperwork(repairCar, reply(before))
+    await within(await findSection()).findByText('2 not ticked off')
+    const afterDone = held(() => jsonResponse(200, doneList))
+    replies['PUT /api/cars/1/paperwork/title_received'] = () => jsonResponse(200, cleanList)
+    replies['GET /api/cars/1/paperwork'] = afterDone.reply
+
+    fireEvent.click(doneButton('Title received'))
+    await waitFor(() => {
+      expect(lastToast()).toContain('Ticked off “Title received”')
+    })
+    // The list after Done is on its way.
+    await waitFor(() => {
+      expect(calls(fetchMock, 'GET', '/api/cars/1/paperwork')).toHaveLength(2)
+    })
+    const afterUndo = held(() => jsonResponse(200, before))
+    replies['GET /api/cars/1/paperwork'] = afterUndo.reply
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => {
+      expect(calls(fetchMock, 'PUT', '/api/cars/1/paperwork/title_received')).toHaveLength(2)
+    })
+    expect(sentBody(fetchMock, 'PUT /api/cars/1/paperwork/title_received')).toEqual({
+      state: 'missing',
+      note: 'At the bank',
+    })
+    expect(opens('Title received')).toBe(false)
+
+    // The list after Done was replaced by the one after Undo, so it frees nothing.
+    afterDone.release()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(opens('Title received')).toBe(false)
+
+    afterUndo.release()
+    await waitFor(() => {
+      expect(row('Title received').getAttribute('aria-disabled')).toBe('false')
+    })
+    expect(rows()[1]).toBe('Title received | Not ticked off | At the bank')
+    expect(opens('Title received')).toBe(true)
+    expect(chosen(screen.getByRole('dialog', { name: 'Title received' }))).toEqual([
+      'Not ticked off',
+    ])
+  })
+
+  it('while another item opens at once', async () => {
+    const { replies } = openPaperwork()
+    await within(await findSection()).findByText('2 not ticked off')
+    const put = held()
+    replies['PUT /api/cars/1/paperwork/title_received'] = put.reply
+
+    fireEvent.click(doneButton('Title received'))
+    expect(opens('Title received')).toBe(false)
+    expect(
+      doneButton('Bill of sale from the auction or seller').getAttribute('aria-disabled'),
+    ).toBe('false')
+    expect(opens('Bill of sale from the auction or seller')).toBe(true)
+    expect(
+      screen.getByRole('dialog', { name: 'Bill of sale from the auction or seller' }),
+    ).toBeDefined()
+    put.release()
+  })
+
+  it('shows Try again when the list after the save does not load, and is free again', async () => {
+    const { replies } = openPaperwork()
+    await within(await findSection()).findByText('2 not ticked off')
+    replies['PUT /api/cars/1/paperwork/title_received'] = () => jsonResponse(200, cleanList)
+    replies['GET /api/cars/1/paperwork'] = () => jsonResponse(500, {})
+
+    fireEvent.click(doneButton('Title received'))
+    expect(await within(section()).findByText('Could not load the paperwork')).toBeDefined()
+
+    replies['GET /api/cars/1/paperwork'] = reply(doneList)
+    fireEvent.click(within(section()).getByRole('button', { name: 'Try again' }))
+    await waitFor(() => {
+      expect(rows()[1]).toBe('Title received | Done Dec 30, 2026 | At the bank')
+    })
+    expect(opens('Title received')).toBe(true)
+  })
+})
+
 describe('the sheet of an item', () => {
   async function openSheet(entries: PaperworkEntry[], name: string) {
     const opened = openPaperwork(soldSalvageCar, reply(listOf(...entries)))
@@ -525,16 +692,11 @@ describe('the sheet of an item', () => {
     return { ...opened, sheet: screen.getByRole('dialog', { name }) }
   }
 
-  const status = (sheet: HTMLElement) =>
-    within(sheet)
-      .getAllByRole('radio')
-      .filter((radio) => (radio as HTMLInputElement).checked)
-      .map((radio) => radio.closest('label')?.textContent)
 
   it('for an item not ticked off: its status and note, without a date', async () => {
     const { sheet } = await openSheet([item('title_received', { note: 'At the bank' })], 'Title received')
 
-    expect(status(sheet)).toEqual(['Not ticked off'])
+    expect(chosen(sheet)).toEqual(['Not ticked off'])
     expect(within(sheet).queryByLabelText('Done on')).toBeNull()
     expect(within(sheet).getByLabelText('Note')).toHaveProperty('value', 'At the bank')
     expect(within(sheet).queryByLabelText('Name')).toBeNull()
@@ -548,7 +710,7 @@ describe('the sheet of an item', () => {
     )
     replies['PUT /api/cars/1/paperwork/title_received'] = () => jsonResponse(200, cleanList)
 
-    expect(status(sheet)).toEqual(['Done'])
+    expect(chosen(sheet)).toEqual(['Done'])
     fireEvent.change(within(sheet).getByLabelText('Done on'), { target: { value: '2026-12-27' } })
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
 
@@ -571,7 +733,7 @@ describe('the sheet of an item', () => {
     )
     replies['PUT /api/cars/1/paperwork/damage_photos'] = () => jsonResponse(200, cleanList)
 
-    expect(status(sheet)).toEqual(['Not needed'])
+    expect(chosen(sheet)).toEqual(['Not needed'])
     fireEvent.change(within(sheet).getByLabelText('Note'), { target: { value: 'Seller sent them' } })
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
 
@@ -632,7 +794,7 @@ describe('the sheet of an item', () => {
     expect(screen.getByRole('dialog', { name: 'Title received' })).toBe(sheet)
     expect(note).toHaveProperty('value', 'x'.repeat(501))
     expect(note.getAttribute('aria-invalid')).toBe('true')
-    expect(status(sheet)).toEqual(['Not needed'])
+    expect(chosen(sheet)).toEqual(['Not needed'])
     expect(document.activeElement).toBe(note)
   })
 

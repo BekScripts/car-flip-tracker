@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useContext, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { CarDetail } from '../../api/cars.ts'
-import { describeError } from '../../api/client.ts'
+import { ApiError, describeError } from '../../api/client.ts'
 import { save, useLoad } from '../../api/data.ts'
 import {
   addOwnItem,
@@ -48,45 +48,102 @@ const keyOf = (entry: PaperworkEntry) => entry.item ?? `own-${String(entry.id)}`
 /** The guard of an own item that is being added. */
 const NEW = 'new'
 
-type Run = (key: string, send: () => Promise<unknown>) => Promise<boolean>
+type Run = (
+  key: string,
+  send: () => Promise<unknown>,
+  options?: { whileReloading?: boolean },
+) => Promise<boolean>
 
 /**
  * One save per item at a time, since two at the same moment can answer the second with an error.
  * Done, the sheet and Undo share it. Different items do not wait for each other.
+ *
+ * An item is busy from the start of its save until the list loaded after it is on screen, so its
+ * sheet always starts from what is saved, never from the list before the save.
  */
 function useSaves() {
   // Set at once, so a second press in the same moment is also refused.
-  const running = useRef(new Set<string>())
+  const sending = useRef(new Set<string>())
+  // Saved, or maybe saved, and waiting for a list loaded after it: by the number of the save.
+  const reloading = useRef(new Map<string, number>())
+  const saves = useRef(0)
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
-
-  /** Sends and loads everything again, or sends nothing and returns false while one is running. */
-  const run = useCallback<Run>(async (key, send) => {
-    if (running.current.has(key)) return false
-    running.current.add(key)
-    setBusy(new Set(running.current))
-    try {
-      // The list on screen comes from loading it again, never from this answer.
-      await save(send)
-      return true
-    } finally {
-      running.current.delete(key)
-      setBusy(new Set(running.current))
-    }
+  const show = useCallback(() => {
+    setBusy(new Set([...sending.current, ...reloading.current.keys()]))
   }, [])
 
-  return { busy, run }
+  /**
+   * Sends and loads everything again, or sends nothing and returns false while the item is busy.
+   * With whileReloading, it only waits for a request still on its way.
+   */
+  const run = useCallback<Run>(
+    async (key, send, { whileReloading = false } = {}) => {
+      if (sending.current.has(key)) return false
+      if (!whileReloading && reloading.current.has(key)) return false
+      sending.current.add(key)
+      show()
+      try {
+        // The list on screen comes from loading it again, never from this answer. The item waits
+        // for that load, which starts after this.
+        await save(async () => {
+          try {
+            const answer = await send()
+            reloading.current.set(key, ++saves.current)
+            return answer
+          } catch (error) {
+            // Without an answer the change may still be saved, and everything loads again.
+            if (!(error instanceof ApiError)) reloading.current.set(key, ++saves.current)
+            throw error
+          }
+        })
+        return true
+      } finally {
+        sending.current.delete(key)
+        show()
+      }
+    },
+    [show],
+  )
+
+  /**
+   * Loads the list. The items saved before the load started are free again with its answer, in
+   * the same render as the new list, or with its error. A load replaced by a newer one frees none,
+   * and neither does one that started before the item's last save, even if it answers first.
+   */
+  const load = useCallback(
+    async <T,>(signal: AbortSignal, fetch: () => Promise<T>): Promise<T> => {
+      const started = saves.current
+      try {
+        return await fetch()
+      } finally {
+        const done = [...reloading.current].filter(([, save]) => save <= started)
+        if (!signal.aborted && done.length > 0) {
+          for (const [key] of done) reloading.current.delete(key)
+          show()
+        }
+      }
+    },
+    [show],
+  )
+
+  return { busy, run, load }
 }
 
-/** An Undo that was pressed while the item was saving sends nothing, and the toast says so. */
+/**
+ * Undo puts back what was there before, not what the screen shows, so it only waits for a request
+ * still on its way. Pressed then, it sends nothing, and the toast says so.
+ */
 async function undoWith(run: Run, key: string, send: () => Promise<unknown>) {
-  if (!(await run(key, send))) throw new Error('The item is still being saved.')
+  if (!(await run(key, send, { whileReloading: true }))) {
+    throw new Error('The item is still being saved.')
+  }
 }
 
 function Checklist({ carId }: { carId: number }) {
+  const { busy, run, load } = useSaves()
   const paperwork = useLoad(`paperwork of car ${String(carId)}`, (signal) =>
-    fetchPaperwork(carId, signal),
+    load(signal, () => fetchPaperwork(carId, signal)),
   )
-  const { busy, run } = useSaves()
   const showToast = useToast()
   const ids = useId()
   const rowId = (entry: PaperworkEntry) => `${ids}-${keyOf(entry)}`
@@ -149,6 +206,8 @@ function Checklist({ carId }: { carId: number }) {
                 entry={entry}
                 busy={busy.has(keyOf(entry))}
                 onOpen={() => {
+                  // Not while it saves: the sheet would start from the list before the save.
+                  if (busy.has(keyOf(entry))) return
                   setOpen({ entry, opener: rowId(entry) })
                 }}
                 onDone={() => void tickOff(entry)}
@@ -205,7 +264,13 @@ function ItemRow({
   const name = nameOf(entry)
   return (
     <li className="paperwork-row">
-      <button type="button" id={id} className="paperwork-row__open" onClick={onOpen}>
+      <button
+        type="button"
+        id={id}
+        className="paperwork-row__open"
+        aria-disabled={busy}
+        onClick={onOpen}
+      >
         <span className="paperwork-row__name">{name}</span>
         <span className="paperwork-row__state">{stateWords(entry)}</span>
         {!entry.belongs && <span className="paperwork-row__state">{NOT_BELONGING}</span>}
