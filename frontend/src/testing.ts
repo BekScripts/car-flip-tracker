@@ -1,6 +1,7 @@
 import { vi } from 'vitest'
 import type { CarDetail } from './api/cars.ts'
 import type { Results } from './api/results.ts'
+import type { SaleAt } from './api/sales.ts'
 
 export function jsonResponse(
   status: number,
@@ -97,5 +98,34 @@ export function makeResults(fields: Partial<Results> = {}): Results {
     money_tied_up_cents: 1000000,
     cash_left_cents: null,
     ...fields,
+  }
+}
+
+/** The request for what a sale of car 1 would bring, as a key for stubApi. */
+export const saleAtRequest = (priceCents: number, date: string, feesCents = 0) =>
+  `GET /api/cars/1/sale-at?price_cents=${String(priceCents)}&date=${date}` +
+  `&selling_fees_cents=${String(feesCents)}`
+
+/** Profit, return and cash left. */
+type Figures = readonly [profit: number, basisPoints: number | null, cashLeft: number]
+
+const saleFigures = ([profit, basisPoints, cashLeft]: Figures) => ({
+  profit_cents: profit,
+  return_basis_points: basisPoints,
+  cash_left_cents: cashLeft,
+})
+
+/** What a sale would bring, leaving the loans open and, when something is owed, paying them off. */
+export function makeSaleAt(
+  priceCents: number,
+  figures: Figures,
+  payoff?: { cents: number; figures: Figures | null },
+): SaleAt {
+  return {
+    ...saleFigures(figures),
+    price_cents: priceCents,
+    break_even_cents: priceCents - figures[0],
+    loan_payoff_cents: payoff?.cents ?? 0,
+    with_payoff: payoff?.figures ? saleFigures(payoff.figures) : null,
   }
 }

@@ -722,9 +722,32 @@ a.link-text {
   white-space: nowrap;
 }
 
-.sale-estimate__cash {
+/* What a sale would bring. Always as tall as its three lines, also while they are worked out, so the
+   fields under it stay where they are. */
+.sale-outcome {
+  margin: -0.25rem 0 0;
+  min-height: 4.625rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+
+/* Out of the way without a price, but still in the page, so a screen reader hears what it says. */
+.sale-outcome:empty {
+  position: absolute;
+  min-height: 0;
+}
+
+.sale-outcome__figure,
+.sale-outcome__return {
   display: block;
-  font-size: 1.125rem;
+}
+
+.sale-outcome__figure {
+  color: var(--text);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.625rem;
 }
 
 /* Said before saving: the payoff would make a later payment count as loan cost. */

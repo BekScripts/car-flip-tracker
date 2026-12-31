@@ -16,15 +16,15 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import dates
+from app import cars, dates
 from app.api.cars import Db
-from app.api.fields import MAX_INTEGER, OptionalText, RecordDate
+from app.api.fields import MAX_INTEGER, Cents, OptionalText, RecordDate
 from app.api.ownership import get_owned_or_404
 from app.api.security import CurrentSession
 from app.models import PURCHASED_STAGES, Car, Offer, Stage
 from app.models.offers import MAX_BUYER_NAME_LENGTH, MAX_NOTE_LENGTH, MAX_PHONE_LENGTH
 from app.money import round_cents
-from app.results import SaleFigures, SaleToday, sale_today
+from app.results import SaleFigures, SaleOn, sale_on
 
 
 class WithoutInput(APIRoute):
@@ -93,17 +93,18 @@ class SaleFiguresResponse(BaseModel):
 
 
 class SaleAtResponse(SaleFiguresResponse):
-    """What the results would say after recording a sale at the price today, before any selling
-    fee. The main figures leave the loans as they are, so what is still owed comes off the cash
-    left."""
+    """What the results would say right after recording a sale at the price, on the date and with
+    the selling fees. The main figures leave the loans as they are, so what is still owed comes off
+    the cash left."""
 
     price_cents: int
     break_even_cents: int
-    # What pays off the car's share of its loans today, as GET /cars/{id}/payoffs says.
+    # What pays off the car's share of its loans on the date, as GET /cars/{id}/payoffs says.
     loan_payoff_cents: int
-    # The same figures when the sale also pays off the loans. Empty when nothing is owed. On a
-    # loan shared by several cars it can be a cent apart for each such loan, because the results
-    # round what the cars owe together and a payoff rounds the car's own share.
+    # The same figures when the sale also pays off the loans. Empty when nothing is owed, and
+    # when the sale cannot pay them off then: after today, or before one of those loans started.
+    # On a loan shared by several cars it can be a cent apart for each such loan, because the
+    # results round what the cars owe together and a payoff rounds the car's own share.
     with_payoff: SaleFiguresResponse | None
 
 
@@ -167,12 +168,30 @@ def owned_offer(db: Session, offer_id: int, user_id: int) -> Offer:
     return offer
 
 
-def sale_of(db: Session, car: Car) -> SaleToday | None:
-    """What a sale today would bring. Empty once sold."""
-    return None if car.stage == Stage.SOLD else sale_today(db, car, dates.today())
+def check_sale_date(car: Car, price_cents: int, on: dt.date) -> None:
+    """Refuse a date that recording the sale refuses, by the same rule and in the same words."""
+    # Never added to the session, so nothing of it is saved.
+    sold = Car(
+        stage=Stage.SOLD,
+        purchase_price_cents=car.purchase_price_cents,
+        purchase_date=car.purchase_date,
+        sale_price_cents=price_cents,
+        sale_date=on,
+    )
+    message = cars.field_problems(sold).get("sale_date")
+    if message is not None:
+        raise RequestValidationError(
+            [{"type": "value_error", "loc": ("query", "date"), "msg": message}]
+        )
 
 
-def response(offer: Offer, sale: SaleToday | None) -> OfferResponse:
+def sale_of(db: Session, car: Car) -> SaleOn | None:
+    """What a sale today without selling fees would bring. Empty once sold."""
+    today = dates.today()
+    return None if car.stage == Stage.SOLD else sale_on(db, car, today, today)
+
+
+def response(offer: Offer, sale: SaleOn | None) -> OfferResponse:
     figures = None if sale is None else sale.at(offer.amount_cents)
     with_payoff = None if sale is None else sale.at_with_payoff(offer.amount_cents)
     return OfferResponse(
@@ -203,12 +222,17 @@ def get_sale_at(
     price_cents: Annotated[int, Query(ge=0, le=MAX_INTEGER)],
     session: CurrentSession,
     db: Db,
+    date: RecordDate | None = None,
+    selling_fees_cents: Annotated[Cents, Query()] = 0,
 ) -> SaleAtResponse:
-    """What a sale at the price today would bring, for a car from bought to listed. Nothing is
-    saved."""
+    """What recording a sale at the price would make the results say, for a car from bought to
+    listed. The date is today when left out. Nothing is saved."""
     car = bought_car(db, car_id, session.user_id)
     check_unsold(car)
-    sale = sale_today(db, car, dates.today())
+    today = dates.today()
+    if date is not None:
+        check_sale_date(car, price_cents, date)
+    sale = sale_on(db, car, date or today, today, selling_fees_cents)
     figures = shown(sale.at(price_cents))
     with_payoff = sale.at_with_payoff(price_cents)
     return SaleAtResponse(

@@ -75,6 +75,48 @@ export const fetchPayoffs = async (carId: number, date: string, signal: AbortSig
     signal,
   )) as PayoffList
 
+/** What the results would say right after recording a sale. */
+export interface SaleFigures {
+  /** Below 0 is a loss. */
+  profit_cents: number
+  /** Profit / total cost: 1250 is 12.5%. Empty when the cost is 0. */
+  return_basis_points: number | null
+  cash_left_cents: number
+}
+
+/** The main figures leave the car's loans open: what is still owed comes off the cash left. */
+export interface SaleAt extends SaleFigures {
+  price_cents: number
+  break_even_cents: number
+  /** What pays off the car's loans on the sale date. */
+  loan_payoff_cents: number
+  /**
+   * When the sale also pays off the loans. Empty when nothing is owed, or when a sale cannot pay
+   * them off on that date: after today, or before one of them started.
+   */
+  with_payoff: SaleFigures | null
+}
+
+/** The sale as far as it changes the figures. */
+export interface PlannedSale {
+  price_cents: number
+  date: string
+  selling_fees_cents: number
+}
+
+/** What a sale would bring, for a car that is not sold yet. Nothing is saved. */
+export const fetchSaleAt = async (carId: number, sale: PlannedSale, signal: AbortSignal) => {
+  const params = new URLSearchParams({
+    price_cents: String(sale.price_cents),
+    date: sale.date,
+    selling_fees_cents: String(sale.selling_fees_cents),
+  })
+  return (await getJson(
+    `/api/cars/${String(carId)}/sale-at?${params.toString()}`,
+    signal,
+  )) as SaleAt
+}
+
 /** Sell a bought car and move it to sold. */
 export const recordSale = async (carId: number, sale: NewSale) =>
   (await sendJson('POST', `/api/cars/${String(carId)}/sale`, sale)) as CarDetail

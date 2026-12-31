@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app import dates
 from app.api.fields import MAX_INTEGER
 from app.db import Base, get_engine
-from app.models import Car, ExpenseCategory, Offer, Stage, User
+from app.models import Car, ExpenseCategory, Loan, Offer, Stage, User
 from tests.conftest import field_errors
 from tests.factories import (
     PURCHASE_DATE,
@@ -52,9 +52,11 @@ def queries() -> Iterator[list[str]]:
     event.remove(get_engine(), "before_cursor_execute", record)
 
 
-def sale_at(client: TestClient, car: Car | int, price_cents: int) -> dict[str, Any]:
+def sale_at(client: TestClient, car: Car | int, price_cents: int, **params: Any) -> dict[str, Any]:
     car_id = car if isinstance(car, int) else car.id
-    response = client.get(f"/api/cars/{car_id}/sale-at", params={"price_cents": price_cents})
+    response = client.get(
+        f"/api/cars/{car_id}/sale-at", params={"price_cents": price_cents} | params
+    )
     assert response.status_code == 200, response.json()
     return response.json()
 
@@ -65,18 +67,28 @@ def results_of(client: TestClient, car_id: int) -> dict[str, Any]:
     return response.json()
 
 
-def results_after_a_sale_today(
-    client: TestClient, car_id: int, price_cents: int, pay_off_loans: bool
+def results_after_a_sale(
+    client: TestClient, car_id: int, price_cents: int, pay_off_loans: bool, **fields: Any
 ) -> dict[str, Any]:
-    """Record the sale today, read the car's results, and undo the sale again."""
+    """Record the sale, today unless the fields say otherwise, read the car's results, and undo
+    the sale again, with the expense of its selling fees."""
+    before = expense_ids(client, car_id)
     sale = client.post(
         f"/api/cars/{car_id}/sale",
-        json={"sale_price_cents": price_cents, "pay_off_loans": pay_off_loans},
+        json={"sale_price_cents": price_cents, "pay_off_loans": pay_off_loans} | fields,
     )
     assert sale.status_code == 200, sale.json()
     found = results_of(client, car_id)
     assert client.delete(f"/api/cars/{car_id}/sale").status_code == 200
+    for expense_id in expense_ids(client, car_id) - before:
+        assert client.delete(f"/api/expenses/{expense_id}").status_code in (200, 204)
     return found
+
+
+def expense_ids(client: TestClient, car_id: int) -> set[int]:
+    response = client.get(f"/api/cars/{car_id}/expenses")
+    assert response.status_code == 200, response.json()
+    return {expense["id"] for expense in response.json()["expenses"]}
 
 
 def figures(body: dict[str, Any]) -> dict[str, Any]:
@@ -187,6 +199,22 @@ def expense_dates(db: Session, owner: User) -> Car:
     return car
 
 
+def payments_over_time(db: Session, owner: User) -> Car:
+    """A shared loan with payments before, on and after the dates of SALE_DATES."""
+    car = make_car(db, owner, Stage.LISTED)
+    other = make_car(db, owner, Stage.REPAIR, purchase_price_cents=410_000)
+    loan = make_loan(db, owner, {car: 300_017, other: 400_003}, apr_basis_points=1_799)
+    for month in (3, 4, 5, 6):
+        make_loan_payment(db, loan, date=dt.date(2026, month, 10), amount_cents=60_007)
+    make_loan_payment(db, loan, date=dt.date(2026, 5, 20), amount_cents=5_003, car_id=car.id)
+    make_loan_payment(db, loan, date=dt.date(2026, 5, 21), amount_cents=7_001, car_id=other.id)
+    make_expense(db, car, date=dt.date(2026, 4, 9), amount_cents=1_001)
+    make_expense(db, car, date=dt.date(2026, 4, 10), amount_cents=2_002)
+    make_expense(db, car, date=dt.date(2026, 4, 11), amount_cents=4_004)
+    make_expense(db, car, date=dt.date(2026, 5, 1), amount_cents=503, is_refund=True)
+    return car
+
+
 def everything(db: Session, owner: User) -> Car:
     car = shared_loan(db, owner)
     make_loan(db, owner, {car: 123_457}, lender="Harbor Credit", apr_basis_points=2_399)
@@ -205,6 +233,7 @@ CARS: dict[str, Callable[[Session, User], Car]] = {
     "paid off loan": paid_off_loan,
     "refunds": refunds,
     "expenses dated yesterday, today and next month": expense_dates,
+    "payments and expenses over time": payments_over_time,
     "all of them": everything,
 }
 
@@ -229,11 +258,11 @@ def test_a_sale_at_a_price_says_what_recording_it_today_would(
     assert body["break_even_cents"] == before["break_even_cents"]
     assert body["profit_cents"] == price - body["break_even_cents"]
     assert body["loan_payoff_cents"] == payoffs["total_cents"]
-    without_payoff = results_after_a_sale_today(client, car_id, price, pay_off_loans=False)
+    without_payoff = results_after_a_sale(client, car_id, price, pay_off_loans=False)
     assert figures(body) == figures(without_payoff)
     assert body["break_even_cents"] == without_payoff["break_even_cents"]
     if payoffs["payoffs"]:
-        with_payoff = results_after_a_sale_today(client, car_id, price, pay_off_loans=True)
+        with_payoff = results_after_a_sale(client, car_id, price, pay_off_loans=True)
         assert body["with_payoff"] == figures(with_payoff)
         # Both lower by the same amount: the payoff minus what the results count as owed.
         assert (
@@ -284,6 +313,160 @@ def test_cash_left_is_not_the_profit_plus_the_money_tied_up(
 
     assert body["cash_left_cents"] == 1_000_000 - 20_200 - 30_300
     assert body["cash_left_cents"] - tied_up == body["profit_cents"] - 20_200 - 30_300
+
+
+# A sale on another date, and with selling fees
+
+SALE_DATES = {
+    "today": TODAY,
+    "yesterday": YESTERDAY,
+    "a day with payments and expenses": dt.date(2026, 4, 10),
+    "before most payments": dt.date(2026, 3, 20),
+    "the purchase date": PURCHASE_DATE,
+    "next month": NEXT_MONTH,
+}
+
+
+@pytest.mark.parametrize("fees", [0, 12_345], ids=["no fees", "fees"])
+@pytest.mark.parametrize("on", SALE_DATES.values(), ids=SALE_DATES.keys())
+@pytest.mark.parametrize("make", CARS.values(), ids=CARS.keys())
+def test_a_sale_on_a_date_with_fees_says_what_recording_it_would(
+    client: TestClient,
+    owner: User,
+    db: Session,
+    make: Callable[[Session, User], Car],
+    on: dt.date,
+    fees: int,
+) -> None:
+    car_id = make(db, owner).id
+    before = results_of(client, car_id)
+    price = 1_034_567
+    sale = {"sale_date": on.isoformat(), "selling_fees_cents": fees}
+    payoffs = client.get(f"/api/cars/{car_id}/payoffs", params={"date": on.isoformat()}).json()
+
+    body = sale_at(client, car_id, price, date=on.isoformat(), selling_fees_cents=fees)
+
+    without_payoff = results_after_a_sale(client, car_id, price, pay_off_loans=False, **sale)
+    assert figures(body) == figures(without_payoff)
+    assert body["break_even_cents"] == without_payoff["break_even_cents"]
+    assert body["loan_payoff_cents"] == payoffs["total_cents"]
+    if body["with_payoff"] is not None:
+        with_payoff = results_after_a_sale(client, car_id, price, pay_off_loans=True, **sale)
+        assert body["with_payoff"] == figures(with_payoff)
+    elif payoffs["payoffs"]:
+        # Empty although something is owed, so recording it is refused.
+        refused = client.post(
+            f"/api/cars/{car_id}/sale",
+            json={"sale_price_cents": price, "pay_off_loans": True} | sale,
+        )
+        assert list(field_errors(refused)) == ["sale_date"]
+    assert results_of(client, car_id) == before
+
+
+def test_a_sale_cannot_pay_off_a_loan_after_today_or_before_it_started(
+    client: TestClient, owner: User, db: Session
+) -> None:
+    car = two_loans(db, owner)
+    later_loan = dt.date(2026, 4, 1)
+
+    def on(date: dt.date) -> dict[str, Any]:
+        return sale_at(client, car, 1_000_000, date=date.isoformat())
+
+    assert on(TODAY)["with_payoff"] is not None
+    assert on(TOMORROW)["with_payoff"] is None
+    assert on(TOMORROW)["loan_payoff_cents"] > on(TODAY)["loan_payoff_cents"]
+    assert on(later_loan)["with_payoff"] is not None
+    assert on(later_loan - dt.timedelta(days=1))["with_payoff"] is None
+
+
+def test_the_figures_of_the_issue(
+    client: TestClient, owner: User, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A car bought for $5,000.00 and sold for $9,000.00 with its loan paid off."""
+    today = dt.date(2026, 12, 30)
+    monkeypatch.setattr(dates, "today", lambda: today)
+
+    def car_with_a_cost_on(date: dt.date | None) -> Car:
+        car = make_car(
+            db,
+            owner,
+            Stage.LISTED,
+            purchase_price_cents=500_000,
+            purchase_date=dt.date(2026, 10, 5),
+        )
+        make_loan(
+            db,
+            owner,
+            {car: 300_000},
+            start_date=dt.date(2026, 10, 5),
+            first_due_date=dt.date(2027, 1, 5),
+            apr_basis_points=1_800,
+            fees_cents=0,
+        )
+        if date is not None:
+            make_expense(db, car, date=date, amount_cents=10_000)
+        return car
+
+    def sold_on(car: Car, date: str) -> tuple[int, int]:
+        body = sale_at(client, car, 900_000, date=date)["with_payoff"]
+        recorded = results_after_a_sale(client, car.id, 900_000, True, sale_date=date)
+        assert body == figures(recorded)
+        return body["profit_cents"], body["cash_left_cents"]
+
+    assert sold_on(car_with_a_cost_on(today), "2026-12-30") == (377_277, 577_277)
+    assert sold_on(car_with_a_cost_on(dt.date(2026, 12, 10)), "2026-12-01") == (381_567, 581_567)
+    # The interest stops on the sale date, not today.
+    assert sold_on(car_with_a_cost_on(None), "2026-12-01") == (391_567, 591_567)
+    assert sold_on(car_with_a_cost_on(None), "2026-12-30") == (387_277, 587_277)
+
+
+def test_today_and_no_fees_are_the_defaults(client: TestClient, owner: User, db: Session) -> None:
+    car = everything(db, owner)
+
+    assert sale_at(client, car, 1_000_000) == sale_at(
+        client, car, 1_000_000, date=TODAY.isoformat(), selling_fees_cents=0
+    )
+
+
+@pytest.mark.parametrize(
+    "date",
+    [
+        (PURCHASE_DATE - dt.timedelta(days=1)).isoformat(),
+        "1999-12-31",
+        "0026-06-01",
+        "2027-06-16",
+        "soon",
+    ],
+)
+def test_a_date_the_sale_refuses_is_refused_the_same_way(
+    client: TestClient, owner: User, db: Session, date: str
+) -> None:
+    car = one_loan(db, owner)
+
+    response = client.get(
+        f"/api/cars/{car.id}/sale-at", params={"price_cents": 1_000_000, "date": date}
+    )
+
+    sale = client.post(
+        f"/api/cars/{car.id}/sale", json={"sale_price_cents": 1_000_000, "sale_date": date}
+    )
+    message = field_errors(sale)["sale_date"]
+    if date == "soon":
+        # The same but for how Pydantic words a date read from an address.
+        assert list(field_errors(response)) == ["date"]
+    else:
+        assert field_errors(response) == {"date": message}
+
+
+@pytest.mark.parametrize("fees", [-1, MAX_INTEGER + 1, "12.50"])
+def test_refused_selling_fees(client: TestClient, owner: User, db: Session, fees: Any) -> None:
+    car = no_loan(db, owner)
+
+    response = client.get(
+        f"/api/cars/{car.id}/sale-at", params={"price_cents": 1, "selling_fees_cents": fees}
+    )
+
+    assert list(field_errors(response)) == ["selling_fees_cents"]
 
 
 def shared_loan_cars(db: Session, owner: User, count: int, apr_basis_points: int) -> list[Car]:
@@ -345,10 +528,10 @@ def test_shared_loans_a_cent_apart(
         ) == with_payoff
         assert sale_at(client, car, break_even)["profit_cents"] == 0
         assert figures(body) == figures(
-            results_after_a_sale_today(client, car.id, 1_000_000, pay_off_loans=False)
+            results_after_a_sale(client, car.id, 1_000_000, pay_off_loans=False)
         )
         assert body["with_payoff"] == figures(
-            results_after_a_sale_today(client, car.id, 1_000_000, pay_off_loans=True)
+            results_after_a_sale(client, car.id, 1_000_000, pay_off_loans=True)
         )
 
 
@@ -361,6 +544,7 @@ def test_asking_saves_nothing(
     queries.clear()
 
     sale_at(client, car, 1_000_000)
+    sale_at(client, car, 1_000_000, date=YESTERDAY.isoformat(), selling_fees_cents=30_000)
     offers_of(client, car)
 
     assert [q for q in queries if q.split()[0] in ("INSERT", "UPDATE", "DELETE")] == []
@@ -901,6 +1085,28 @@ def test_queries_do_not_grow_with_the_offers(
 
     assert len(body["offers"]) == 31
     assert all(offer["with_payoff"] is not None for offer in body["offers"])
+    assert len(queries) == few
+
+
+def test_queries_of_a_sale_do_not_grow_with_the_expenses_or_payments(
+    client: TestClient, owner: User, db: Session, queries: list[str]
+) -> None:
+    car = everything(db, owner)
+    asked = {"date": YESTERDAY.isoformat(), "selling_fees_cents": 30_000}
+    queries.clear()
+    sale_at(client, car, 1_000_000, **asked)
+    few = len(queries)
+
+    loan = db.scalars(select(Loan)).first()
+    assert loan is not None
+    for number in range(30):
+        day = dt.date(2026, 5, 1) + dt.timedelta(days=number * 2)
+        make_expense(db, car, date=day, category=list(ExpenseCategory)[number % 14])
+        make_loan_payment(db, loan, date=min(day, TODAY), amount_cents=1_000 + number)
+    queries.clear()
+    body = sale_at(client, car, 1_000_000, **asked)
+
+    assert body["with_payoff"] is not None
     assert len(queries) == few
 
 
