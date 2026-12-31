@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { CarDetail } from '../api/cars.ts'
 import { useLoad, save } from '../api/data.ts'
 import { fetchExpenses } from '../api/expenses.ts'
+import type { Offer } from '../api/offers.ts'
 import { fetchResults } from '../api/results.ts'
 import {
   fetchPayoffs,
@@ -29,13 +30,24 @@ import { useDebounced } from '../useDebounced.ts'
 // Long enough to skip the keys in between, short enough to feel live.
 const FIGURES_DELAY_MS = 250
 
-/** Sell a car, or edit the sale of a sold one. Shows the profit for the price typed. */
-export function SaleSheet({ car, onClose }: { car: CarDetail; onClose: () => void }) {
+/**
+ * Sell a car, or edit the sale of a sold one. Shows the profit for the price typed. Accepting an
+ * offer starts it with the offer's amount and buyer. The offer itself never changes.
+ */
+export function SaleSheet({
+  car,
+  offer,
+  onClose,
+}: {
+  car: CarDetail
+  offer?: Pick<Offer, 'amount_cents' | 'buyer_name'>
+  onClose: () => void
+}) {
   const showToast = useToast()
   const editing = car.stage === 'sold'
-  const [price, setPrice] = useState<number | null>(car.sale_price_cents)
+  const [price, setPrice] = useState<number | null>(offer?.amount_cents ?? car.sale_price_cents)
   const [date, setDate] = useState<string | null>(car.sale_date ?? today())
-  const [buyer, setBuyer] = useState(car.buyer_name ?? '')
+  const [buyer, setBuyer] = useState(offer?.buyer_name ?? car.buyer_name ?? '')
   const [fees, setFees] = useState<number | null>(null)
   const [feesProblem, setFeesProblem] = useState('')
   const [payOff, setPayOff] = useState(true)

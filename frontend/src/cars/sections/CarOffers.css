@@ -1,0 +1,138 @@
+/*
+ * What a sale would bring, and the offers, on the car page. Each offer opens its sheet, with Call
+ * and Accept under it. An amount never breaks: where a row is too narrow for both, the profit goes
+ * under the amount.
+ */
+.offers-note,
+.sale-price__words {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* While it is worked out, SalePrice.tsx keeps the place as tall as the answer. */
+.sale-price,
+.sale-price__answer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sale-price__loan {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-detail);
+}
+
+.sale-price__amount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.offers {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface);
+  list-style: none;
+}
+
+.offer + .offer {
+  border-top: 1px solid var(--hairline);
+}
+
+.offer__open {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0.625rem 1rem;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.offer__open:active {
+  background: var(--hairline);
+}
+
+.offer__open[aria-disabled='true'] {
+  cursor: progress;
+}
+
+/* Inside the row, or Accept under it would cover a part. */
+.offer__open:focus-visible {
+  outline-offset: -4px;
+}
+
+.offer__figures {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+  font-weight: 600;
+}
+
+.offer__amount,
+.offer__profit {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.offer__details {
+  color: var(--muted);
+  font-size: var(--font-size-detail);
+}
+
+/* At most two lines here. The whole note is in the sheet. */
+.offer__note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: var(--font-size-detail);
+}
+
+.offer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0 1rem 0.75rem;
+}
+
+.offer__phone {
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  overflow-wrap: anywhere;
+}
+
+.offer__phone--call {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+/* As wide as its label, on the right. */
+.offer__actions > .button {
+  flex: none;
+  width: auto;
+  margin-inline-start: auto;
+}
+
+@media (hover: hover) {
+  .offer__open:hover {
+    background: var(--raised);
+  }
+}

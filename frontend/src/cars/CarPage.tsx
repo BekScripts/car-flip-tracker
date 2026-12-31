@@ -12,6 +12,7 @@ import { CarBid } from './sections/CarBid.tsx'
 import { CarCosts } from './sections/CarCosts.tsx'
 import { CarDetails } from './sections/CarDetails.tsx'
 import { CarLoans } from './sections/CarLoans.tsx'
+import { CarOffers, SoldOffers } from './sections/CarOffers.tsx'
 import { CarPaperwork } from './sections/CarPaperwork.tsx'
 import { CarPlan } from './sections/CarPlan.tsx'
 import { CarResults } from './sections/CarResults.tsx'
@@ -36,10 +37,13 @@ export interface SectionProps {
  */
 const LEFT: readonly ComponentType<SectionProps>[] = [
   NextStep,
+  CarOffers,
   CarBid,
   CarResults,
   CarPlan,
   CarCosts,
+  // A sold car shows its result first.
+  SoldOffers,
 ]
 const RIGHT: readonly ComponentType<SectionProps>[] = [
   CarLoans,

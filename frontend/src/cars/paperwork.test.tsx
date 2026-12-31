@@ -97,6 +97,7 @@ function openPaperwork(car: CarDetail = repairCar, paperwork: Reply = reply(clea
         total_cents: 0,
       }),
     'GET /api/cars/1/comparison': () => jsonResponse(200, { saved_estimates: false, groups: [] }),
+    'GET /api/cars/1/offers': () => jsonResponse(200, { break_even_cents: null, offers: [] }),
     'GET /api/loans': () =>
       jsonResponse(200, {
         loans: [],
