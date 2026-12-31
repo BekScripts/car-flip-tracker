@@ -2,6 +2,8 @@
 
 import datetime as dt
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -222,16 +224,40 @@ def refuse(problems: dict[str, str]) -> None:
 VIN_IN_USE = "Another car that is not sold or lost has this VIN."
 
 
-def commit(db: Session, vin_in_use: str = VIN_IN_USE) -> None:
-    """Save, with vin_in_use as the message when another car in progress has the same VIN."""
+@contextmanager
+def vin_checked(db: Session, vin_in_use: str) -> Iterator[None]:
+    """Answer 409 with vin_in_use when the save inside finds another car in progress with the
+    same VIN."""
     try:
-        db.commit()
+        yield
     except IntegrityError as exc:
         db.rollback()
         constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
         if constraint == "uq_cars_user_id_vin":
             raise HTTPException(status.HTTP_409_CONFLICT, vin_in_use) from None
         raise
+
+
+def commit(db: Session, vin_in_use: str = VIN_IN_USE) -> None:
+    """Save, with vin_in_use as the message when another car in progress has the same VIN."""
+    with vin_checked(db, vin_in_use):
+        db.commit()
+
+
+def save_car(db: Session, car: Car, vin_in_use: str = VIN_IN_USE) -> CarDetailResponse:
+    """Save a locked car like commit(), and answer with it as saved.
+
+    The answer is built before the commit lets the car go, because another request can change or
+    delete it right after. It is read back in this transaction: updated_at as the database set it,
+    and the history in date order, as a move or sale can be dated before the last one. When the
+    commit fails, it raises, so no answer says the change was saved.
+    """
+    with vin_checked(db, vin_in_use):
+        db.flush()
+    db.expire(car)
+    answer = CarDetailResponse.model_validate(car)
+    commit(db, vin_in_use)
+    return answer
 
 
 def search(words: str) -> list[ColumnElement[bool]]:
@@ -293,8 +319,7 @@ def update_car(car_id: int, body: CarUpdate, session: CurrentSession, db: Db) ->
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(car, field, value)
     refuse(cars.field_problems(car))
-    commit(db)
-    return CarDetailResponse.model_validate(car)
+    return save_car(db, car)
 
 
 @router.post("/{car_id}/stage")
@@ -320,7 +345,7 @@ def move_car(car_id: int, body: StageMove, session: CurrentSession, db: Db) -> C
 
     date = body.date or dates.today()
     # First, because loading the history saves pending changes, and a VIN conflict must come from
-    # commit() to get its clear message.
+    # save_car() to get its clear message.
     car.stage_changes.append(StageChange(stage=body.stage, date=date))
     if winning:
         car.purchase_price_cents = body.purchase_price_cents
@@ -332,10 +357,7 @@ def move_car(car_id: int, body: StageMove, session: CurrentSession, db: Db) -> C
     # Cleared on every other move: a lost car back in bidding is up at a new auction.
     car.lost_sold_for_cents = body.lost_sold_for_cents
     car.stage = body.stage
-    commit(db)
-    # A move can be dated before the last one, so load the history again in date order.
-    db.refresh(car, ["stage_changes"])
-    return CarDetailResponse.model_validate(car)
+    return save_car(db, car)
 
 
 @router.delete("/{car_id}/purchase")
@@ -366,9 +388,7 @@ def undo_win(car_id: int, session: CurrentSession, db: Db) -> CarDetailResponse:
     car.stage = Stage.BIDDING
     car.purchase_price_cents = car.purchase_date = car.listed_date = None
     refuse(cars.field_problems(car))
-    commit(db)
-    db.refresh(car, ["stage_changes"])
-    return CarDetailResponse.model_validate(car)
+    return save_car(db, car)
 
 
 def expenses_refusal(car: Car) -> str | None:

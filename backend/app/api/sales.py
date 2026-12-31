@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import cars, dates
-from app.api.cars import CarDetailResponse, Db, commit, refuse
+from app.api.cars import CarDetailResponse, Db, refuse, save_car
 from app.api.fields import Cents, OptionalText, RecordDate
 from app.api.ownership import get_owned_or_404, lock_owned_or_404
 from app.api.security import CurrentSession
@@ -224,10 +224,7 @@ def record_sale(
                 amount_cents=body.selling_fees_cents,
             )
         )
-    commit(db)
-    # The sale can be dated before the last move, so load the history again in date order.
-    db.refresh(car, ["stage_changes"])
-    return CarDetailResponse.model_validate(car)
+    return save_car(db, car)
 
 
 @router.patch("/{car_id}/sale")
@@ -294,10 +291,8 @@ def update_sale(car_id: int, body: SaleUpdate, session: CurrentSession, db: Db) 
                     later_overpaid_cents=amounts[payment.loan_id].later_overpaid_cents,
                 )
             )
-    commit(db)
-    db.refresh(car, ["stage_changes"])
     return UpdatedSale(
-        **CarDetailResponse.model_validate(car).model_dump(),
+        **save_car(db, car).model_dump(),
         moved_payoffs=moved,
         deleted_payoffs=deleted,
         kept_payoffs=kept,
@@ -322,17 +317,15 @@ def undo_sale(car_id: int, session: CurrentSession, db: Db) -> UndoneSale:
         db.delete(payment)
     today = dates.today()
     # First, because loading the history saves pending changes, and a VIN conflict must come from
-    # commit() to get its clear message.
+    # save_car() to get its clear message.
     car.stage_changes.append(StageChange(stage=Stage.LISTED, date=today))
     car.stage = Stage.LISTED
     car.sale_price_cents = car.sale_date = car.buyer_name = None
     car.listed_date = car.listed_date or today
-    commit(
+    saved = save_car(
         db,
+        car,
         vin_in_use="Another car that is not sold or lost has this VIN, so this sale cannot be"
         " undone. Sell, delete or change the VIN of the other car first.",
     )
-    db.refresh(car, ["stage_changes"])
-    return UndoneSale(
-        **CarDetailResponse.model_validate(car).model_dump(), deleted_payoffs=deleted_payoffs
-    )
+    return UndoneSale(**saved.model_dump(), deleted_payoffs=deleted_payoffs)
