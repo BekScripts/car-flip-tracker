@@ -23,6 +23,7 @@ export function CarDetails({ car }: { car: CarDetail }) {
     ['Lot', car.lot_number],
     ['Auction date', date(car.auction_date)],
     ['Max bid', car.stage === 'bidding' ? null : money(car.max_bid_cents)],
+    ['Pickup deadline', date(car.pickup_deadline)],
     ['Link', car.link && <CarLink link={car.link} />],
     ['Bought on', date(car.purchase_date)],
     ['Asking', car.stage === 'listed' ? null : money(car.asking_price_cents)],

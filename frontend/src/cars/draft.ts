@@ -21,6 +21,7 @@ export interface CarDraft {
   notes: string
   auction_date: string | null
   max_bid_cents: number | null
+  pickup_deadline: string | null
   purchase_price_cents: number | null
   purchase_date: string | null
   asking_price_cents: number | null
@@ -49,6 +50,7 @@ export const EMPTY_DRAFT: CarDraft = {
   notes: '',
   auction_date: null,
   max_bid_cents: null,
+  pickup_deadline: null,
   purchase_price_cents: null,
   purchase_date: null,
   asking_price_cents: null,

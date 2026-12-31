@@ -1425,6 +1425,7 @@ describe('editing a car', () => {
       link: '',
       auction_date: null,
       max_bid_cents: 600000,
+      pickup_deadline: null,
       damage_notes: '',
       notes: '',
       purchase_price_cents: 720000,
@@ -1434,6 +1435,43 @@ describe('editing a car', () => {
       listed_where: '',
     })
   })
+
+  it.each(['bidding', 'bought', 'sold', 'lost'] as const)(
+    'sets and clears the pickup deadline of a car in %s',
+    async (stage) => {
+      const bought = stage === 'bought' || stage === 'sold'
+      const car = makeCar({
+        stage,
+        pickup_deadline: '2027-01-03',
+        ...(bought && { purchase_price_cents: 720000, purchase_date: '2026-12-01' }),
+      })
+      const fetchMock = stubApi({
+        'GET /api/auth/me': loggedIn,
+        'GET /api/cars/1': () => jsonResponse(200, car),
+        'PATCH /api/cars/1': () =>
+          jsonResponse(422, {
+            detail: [{ loc: ['body', 'pickup_deadline'], msg: 'Value error, Must be in 2000 or later' }],
+          }),
+      })
+      open('/cars/1/edit')
+
+      const field = await screen.findByLabelText('Pickup deadline')
+      expect(field).toHaveProperty('value', '2027-01-03')
+      type('Pickup deadline', '1999-01-05')
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect(await screen.findByText('Must be in 2000 or later')).toBeDefined()
+      expect(document.activeElement).toBe(field)
+      expect(sentBody(fetchMock, 'PATCH /api/cars/1')).toMatchObject({
+        pickup_deadline: '1999-01-05',
+      })
+
+      type('Pickup deadline', '')
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => {
+        expect(sentBody(fetchMock, 'PATCH /api/cars/1')).toMatchObject({ pickup_deadline: null })
+      })
+    },
+  )
 })
 
 /** The first of these, which must be there. */
@@ -1812,6 +1850,7 @@ describe('the amounts of the car page', () => {
       auction_source: 'Copart',
       lot_number: '4455',
       auction_date: '2026-10-28',
+      pickup_deadline: '2026-11-04',
       link: 'https://example.com/1',
       listed_date: '2026-11-20',
       listed_where: 'Facebook',
@@ -1827,7 +1866,8 @@ describe('the amounts of the car page', () => {
     expect(details.textContent).toBe(
       'Details' +
         'VIN1FTEW1EF5GFA12345Mileage123,456TitleRebuiltColorBlueLocationLot BBodySedan' +
-        'AuctionCopartLot4455Auction dateOct 28, 2026Max bid$6,000.00Linkhttps://example.com/1' +
+        'AuctionCopartLot4455Auction dateOct 28, 2026Max bid$6,000.00' +
+        'Pickup deadlineNov 4, 2026Linkhttps://example.com/1' +
         'Bought onNov 1, 2026Asking$12,000.00Listed onNov 20, 2026Listed atFacebook' +
         'Sold onDec 1, 2026BuyerSam RiveraDamageFront bumperNotesRuns well',
     )

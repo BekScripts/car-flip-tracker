@@ -33,6 +33,8 @@ export interface Car {
   stage_date: string
   auction_date: string | null
   max_bid_cents: number | null
+  /** The last day to pick it up. Undoing a win clears it. */
+  pickup_deadline: string | null
   purchase_price_cents: number | null
   purchase_date: string | null
   asking_price_cents: number | null
