@@ -3,20 +3,30 @@ docs/domain.md.
 
 Every screen and report gets its figures from here. The calculations are plain functions without
 database access. Only results_of_cars reads the database: the expenses and the loans of any
-number of cars, in a few queries.
+number of cars, in a few queries. And sale_today, for what a sale today would bring.
 """
 
 import datetime as dt
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from fractions import Fraction
 
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from app.loans import CarLoanFigures, car_loan_figures
-from app.models import PURCHASED_STAGES, Car, Expense, ExpenseCategory
+from app.loans import (
+    CarLoanFigures,
+    CarPayoff,
+    Payment,
+    car_loan_figures,
+    car_payoffs,
+    follow,
+    loans_of_cars,
+    payments_of,
+    terms_of,
+)
+from app.models import PURCHASED_STAGES, Car, Expense, ExpenseCategory, Loan
 
 
 class CostGroup(StrEnum):
@@ -242,4 +252,129 @@ def costs_of(
         expenses_since_sale_cents=expenses_since_sale_cents,
         loan_paid_since_sale_cents=loans.paid_since_sale_cents,
         loan_owed_cents=loans.owed_cents,
+    )
+
+
+# A sale at any price, before it is recorded
+
+
+@dataclass(frozen=True)
+class SaleFigures:
+    """What the results of a sold car say about its sale."""
+
+    # Below 0 is a loss.
+    profit_cents: int
+    # Exact, so round it only when it is shown. Empty when the total cost is 0.
+    return_on_cost: Fraction | None
+    cash_left_cents: int
+
+
+def figures_of_sale(costs: CarCosts, price_cents: int, on: dt.date) -> SaleFigures:
+    """The results of the car once sold at the price on the date, with nothing else changed."""
+    sold = results(replace(costs, sale_price_cents=price_cents, sale_date=on), on)
+    # A sold car always has a profit and cash left.
+    assert sold.profit_cents is not None and sold.cash_left_cents is not None
+    return SaleFigures(sold.profit_cents, sold.return_on_cost, sold.cash_left_cents)
+
+
+@dataclass(frozen=True)
+class SaleToday:
+    """What recording a sale today would make the results say, at any price, before any selling
+    fee. Worked out once by sale_today, so trying many prices needs no more queries.
+    """
+
+    today: dt.date
+    # The costs of the car with a sale today that leaves its loans as they are.
+    costs: CarCosts
+    # What pays off the car's share of each of its loans today, as GET /cars/{id}/payoffs says.
+    payoffs: Mapping[int, CarPayoff]
+    # The costs with a sale today that also pays off those shares. Empty when nothing is owed.
+    costs_with_payoff: CarCosts | None
+
+    @property
+    def break_even_cents(self) -> int:
+        return results(self.costs, self.today).break_even_cents
+
+    @property
+    def loan_payoff_cents(self) -> int:
+        return sum(payoff.cents for payoff in self.payoffs.values())
+
+    def at(self, price_cents: int) -> SaleFigures:
+        """Without paying off the loans: what is still owed comes off the cash left."""
+        return figures_of_sale(self.costs, price_cents, self.today)
+
+    def at_with_payoff(self, price_cents: int) -> SaleFigures | None:
+        """Paying off the loans with the sale. Empty when nothing is owed.
+
+        On a loan shared by several cars this can be a cent apart from at() for each such loan:
+        the results round what the cars owe together, so that they add up to the loan, while a
+        payoff is a real payment of the car's own share, rounded on its own.
+        """
+        if self.costs_with_payoff is None:
+            return None
+        return figures_of_sale(self.costs_with_payoff, price_cents, self.today)
+
+
+def loan_figures_with_payoffs(
+    loans: Iterable[Loan], car_id: int, on: dt.date, payoffs: Mapping[int, CarPayoff]
+) -> CarLoanFigures:
+    """The car's loan figures as car_loan_figures gives them for a car sold on the date, once the
+    payoffs are paid for the car on that date, after the payments already on that day. That is
+    what recording a sale with pay_off_loans does.
+    """
+    totals = [0, 0, 0, 0]
+    for loan in loans:
+        payments = payments_of(loan)
+        if loan.id in payoffs:
+            payments.append(Payment(on, payoffs[loan.id].cents, car_id))
+        status = follow(terms_of(loan), payments, on)
+        cost, cash, owed = (
+            status.loan_cost_by_car(),
+            status.loan_cash_by_car(),
+            status.payoff_by_car(),
+        )
+        if car_id not in cost:
+            continue
+        paid_since_sale = sum(
+            split.parts[car_id].amount_cents
+            for split in status.payments
+            if car_id in split.parts and split.payment.date >= on
+        )
+        for i, cents in enumerate([cost[car_id], cash[car_id], paid_since_sale, owed[car_id]]):
+            totals[i] += cents
+    return CarLoanFigures(*totals)
+
+
+def sale_today(db: Session, car: Car, today: dt.date) -> SaleToday:
+    """What a sale of a bought, unsold car recorded today would bring, in a few queries.
+
+    The same queries as results_of_cars, with today as the sale date. Nothing is saved.
+    """
+    signed = case((Expense.is_refund, -Expense.amount_cents), else_=Expense.amount_cents)
+    since_sale = case((Expense.date >= today, signed), else_=0)
+    rows = db.execute(
+        select(Expense.category, func.sum(signed), func.sum(since_sale))
+        .where(Expense.car_id == car.id)
+        .group_by(Expense.category)
+    )
+    expenses: dict[str, int] = {}
+    expenses_since_sale = 0
+    for category, cents, cents_since_sale in rows:
+        expenses[category] = cents
+        expenses_since_sale += cents_since_sale
+    loans = loans_of_cars(db, [car.id])
+    payoffs = car_payoffs(loans, car.id, today)
+    without_payoff = car_loan_figures(db, [car.id], today, {car.id: today})[car.id]
+    return SaleToday(
+        today=today,
+        costs=costs_of(car, expenses, expenses_since_sale, without_payoff),
+        payoffs=payoffs,
+        costs_with_payoff=costs_of(
+            car,
+            expenses,
+            expenses_since_sale,
+            loan_figures_with_payoffs(loans, car.id, today, payoffs),
+        )
+        if payoffs
+        else None,
     )

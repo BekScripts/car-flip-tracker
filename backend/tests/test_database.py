@@ -10,9 +10,9 @@ from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session
 
 from app.db import get_engine
-from app.models import Car, PaperworkItem, Stage
+from app.models import Car, Offer, PaperworkItem, Stage
 from tests.conftest import BACKEND_DIR
-from tests.factories import make_car, make_user
+from tests.factories import make_car, make_expense, make_loan, make_user
 
 
 def test_tests_use_the_test_database(db: Session) -> None:
@@ -83,4 +83,65 @@ def test_the_paperwork_migration_goes_down_and_up_with_data(
     command.downgrade(alembic_config, before_paperwork)
     command.upgrade(alembic_config, "head")
     assert db.scalars(select(Car.id)).all() == [car.id]
+    command.check(alembic_config)
+
+
+def test_the_offers_migration_goes_down_and_up_with_data(
+    alembic_config: Config, db: Session
+) -> None:
+    """Going down drops only the offers, and the rows already there stay as they were."""
+    before_offers = "6469fcbea258"
+    owner = make_user(db)
+    car = make_car(db, owner, Stage.LISTED)
+    sold = make_car(db, owner, Stage.SOLD)
+    make_expense(db, car)
+    make_loan(db, owner, {car: 500_000, sold: 400_000})
+    db.add_all(
+        [
+            PaperworkItem(car_id=sold.id, item="notice_of_sale", date=dt.date(2026, 5, 20)),
+            Offer(
+                car_id=car.id,
+                amount_cents=1_100_000,
+                date=dt.date(2026, 6, 1),
+                buyer_name="Jordan Example",
+                phone="+1 (305) 555-0142",
+                note="Cash",
+            ),
+            Offer(car_id=sold.id, amount_cents=1_200_000, date=dt.date(2026, 5, 10)),
+        ]
+    )
+    db.commit()
+    db.close()
+
+    def old_rows() -> dict[str, list[tuple[object, ...]]]:
+        with get_engine().connect() as connection:
+            return {
+                table: [tuple(row) for row in connection.execute(text(f"SELECT * FROM {table}"))]
+                for table in [
+                    "users",
+                    "cars",
+                    "stage_changes",
+                    "expenses",
+                    "loans",
+                    "loan_shares",
+                    "paperwork_items",
+                ]
+            }
+
+    kept = old_rows()
+
+    command.downgrade(alembic_config, before_offers)
+    assert "offers" not in inspect(get_engine()).get_table_names()
+    assert old_rows() == kept
+
+    command.upgrade(alembic_config, "head")
+    assert db.scalars(select(Offer)).all() == []
+    assert old_rows() == kept
+    db.add(Offer(car_id=car.id, amount_cents=1, date=dt.date(2026, 6, 2)))
+    db.commit()
+
+    command.downgrade(alembic_config, before_offers)
+    command.upgrade(alembic_config, "head")
+    assert old_rows() == kept
+    assert db.scalars(select(Offer)).all() == []
     command.check(alembic_config)

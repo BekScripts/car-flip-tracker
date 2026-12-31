@@ -8,6 +8,7 @@ from app.models.cars import PURCHASED_STAGES, VIN_PATTERN, Car, Stage, StageChan
 from app.models.dealer import DealerLicense
 from app.models.expenses import Expense, ExpenseCategory
 from app.models.loans import Loan, LoanPayment, LoanShare
+from app.models.offers import Offer
 from app.models.overhead import Overhead, OverheadAmountChange, OverheadCategory, Repeat
 from app.models.paperwork import ChecklistItem, PaperworkItem
 from app.models.users import LoginFailure, User, UserSession
@@ -26,6 +27,7 @@ __all__ = [
     "LoanPayment",
     "LoanShare",
     "LoginFailure",
+    "Offer",
     "Overhead",
     "OverheadAmountChange",
     "OverheadCategory",

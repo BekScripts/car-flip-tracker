@@ -145,6 +145,33 @@ with this file, stop and ask. If a rule changes, change this file in the same PR
   the total of those estimates. A repair estimate of 0 does not count, because it is also what an
   untouched field holds. Both figures are empty while fewer than 3 cars count.
 
+## Offers
+
+- An offer is what a buyer offered for a car: an amount, a date, the buyer's name, a phone number
+  and a note. Only the amount is needed.
+- The amount is 1 cent or more. The date is today when left out, and never after today. The name is
+  at most 100 characters, the phone number at most 40 and the note at most 500, all kept without
+  spaces around them, and blank means none. The phone number stays as typed.
+- **A sale at a price** today, for a car from bought to listed, shows what the results would say
+  after recording that sale today, before any selling fee: the break-even price, the profit, the
+  return and the cash left, as in "Results", with the car's loans left as they are. It also shows
+  what pays off the car's loans today, and the profit, return and cash left when the sale pays them
+  off. Nothing is saved. Like cash left itself, it counts expenses dated on or after today as paid
+  out of the sale.
+- With a loan shared by several cars, the two can be a cent apart for each such loan: the results
+  round what the cars still owe together, so that they add up to the loan, while a payoff is a real
+  payment of the car's own share, rounded on its own. Both are shown as they are.
+- A car's offers are listed the highest first, then the latest date, then the one added last. While
+  the car is unsold, each shows a sale at its amount today, and the list shows the break-even price.
+- Offers belong to cars from bought on. Undoing a win keeps them out of sight, and they are back
+  when the car is bought again. Deleting the car deletes them.
+- A sold car keeps its offers, without the figures. They can be read, corrected and deleted, but a
+  new one cannot be added. Undoing the sale brings the figures back.
+- An offer is only a note. It never counts in cost, profit, cash, a car count or a report, never
+  changes the asking price or the stage, and accepting one is recording the sale.
+- Offers are in "All data", and in none of the files for a year.
+- Buyers' names and phone numbers never appear in a log or an error message.
+
 ## Exports
 
 - The files for a year use the same figures as the screens, so their totals match:
