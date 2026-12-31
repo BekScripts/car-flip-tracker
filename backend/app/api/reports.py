@@ -8,7 +8,6 @@ from fastapi import APIRouter, Query
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
 
 from app import dates, overhead, reports
 from app.api.cars import Db
@@ -16,6 +15,7 @@ from app.api.export import car_name
 from app.api.overhead import schedule_of, users_overhead
 from app.api.results import CostGroupTotal
 from app.api.security import CurrentSession
+from app.cars import with_stage_changes
 from app.models import Car, OverheadCategory, Stage
 from app.results import CarResults, results_of_cars
 
@@ -131,11 +131,9 @@ def get_report(
             select(Car)
             # A car still in bidding has no sale and no bid result yet.
             .where(Car.owned_by(session.user_id), Car.stage != Stage.BIDDING)
-            .options(selectinload(Car.stage_changes))
         )
     )
-    sold = [car for car in cars if car.stage == Stage.SOLD]
-    figures = results_of_cars(db, sold, today)
+    figures = results_of_cars(db, [car for car in cars if car.stage == Stage.SOLD], today)
     payments = [
         payment
         for row in users_overhead(db, session.user_id)
@@ -143,8 +141,10 @@ def get_report(
             row.id, OverheadCategory(row.category), schedule_of(row), today
         )
     ]
+    # Last, so that a car deleted meanwhile is left out with its figures.
+    cars = with_stage_changes(db, cars)
     report = reports.report(
-        [sold_car(car, figures[car.id]) for car in sold],
+        [sold_car(car, figures[car.id]) for car in cars if car.stage == Stage.SOLD],
         payments,
         [result for car in cars if (result := reports.bid_result(car)) is not None],
         None if all_time else year or today.year,

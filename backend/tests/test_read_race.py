@@ -17,7 +17,14 @@ from sqlalchemy.orm import Session
 from app import cars, dates
 from app.db import get_engine, get_sessionmaker
 from app.models import Car, Loan, Stage, StageChange, User
-from tests.factories import AUCTION_DATE, make_car, make_expense, make_loan_payment, make_user
+from tests.factories import (
+    AUCTION_DATE,
+    make_car,
+    make_expense,
+    make_loan,
+    make_loan_payment,
+    make_user,
+)
 from tests.test_delete_race import TODAY, TRIES, at_once, call, deletion, due_loan, left_behind
 
 NOT_FOUND = (404, {"detail": "Not found"})
@@ -40,6 +47,17 @@ def paid_loan(db: Session, owner: User) -> Loan:
     return loan
 
 
+def lost_bid(db: Session, owner: User) -> Car:
+    return make_car(db, owner, Stage.LOST, max_bid_cents=700_000, lost_sold_for_cents=750_000)
+
+
+def won_bid(db: Session, owner: User) -> Car:
+    car = make_car(db, owner, Stage.REPAIR)
+    car.stage_changes.append(StageChange(stage=Stage.BIDDING, date=AUCTION_DATE))
+    db.commit()
+    return car
+
+
 # What each screen reads, and what is deleted meanwhile
 Target = Callable[[Session, User], Car | Loan]
 READS: dict[str, tuple[Target, str]] = {
@@ -49,6 +67,10 @@ READS: dict[str, tuple[Target, str]] = {
     "home, a bought car": (lambda db, owner: with_expense(db, owner, Stage.REPAIR), "/summary"),
     "home, a sold car": (lambda db, owner: with_expense(db, owner, Stage.SOLD), "/summary"),
     "loan": (paid_loan, "/loans/{id}"),
+    "loans list": (paid_loan, "/loans"),
+    "reports, a lost bid": (lost_bid, "/reports"),
+    "reports, a won bid": (won_bid, "/reports"),
+    "reports, a sold car": (lambda db, owner: with_expense(db, owner, Stage.SOLD), "/reports"),
 }
 
 
@@ -110,12 +132,15 @@ def deleted_before_reading(table: str, *targets: Car | Loan) -> Iterator[list[in
 
 
 BETWEEN = [
-    *((name, "stage_changes") for name in READS if name != "loan"),
+    *((name, "stage_changes") for name in READS if "loan" not in name),
     # Its expenses are gone, but the car was read before.
     ("home, a bought car", "expenses"),
     ("home, a sold car", "expenses"),
     ("loan", "loan_shares"),
     ("loan", "loan_payments"),
+    ("loans list", "loan_shares"),
+    ("loans list", "loan_payments"),
+    ("reports, a sold car", "expenses"),
 ]
 
 
@@ -153,7 +178,25 @@ def test_loan_and_then_its_car_deleted_between_two_queries(
     assert answer == NOT_FOUND
 
 
-@pytest.mark.parametrize("path", ["/cars", "/summary"])
+@pytest.mark.parametrize("which", [0, 1])
+def test_the_loans_list_beside_deleting_a_loan_and_then_a_car(
+    client: TestClient, owner: User, db: Session, which: int
+) -> None:
+    """The same for the list, with either car of the loan. The other loan stays."""
+    paid_loan(db, owner)
+    without = answer_of(client, "/loans")
+    cars_of_loan = [make_car(db, owner, Stage.REPAIR) for _ in range(2)]
+    loan = make_loan(db, owner, dict.fromkeys(cars_of_loan, 250_000))
+
+    with deleted_before_reading("cars", loan, cars_of_loan[which]) as deleted:
+        answer = answer_of(client, "/loans")
+
+    assert deleted == [loan.id, cars_of_loan[which].id]
+    assert answer == without
+    assert len(answer[1]["loans"]) == 1
+
+
+@pytest.mark.parametrize("path", ["/cars", "/summary", "/reports", "/reports?all_time=true"])
 def test_the_only_car_deleted_between_two_queries(
     client: TestClient, owner: User, db: Session, path: str
 ) -> None:
@@ -179,6 +222,11 @@ def test_the_only_car_deleted_between_two_queries(
         # The loans of the cars, without any.
         ("home, a bought car", ["cars", "expenses", "loans", "stage_changes"]),
         ("loan", ["loans", "loan_payments", "loan_shares", "cars"]),
+        ("loans list", ["loans", "loan_payments", "loan_shares", "cars"]),
+        (
+            "reports, a sold car",
+            ["cars", "expenses", "loans", "overhead", "stage_changes"],
+        ),
     ],
 )
 def test_reading_takes_as_many_queries_as_before(

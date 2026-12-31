@@ -515,6 +515,12 @@ TERMS = (
 )
 
 
+def whole_loans(found: Iterable[Loan]) -> list[Loan]:
+    """Leave out a loan that was deleted while it was read. A car in a loan cannot be deleted, so
+    when one is gone, the loan was deleted before it."""
+    return [loan for loan in loans.with_shares(found) if all(share.car for share in loan.shares)]
+
+
 def load_loans(db: Session, user_id: int) -> list[Loan]:
     query = (
         select(Loan)
@@ -525,7 +531,7 @@ def load_loans(db: Session, user_id: int) -> list[Loan]:
             selectinload(Loan.payments),
         )
     )
-    return loans.with_shares(db.scalars(query))
+    return whole_loans(db.scalars(query))
 
 
 # Loans
@@ -581,9 +587,7 @@ def get_loan(loan_id: int, session: CurrentSession, db: Db) -> LoanDetail:
     loan = get_owned_or_404(db, Loan, loan_id, session.user_id)
     # The payments are read before the shares, so a loan that still has a share has them all.
     loans.payments_of(loan)
-    found = loans.with_shares([loan])
-    # A car in a loan cannot be deleted, so when one is gone, the loan was deleted before it.
-    return detail_of(first_or_404(each for each in found if all(s.car for s in each.shares)))
+    return detail_of(first_or_404(whole_loans([loan])))
 
 
 @router.patch("/loans/{loan_id}")
