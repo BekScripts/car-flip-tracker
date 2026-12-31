@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ComponentPropsWithRef, ReactNode } from 'react'
 import { Link } from 'wouter'
 import { Icon } from './Icon.tsx'
 import type { IconName } from './icons.ts'
@@ -11,7 +11,7 @@ import './Button.css'
  */
 type Variant = 'primary' | 'secondary' | 'quiet' | 'danger' | 'danger-filled'
 
-interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'> {
+interface ButtonProps extends Omit<ComponentPropsWithRef<'button'>, 'className'> {
   variant?: Variant
   /** Drawn before the label. */
   icon?: IconName

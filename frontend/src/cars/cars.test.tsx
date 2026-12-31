@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Expense, ExpenseList } from '../api/expenses.ts'
 import type { LoanDetail } from '../api/loans.ts'
 import App from '../App.tsx'
+import indexCss from '../index.css?raw'
+import carsCss from './cars.css?raw'
 import { today } from '../format/date.ts'
 import { jsonResponse, makeCar, makeResults, sentBody, stubApi } from '../testing.ts'
 
@@ -244,6 +246,21 @@ describe('the car page', () => {
     })
     expect(link.getAttribute('href')).toBe('https://example.com/1')
     expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+  })
+
+  it('makes the link 44px tall, in the accent text color', async () => {
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, makeCar({ link: 'https://example.com/1' })),
+    })
+    open('/cars/1')
+
+    const link = await screen.findByRole('link', { name: 'https://example.com/1' })
+    expect(link.className).toBe('link-text')
+    const rule = carsCss.slice(carsCss.indexOf('a.link-text {'))
+    const declarations = rule.slice(0, rule.indexOf('}'))
+    expect(declarations).toContain('min-height: 2.75rem;')
+    expect(declarations).toContain('color: var(--accent-text);')
   })
 
   it('warns what goes with a car before deleting it', async () => {
@@ -591,6 +608,68 @@ describe('selling a car', () => {
     expect(screen.getByRole('button', { name: 'Mark as sold' })).toBeDefined()
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true)
   })
+
+  it('gives the focus to the title once the car is sold, as it has no next step', async () => {
+    const replies = {
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, listed),
+      'GET /api/cars/1/results': () => jsonResponse(200, makeResults()),
+      'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
+      'GET /api/loans': () => jsonResponse(200, loanList()),
+      [`GET /api/cars/1/payoffs?date=${today()}`]: () =>
+        jsonResponse(200, { date: today(), payoffs: [], total_cents: 0 }),
+      'POST /api/cars/1/sale': () => jsonResponse(200, sold),
+    }
+    stubApi(replies)
+    open('/cars/1')
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as sold' }))
+    const sheet = screen.getByRole('dialog', { name: 'Mark as sold' })
+    type('Sale price', '11,500')
+    const button = within(sheet).getByRole('button', { name: 'Mark as sold' })
+    await waitFor(() => {
+      expect(button).toHaveProperty('disabled', false)
+    })
+    button.focus()
+
+    replies['GET /api/cars/1'] = () => jsonResponse(200, sold)
+    replies['GET /api/cars/1/results'] = () => jsonResponse(200, makeResults({ profit_cents: 1 }))
+    fireEvent.click(button)
+
+    expect(await screen.findByRole('heading', { name: 'Result' })).toBeDefined()
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { level: 1, name: '2018 Toyota Camry' }),
+      )
+    })
+  })
+
+  it('gives the focus to the main button of the next step once the sale is undone', async () => {
+    const replies = {
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, sold),
+      'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
+      'GET /api/cars/1/results': () => jsonResponse(200, makeResults({ profit_cents: 150000 })),
+      'GET /api/loans': () => jsonResponse(200, loanList()),
+      'DELETE /api/cars/1/sale': () => jsonResponse(200, { ...listed, deleted_payoffs: [] }),
+    }
+    stubApi(replies)
+    open('/cars/1')
+    const undo = await screen.findByRole('button', { name: 'Undo sale' })
+    undo.focus()
+    fireEvent.click(undo)
+    const dialog = screen.getByRole('dialog', { name: 'Undo this sale?' })
+    const confirm = within(dialog).getByRole('button', { name: 'Undo sale' })
+    confirm.focus()
+
+    replies['GET /api/cars/1'] = () => jsonResponse(200, listed)
+    replies['GET /api/cars/1/results'] = () => jsonResponse(200, makeResults())
+    fireEvent.click(confirm)
+
+    const main = await screen.findByRole('button', { name: 'Mark as sold' })
+    await waitFor(() => {
+      expect(document.activeElement).toBe(main)
+    })
+  })
 })
 
 describe('the costs of a car', () => {
@@ -602,7 +681,7 @@ describe('the costs of a car', () => {
 
   /** The car page with these expenses. Change replies['GET /api/cars/1/expenses'] between steps. */
   function openCosts(expenses: ExpenseList) {
-    const replies: Record<string, () => Response> = {
+    const replies: Record<string, () => Response | Promise<Response>> = {
       'GET /api/auth/me': loggedIn,
       'GET /api/cars/1': () => jsonResponse(200, repair),
       'GET /api/cars/1/expenses': () => jsonResponse(200, expenses),
@@ -805,6 +884,75 @@ describe('the costs of a car', () => {
       amount_cents: 4500,
       is_refund: false,
     })
+  })
+
+  it('keeps the focus on Save when adding an expense fails', async () => {
+    const { replies } = openCosts(noExpenses)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }))
+    const sheet = screen.getByRole('dialog', { name: 'Add expense' })
+    type('Amount', '45')
+    fireEvent.change(within(sheet).getByLabelText('Category'), { target: { value: 'parts' } })
+    replies['POST /api/cars/1/expenses'] = () => Promise.reject(new TypeError('Failed to fetch'))
+    const button = within(sheet).getByRole('button', { name: 'Save' })
+    button.focus()
+
+    fireEvent.click(button)
+    // A disabled button would lose the focus to the top of the page while it waits.
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(button).toHaveProperty('disabled', false)
+
+    expect((await within(sheet).findByRole('alert')).textContent).toContain('Not saved')
+    expect(document.activeElement).toBe(button)
+    expect(screen.getByLabelText('Amount')).toHaveProperty('value', '45.00')
+  })
+
+  it('keeps the focus on Delete expense when deleting fails, and sends once', async () => {
+    const { replies, fetchMock } = openCosts(brakePads)
+    fireEvent.click(await screen.findByRole('button', { name: /Brake pads/ }))
+    let fail: (error: Error) => void = () => undefined
+    replies['DELETE /api/expenses/1'] = () =>
+      new Promise<Response>((_, reject) => {
+        fail = reject
+      })
+    const button = screen.getByRole('button', { name: 'Delete expense' })
+    button.focus()
+
+    fireEvent.click(button)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(button)
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(1)
+    })
+    fail(new TypeError('Failed to fetch'))
+
+    const sheet = screen.getByRole('dialog', { name: 'Edit expense' })
+    expect((await within(sheet).findByRole('alert')).textContent).toContain('Not deleted')
+    expect(document.activeElement).toBe(button)
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(1)
+  })
+
+  it('gives the focus to Add expense once an expense is deleted', async () => {
+    const { replies } = openCosts(brakePads)
+    fireEvent.click(await screen.findByRole('button', { name: /Brake pads/ }))
+    replies['DELETE /api/expenses/1'] = () => new Response(null, { status: 204 })
+    replies['GET /api/cars/1/expenses'] = () => jsonResponse(200, noExpenses)
+    const button = screen.getByRole('button', { name: 'Delete expense' })
+    button.focus()
+
+    fireEvent.click(button)
+
+    expect(await screen.findByText('No expenses yet')).toBeDefined()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add expense' }))
+  })
+
+  it('never breaks a date over two lines, under the stage or in a row', async () => {
+    openCosts(brakePads)
+
+    const row = await screen.findByRole('button', { name: /Brake pads/ })
+    expect(row.querySelector('.day')?.textContent).toBe('Dec 1, 2026')
+    expect(row.textContent).toContain('AutoZone · Dec 1, 2026')
+    expect(document.querySelector('.car-summary .day')?.textContent).toBe('Mar 2, 2026')
+    expect(indexCss).toMatch(/\.day \{\s*white-space: nowrap;/)
   })
 
   it('are not shown for a car that was not bought', async () => {
@@ -1742,6 +1890,31 @@ describe('the loans of a car', () => {
     const band = await screen.findByRole('link', { name: /Overdue loan payment/ })
     const button = screen.getByRole('button', { name: 'List it' })
     expect(band.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('asks for the results, the plan and the expenses at the same time as the loans', async () => {
+    const { replies, fetchMock } = openCar(repairCar, [makeLoan()])
+    let answer: (response: Response) => void = () => undefined
+    replies['GET /api/loans'] = () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve
+      })
+    const asked = (path: string) => fetchMock.mock.calls.some(([called]) => called === path)
+
+    await screen.findByRole('heading', { level: 1, name: '2018 Toyota Camry' })
+    await waitFor(() => {
+      expect(asked('/api/cars/1/results')).toBe(true)
+    })
+    expect(asked('/api/cars/1/comparison')).toBe(true)
+    expect(asked('/api/cars/1/expenses')).toBe(true)
+    // Nothing of them shows yet, so the main button never moves under a finger.
+    expect(screen.queryByRole('button', { name: 'List it' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Expenses' })).toBeNull()
+    expect(screen.getAllByText('Loading…')).toHaveLength(1)
+
+    answer(jsonResponse(200, loanList(makeLoan())))
+    expect(await screen.findByRole('button', { name: 'List it' })).toBeDefined()
+    expect(await screen.findByText('Total cost so far')).toBeDefined()
   })
 
   it('says when the loans cannot be checked, keeps the rest working, and tries again', async () => {

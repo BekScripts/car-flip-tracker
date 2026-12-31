@@ -4,6 +4,7 @@ import { fetchSummary, type Summary } from './api/summary.ts'
 import { CarRow } from './cars/CarRow.tsx'
 import { AlertRow } from './components/AlertRow.tsx'
 import { ButtonLink } from './components/Button.tsx'
+import { Day } from './components/Details.tsx'
 import { List, ListRow } from './components/List.tsx'
 import { PageHeader } from './components/PageHeader.tsx'
 import { Profit } from './components/Profit.tsx'
@@ -234,7 +235,13 @@ function RecentlySold({ sold }: { sold: Summary['recently_sold'] }) {
             key={car.id}
             to={`/cars/${String(car.id)}`}
             title={carName(car)}
-            subtitle={car.sale_date && `Sold ${formatDate(car.sale_date)}`}
+            subtitle={
+              car.sale_date && (
+                <>
+                  Sold <Day>{formatDate(car.sale_date)}</Day>
+                </>
+              )
+            }
             valueLabel={profit < 0 ? 'Loss' : 'Profit'}
             value={<Profit cents={profit} />}
           />

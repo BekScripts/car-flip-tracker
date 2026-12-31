@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { describeError } from '../api/client.ts'
+import { focusTitle } from './focus.ts'
 import { ToastContext, type ShowToast, type ToastOptions } from './toast.ts'
 import './Toast.css'
 
@@ -22,8 +23,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToast(null)
   }, [])
 
-  async function undo(onUndo: () => Promise<void>) {
+  // Undo and Close go with the toast, so the focus goes to the title of the screen.
+  const close = () => {
     dismiss()
+    focusTitle()
+  }
+
+  async function undo(onUndo: () => Promise<void>) {
+    close()
     try {
       await onUndo()
     } catch (error) {
@@ -37,7 +44,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {/* Always in the page, because screen readers only announce changes inside it. */}
       <div className="toast-area" role="status">
         {toast && (
-          <ToastMessage key={toast.id} toast={toast} onDismiss={dismiss} onUndo={undo} />
+          <ToastMessage
+            key={toast.id}
+            toast={toast}
+            onDismiss={dismiss}
+            onClose={close}
+            onUndo={undo}
+          />
         )}
       </div>
     </ToastContext>
@@ -47,10 +60,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 function ToastMessage({
   toast: { message, onUndo: undoAction, stays = false },
   onDismiss,
+  onClose,
   onUndo,
 }: {
   toast: Toast
+  /** Goes by itself. */
   onDismiss: () => void
+  /** Closed with its button. */
+  onClose: () => void
   onUndo: (action: () => Promise<void>) => Promise<void>
 }) {
   const [hovered, setHovered] = useState(false)
@@ -90,7 +107,7 @@ function ToastMessage({
         </button>
       )}
       {stays && (
-        <button type="button" className="toast__close" onClick={onDismiss}>
+        <button type="button" className="toast__close" onClick={onClose}>
           Close
         </button>
       )}

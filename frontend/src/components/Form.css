@@ -46,6 +46,12 @@
   text-align: start;
 }
 
+/* Chrome's calendar button in a date field: the same ring as everything else, not its own. */
+.field input::-webkit-calendar-picker-indicator:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .field :is(input, select, textarea)[aria-invalid='true'] {
   border: 2px solid var(--loss);
 }

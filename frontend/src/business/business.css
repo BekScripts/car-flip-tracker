@@ -15,12 +15,6 @@
   gap: 1.5rem;
 }
 
-/* Busy, but still holding the focus. */
-.overhead .button[aria-disabled='true'] {
-  opacity: 0.6;
-  cursor: progress;
-}
-
 /* The year in the middle, in the same place whether or not there is a next year. */
 .year-picker {
   display: grid;
@@ -42,11 +36,6 @@
 .year-picker strong {
   font-size: var(--font-size-figure);
   font-variant-numeric: tabular-nums;
-}
-
-/* A date in a row is never broken over two lines. */
-.day {
-  white-space: nowrap;
 }
 
 /* Amounts in rows and ledgers stay on one line. */
@@ -181,12 +170,6 @@
   flex-direction: column;
   gap: 1.5rem;
   min-width: 0;
-}
-
-/* Busy, but still holding the focus. */
-.car-count .button[aria-disabled='true'] {
-  opacity: 0.6;
-  cursor: progress;
 }
 
 /* A car bought again: its VIN once, then its records, in the same panel as the other cars. */

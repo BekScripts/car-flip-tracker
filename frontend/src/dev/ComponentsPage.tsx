@@ -5,6 +5,7 @@ import { AlertRow } from '../components/AlertRow.tsx'
 import { Bars } from '../components/Bars.tsx'
 import { Button, ButtonLink } from '../components/Button.tsx'
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
+import { Day, Details } from '../components/Details.tsx'
 import {
   CheckboxField,
   DateField,
@@ -197,7 +198,11 @@ export default function ComponentsPage() {
           <ListRow
             onClick={() => undefined}
             title="2014 Ford F-150 SuperCrew Lariat with a very long name that has to wrap"
-            subtitle={`Sold ${formatDate('2026-12-29')}`}
+            subtitle={
+              <Details
+                parts={['Sold', <Day>{formatDate('2026-12-29')}</Day>, 'a date never breaks']}
+              />
+            }
             value={<Profit cents={-30000} />}
             note={<StageBadge stage="sold" />}
           />
@@ -226,7 +231,8 @@ export default function ComponentsPage() {
         <Button variant="quiet">Quiet</Button>
         <Button variant="danger">Danger, outside a confirmation</Button>
         <Button variant="danger-filled">Danger, the delete in a confirmation</Button>
-        <Button disabled>Disabled</Button>
+        <Button disabled>Off until something is ready: disabled</Button>
+        <Button aria-disabled>Saving… (busy: aria-disabled, so it keeps the focus)</Button>
         <ButtonLink to="/" variant="secondary">
           Link to Home
         </ButtonLink>

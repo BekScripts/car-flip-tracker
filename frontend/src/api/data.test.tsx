@@ -95,6 +95,50 @@ describe('useLoad and save', () => {
   })
 })
 
+/** A part of a screen that loads, with its heading, as on the car page. */
+function CarSection() {
+  const car = useLoad('car 1', (signal) => fetchCar('1', signal))
+  return (
+    <main>
+      <h1>Cars</h1>
+      <section aria-labelledby="car-title">
+        <h2 id="car-title">Car</h2>
+        <LoadedState result={car}>{(data) => <p>{data.name}</p>}</LoadedState>
+      </section>
+    </main>
+  )
+}
+
+describe('Try again', () => {
+  it('gives the focus to the new Try again when it fails again', async () => {
+    stubApi({ 'GET /api/cars/1': () => jsonResponse(500, {}) })
+    render(<CarSection />)
+    const first = await screen.findByRole('button', { name: 'Try again' })
+    first.focus()
+
+    fireEvent.click(first)
+    expect(screen.getByRole('status').textContent).toContain('Loading')
+
+    const again = await screen.findByRole('button', { name: 'Try again' })
+    expect(again).not.toBe(first)
+    expect(document.activeElement).toBe(again)
+  })
+
+  it('gives the focus to the part that loaded', async () => {
+    const replies = { 'GET /api/cars/1': () => jsonResponse(500, {}) }
+    stubApi(replies)
+    render(<CarSection />)
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    retry.focus()
+
+    replies['GET /api/cars/1'] = () => jsonResponse(200, { name: 'Camry' })
+    fireEvent.click(retry)
+
+    expect(await screen.findByText('Camry')).toBeDefined()
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Car' }))
+  })
+})
+
 describe('describeError', () => {
   // Without "try again": a save that timed out may have worked, so saving again could record it twice.
   it.each([

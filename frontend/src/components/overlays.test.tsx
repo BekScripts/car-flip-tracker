@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import buttonCss from './Button.css?raw'
@@ -128,6 +128,48 @@ describe('toast', () => {
   })
 })
 
+/** A screen with its title, and a toast to press with the keyboard. */
+function ToastScreen(options: ToastOptions) {
+  return (
+    <ToastProvider>
+      <main>
+        <h1>Car</h1>
+        <ToastButton options={options} />
+      </main>
+    </ToastProvider>
+  )
+}
+
+describe('the focus after a toast', () => {
+  it('goes to the title of the screen after Undo', async () => {
+    const onUndo = vi.fn(() => Promise.resolve())
+    render(<ToastScreen onUndo={onUndo} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    const undo = screen.getByRole('button', { name: 'Undo' })
+    undo.focus()
+
+    fireEvent.click(undo)
+
+    await waitFor(() => {
+      expect(onUndo).toHaveBeenCalledOnce()
+    })
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Car' }))
+  })
+
+  it('goes to the title of the screen after Close', () => {
+    render(<ToastScreen stays />)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    const close = screen.getByRole('button', { name: 'Close' })
+    close.focus()
+
+    fireEvent.click(close)
+
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Car' }))
+  })
+})
+
 function DeleteCar({ onConfirm }: { onConfirm: () => Promise<void> }) {
   const [open, setOpen] = useState(true)
   if (!open) return <p>Closed</p>
@@ -171,6 +213,32 @@ describe('ConfirmDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete car' }))
     expect(await screen.findByText('Closed')).toBeDefined()
+  })
+
+  it('keeps the focus on its button while it waits and when it fails, and sends once', async () => {
+    let fail: (error: Error) => void = () => undefined
+    const onConfirm = vi.fn(
+      () =>
+        new Promise<void>((_, reject) => {
+          fail = reject
+        }),
+    )
+    render(<DeleteCar onConfirm={onConfirm} />)
+    const button = screen.getByRole('button', { name: 'Delete car' })
+    button.focus()
+
+    fireEvent.click(button)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(button).toHaveProperty('disabled', false)
+    fireEvent.click(button)
+    expect(onConfirm).toHaveBeenCalledOnce()
+
+    act(() => {
+      fail(new Error('This car has a loan'))
+    })
+    expect((await screen.findByRole('alert')).textContent).toContain('This car has a loan')
+    expect(document.activeElement).toBe(button)
+    expect(button.getAttribute('aria-disabled')).toBe('false')
   })
 
   it('fills the button that deletes, so it never looks like Cancel beside it', () => {

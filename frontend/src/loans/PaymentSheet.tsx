@@ -10,6 +10,7 @@ import {
 } from '../api/loans.ts'
 import { Button } from '../components/Button.tsx'
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
+import { Day } from '../components/Details.tsx'
 import { DateField, MoneyField, SelectField, TextField } from '../components/fields.tsx'
 import { Form, SubmitButton } from '../components/Form.tsx'
 import { Sheet } from '../components/Sheet.tsx'
@@ -27,11 +28,14 @@ export function PaymentSheet({
   loan,
   payment,
   onClose,
+  onDeleted,
 }: {
   loan: LoanDetail
   /** The payment to edit. Without it, the sheet records one. */
   payment?: Payment
   onClose: () => void
+  /** Closes the sheet once the payment is deleted. Its row goes, so the focus needs a new place. */
+  onDeleted: () => void
 }) {
   const showToast = useToast()
   const [draft, setDraft] = useState<PaymentInput>(
@@ -128,12 +132,12 @@ export function PaymentSheet({
           }}
           onConfirm={async () => {
             await save(() => deletePayment(payment.id))
-            onClose()
+            onDeleted()
             showToast(`Deleted the payment of ${formatMoney(payment.amount_cents)}`)
           }}
         >
           <p>
-            {formatMoney(payment.amount_cents)} paid on {formatDate(payment.date)}. Every later
+            {formatMoney(payment.amount_cents)} paid on <Day>{formatDate(payment.date)}</Day>. Every later
             payment is split again.
           </p>
         </ConfirmDialog>

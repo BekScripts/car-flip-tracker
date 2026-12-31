@@ -3,9 +3,10 @@ import { useLoad } from '../api/data.ts'
 import { fetchDealerCount, fetchDealerLicense } from '../api/dealer.ts'
 import { ALL_DATA_URL, yearFileUrl, type YearFile } from '../api/export.ts'
 import { fetchOverheadYear } from '../api/overhead.ts'
+import { useTryingAgain } from '../components/focus.ts'
 import { List, ListRow } from '../components/List.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
-import { ErrorState } from '../components/States.tsx'
+import { ErrorState, LoadingState } from '../components/States.tsx'
 import { formatDate } from '../format/date.ts'
 import { formatMoney } from '../format/money.ts'
 import { YearPicker } from './YearPicker.tsx'
@@ -17,6 +18,10 @@ export default function BusinessPage() {
   const count = useLoad('dealer count', fetchDealerCount)
   const license = useLoad('dealer license', fetchDealerLicense)
   const expiry = license.data?.expiry_date ?? null
+  // In the place of an error while it tries again, as the rows look the same meanwhile.
+  const overheadAgain = useTryingAgain(overhead)
+  const countAgain = useTryingAgain(count)
+  const licenseAgain = useTryingAgain(license)
   return (
     <div className="business">
       <PageHeader title="Business" />
@@ -43,6 +48,7 @@ export default function BusinessPage() {
         />
       </List>
       {/* The row still opens the overhead, which tries again by itself. */}
+      {overheadAgain && <LoadingState />}
       {overhead.error !== null && (
         <ErrorState
           title="Could not load this year’s overhead"
@@ -51,6 +57,7 @@ export default function BusinessPage() {
         />
       )}
       {/* The same: the row still opens the car count, which loads both again. */}
+      {(countAgain || licenseAgain) && <LoadingState />}
       {(count.error !== null || license.error !== null) && (
         <ErrorState
           title={dealerErrorTitle(count.error !== null, license.error !== null)}

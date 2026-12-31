@@ -1,10 +1,13 @@
-import type { ReactNode } from 'react'
+import { use, useLayoutEffect, useRef, type ReactNode } from 'react'
 import type { Loaded } from '../api/data.ts'
 import { Button } from './Button.tsx'
+import { retryPressed, retryShown } from './focus.ts'
 import { Icon } from './Icon.tsx'
+import { OutOfSight } from './out-of-sight.ts'
 import './States.css'
 
 export function LoadingState({ label = 'Loading…' }: { label?: string }) {
+  if (use(OutOfSight)) return null
   return (
     <div className="card card--loading" role="status">
       <span className="spinner" aria-hidden="true" />
@@ -32,7 +35,10 @@ export function EmptyState({
   )
 }
 
-/** Something went wrong. Pass onRetry when trying again can help. */
+/**
+ * Something went wrong. Pass onRetry when trying again can help. Try again goes away while it
+ * loads. Then the focus goes to the new Try again when it failed again, or to what loaded.
+ */
 export function ErrorState({
   title,
   message,
@@ -51,12 +57,28 @@ export function ErrorState({
           <p>{message}</p>
         </div>
       </div>
-      {onRetry && (
-        <Button variant="secondary" icon="retry" onClick={onRetry}>
-          Try again
-        </Button>
-      )}
+      {onRetry && <RetryButton onRetry={onRetry} />}
     </>
+  )
+}
+
+function RetryButton({ onRetry }: { onRetry: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    if (ref.current) retryShown(ref.current)
+  }, [])
+  return (
+    <Button
+      ref={ref}
+      variant="secondary"
+      icon="retry"
+      onClick={(event) => {
+        retryPressed(event.currentTarget)
+        onRetry()
+      }}
+    >
+      Try again
+    </Button>
   )
 }
 

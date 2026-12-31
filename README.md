@@ -149,6 +149,12 @@ and recreate it on every run, and refuse to run on a database whose name does no
 
 GitHub Actions runs the same checks on every pull request, plus `docker compose build`.
 
+## Design
+
+New screens follow the design guide in [docs/design/](docs/design/README.md): the rules in
+[system.md](docs/design/system.md), and the shared parts on the component page, at
+<http://localhost:5173/dev/components> in the development setup.
+
 ## Database migrations
 
 The api container runs `alembic upgrade head` each time it starts. The models are in

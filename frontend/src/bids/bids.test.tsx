@@ -624,6 +624,33 @@ describe('the bid on the car page', () => {
     })
   })
 
+  it('keeps the focus on Save estimates when saving fails, and sends once', async () => {
+    const { replies, fetchMock } = openCar(makeCar(), {
+      ...ESTIMATES,
+      saved: false,
+      max_bid: CALCULATED.max_bid,
+    })
+    const button = await screen.findByRole('button', { name: 'Save estimates' })
+    let answer: (response: Response) => void = () => undefined
+    replies['PUT /api/cars/9/bid-estimates'] = () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve
+      }) as unknown as Response
+    button.focus()
+
+    fireEvent.click(button)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(button)
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(true)
+    })
+    answer(jsonResponse(500, { detail: 'Internal Server Error' }))
+
+    expect(await screen.findByText(/^Not saved\./)).toBeDefined()
+    expect(document.activeElement).toBe(button)
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1)
+  })
+
   it('is only there while bidding', async () => {
     stubApi({
       'GET /api/auth/me': loggedIn,

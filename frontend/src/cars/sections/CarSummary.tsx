@@ -1,4 +1,5 @@
 import type { CarDetail } from '../../api/cars.ts'
+import { Day } from '../../components/Details.tsx'
 import { StageBadge } from '../../components/StageBadge.tsx'
 import { daysBetween, formatDate, formatDays, today } from '../../format/date.ts'
 import { formatMoney } from '../../format/money.ts'
@@ -16,7 +17,7 @@ export function CarSummary({ car }: { car: CarDetail }) {
       <p className="car-summary__stage">
         <StageBadge stage={car.stage} />
         <span>
-          {days} in this stage, since {formatDate(car.stage_date)}
+          {days} in this stage, since <Day>{formatDate(car.stage_date)}</Day>
         </span>
       </p>
       {price && (

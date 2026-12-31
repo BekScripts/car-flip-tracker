@@ -50,7 +50,12 @@
   color: var(--on-accent);
 }
 
-.button:disabled {
+/*
+ * Off until something is ready, or busy. A busy one is aria-disabled instead of disabled, so it
+ * keeps the focus while it waits, and a second press sends nothing.
+ */
+.button:disabled,
+.button[aria-disabled='true'] {
   opacity: 0.6;
   cursor: progress;
 }

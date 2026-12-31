@@ -4,6 +4,8 @@ import { useLoad } from '../../api/data.ts'
 import { fetchExpenses, type Expense } from '../../api/expenses.ts'
 import { Bars } from '../../components/Bars.tsx'
 import { Button } from '../../components/Button.tsx'
+import { Day, Details } from '../../components/Details.tsx'
+import { useFocusLater } from '../../components/focus.ts'
 import { List, ListRow } from '../../components/List.tsx'
 import { Stat } from '../../components/Stat.tsx'
 import { EmptyState, LoadedState } from '../../components/States.tsx'
@@ -29,6 +31,8 @@ function Costs({ carId }: { carId: number }) {
   const close = () => {
     setOpen(null)
   }
+  // A deleted expense's row goes, so the focus goes to Add expense.
+  const [addRef, focusAdd] = useFocusLater<HTMLButtonElement>()
 
   return (
     <section className="section" aria-labelledby="costs-title">
@@ -46,6 +50,7 @@ function Costs({ carId }: { carId: number }) {
               }
             />
             <Button
+              ref={addRef}
               variant="secondary"
               icon="plus"
               onClick={() => {
@@ -84,7 +89,15 @@ function Costs({ carId }: { carId: number }) {
         )}
       </LoadedState>
       {open && (
-        <ExpenseSheet carId={carId} expense={open === 'new' ? undefined : open} onClose={close} />
+        <ExpenseSheet
+          carId={carId}
+          expense={open === 'new' ? undefined : open}
+          onClose={close}
+          onDeleted={() => {
+            close()
+            focusAdd()
+          }}
+        />
       )}
     </section>
   )
@@ -96,13 +109,13 @@ function ExpenseRow({ expense, onClick }: { expense: Expense; onClick: () => voi
   const subtitle = [
     expense.description === null ? null : category,
     expense.vendor,
-    formatDate(expense.date),
+    <Day>{formatDate(expense.date)}</Day>,
   ]
   return (
     <ListRow
       onClick={onClick}
       title={expense.description ?? category}
-      subtitle={subtitle.filter(Boolean).join(' · ')}
+      subtitle={<Details parts={subtitle} />}
       value={
         expense.is_refund ? (
           <span className="refund">{formatMoney(-expense.amount_cents)}</span>

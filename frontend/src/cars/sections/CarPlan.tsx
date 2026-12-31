@@ -2,9 +2,10 @@ import type { ReactNode } from 'react'
 import type { CarDetail } from '../../api/cars.ts'
 import { fetchComparison, type Comparison, type GroupComparison } from '../../api/comparison.ts'
 import { useLoad } from '../../api/data.ts'
+import { useTryingAgain } from '../../components/focus.ts'
 import { Ledger, LedgerRow } from '../../components/Ledger.tsx'
 import { Profit } from '../../components/Profit.tsx'
-import { ErrorState } from '../../components/States.tsx'
+import { ErrorState, LoadingState } from '../../components/States.tsx'
 import { COST_GROUPS } from '../../domain/results.ts'
 import { PURCHASED_STAGES } from '../../domain/stages.ts'
 import { formatMoney, formatProfit } from '../../format/money.ts'
@@ -23,8 +24,16 @@ function LoadedPlan({ carId }: { carId: number }) {
   const comparison = useLoad(`comparison ${String(carId)}`, (signal) =>
     fetchComparison(carId, signal),
   )
+  const tryingAgain = useTryingAgain(comparison)
   // Nothing while it loads for the first time, as it may not be there at all. The last figures
   // stay while it loads again, after a save, but never beside an error.
+  if (tryingAgain) {
+    return (
+      <PlanSection>
+        <LoadingState />
+      </PlanSection>
+    )
+  }
   if (comparison.error !== null) {
     return (
       <PlanSection>
@@ -168,8 +177,13 @@ function PlanRow({
       <span className="plan-row__what">
         <span className="plan-row__name">{name}</span>
         <span className="plan-row__details">
-          <span className="plan-row__amount">{first}</span> ·{' '}
-          <span className="plan-row__amount">{second}</span>
+          <span className="plan-row__amounts">
+            <span className="plan-row__amount">{first}</span>
+            <span className="plan-row__amount">
+              <span className="plan-row__dot"> · </span>
+              {second}
+            </span>
+          </span>
         </span>
       </span>
       <span className="plan-row__difference">{children}</span>

@@ -77,8 +77,13 @@ describe('login', () => {
     await submitLogin()
 
     const button = await screen.findByRole('button', { name: 'Logging in…' })
-    expect(button).toHaveProperty('disabled', true)
-    const init = fetchMock.mock.calls.find(([path]) => path === '/api/auth/login')?.[1]
+    // Never disabled, so it keeps the focus. A second press sends nothing.
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(button).toHaveProperty('disabled', false)
+    fireEvent.click(button)
+    const logins = fetchMock.mock.calls.filter(([path]) => path === '/api/auth/login')
+    expect(logins).toHaveLength(1)
+    const init = logins[0]?.[1]
     expect(init?.body).toBe(JSON.stringify({ email: EMAIL, password: PASSWORD }))
 
     finish(loggedIn())
@@ -154,10 +159,9 @@ describe('the login page', () => {
     fireEvent.submit(form)
     fireEvent.submit(form)
 
-    expect(await screen.findByRole('button', { name: 'Logging in…' })).toHaveProperty(
-      'disabled',
-      true,
-    )
+    const button = await screen.findByRole('button', { name: 'Logging in…' })
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(button)
     const logins = fetchMock.mock.calls.filter(([path]) => path === '/api/auth/login')
     expect(logins).toHaveLength(1)
     expect(logins[0]?.[1]?.body).toBe(JSON.stringify({ email: EMAIL, password: PASSWORD }))

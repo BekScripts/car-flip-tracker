@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { undoWin, type CarDetail } from '../../api/cars.ts'
 import { save } from '../../api/data.ts'
 import { Button } from '../../components/Button.tsx'
 import { ConfirmDialog } from '../../components/ConfirmDialog.tsx'
+import { Day } from '../../components/Details.tsx'
+import { focusLost, focusOn, focusTitle } from '../../components/focus.ts'
 import { useToast } from '../../components/toast.ts'
 import {
   movesFrom,
@@ -23,6 +25,15 @@ export function NextStep({ car }: { car: CarDetail }) {
   const [open, setOpen] = useState<Open>(null)
   const [selling, setSelling] = useState(false)
   const [undoing, setUndoing] = useState(false)
+  const main = useRef<HTMLButtonElement>(null)
+  // A new stage can take away the button that moved the car, such as Undo sale or Mark as sold.
+  // Then the focus goes to the main button of the next step, or to the title for a sold car.
+  const stage = useRef(car.stage)
+  useEffect(() => {
+    if (stage.current === car.stage) return
+    stage.current = car.stage
+    if (focusLost() && !focusOn(main.current)) focusTitle()
+  }, [car.stage])
   const next = NEXT_MOVES[car.stage]
   const others = movesFrom(car.stage).filter((stage) => stage !== next?.to)
   // A car can be sold from any stage between bought and listed, such as as-is from repair.
@@ -37,6 +48,7 @@ export function NextStep({ car }: { car: CarDetail }) {
     <section className="section next-step" aria-label="Next step">
       {next && (
         <Button
+          ref={main}
           onClick={() => {
             setOpen({ to: next.to, title: next.label })
           }}
@@ -44,7 +56,11 @@ export function NextStep({ car }: { car: CarDetail }) {
           {next.label}
         </Button>
       )}
-      {car.stage === 'listed' && <Button onClick={sell}>{SELL_LABEL}</Button>}
+      {car.stage === 'listed' && (
+        <Button ref={main} onClick={sell}>
+          {SELL_LABEL}
+        </Button>
+      )}
       {car.stage === 'bidding' && (
         <Button
           variant="secondary"
@@ -135,9 +151,14 @@ function UndoWin({ car, onClose }: { car: CarDetail; onClose: () => void }) {
     >
       <p>
         The car goes back to bidding. This removes its purchase price of {formatMoney(price)}
-        {listed === null ? ' and ' : ', '}purchase date of {formatDate(bought)}
-        {listed !== null && ` and listed date of ${formatDate(listed)}`}. Its other details stay,
-        including the max bid.
+        {listed === null ? ' and ' : ', '}purchase date of <Day>{formatDate(bought)}</Day>
+        {listed !== null && (
+          <>
+            {' '}
+            and listed date of <Day>{formatDate(listed)}</Day>
+          </>
+        )}
+        . Its other details stay, including the max bid.
       </p>
     </ConfirmDialog>
   )
