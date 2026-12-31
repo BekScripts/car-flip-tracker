@@ -461,7 +461,10 @@ receipt_name="$(stored_name "$receipt")"
 request 204 DELETE "/api/files/$photo"
 in_files "file=stored/$receipt_name; $change"
 add_file "/api/cars/$car/photos" "$tmp/photo.jpg" "later.jpg"
-later_name="$(stored_name "$(answered_id)")"
+later="$(answered_id)"
+later_name="$(stored_name "$later")"
+request 200 GET "/api/files/$later"
+cp "$tmp/body" "$tmp/later.saved"
 in_files "file=stored/$later_name; $change; touch -d '2 hours ago' stored/$later_name*"
 in_files "[ ! -e stored/$photo_name ]" || fail "the deleted photo is still there"
 remember_all
@@ -539,6 +542,8 @@ go_back "$output"
 
 echo "-- The app does not start with the restored data"
 real_version="$(migration)"
+# Whole for this backup, because a backup of a damaged photo is refused before that.
+in_files "cat >stored/$later_name" <"$tmp/later.saved"
 sql carflip <<<"UPDATE alembic_version SET version_num = 'ffffffffffff'"
 scripts/backup.sh >/dev/null
 broken="$(snapshots | tail -n 1)"
@@ -556,7 +561,8 @@ go_back "$output"
 
 echo "-- Not stopped"
 request 200 GET "/api/files/$large"
-in_files "rm stored/$photo_name; file=stored/$receipt_name; $change; touch -d '2 hours ago' stored/$later_name*"
+in_files "rm stored/$photo_name; file=stored/$receipt_name; $change
+  file=stored/$later_name; $change; touch -d '2 hours ago' stored/$later_name*"
 replace_with_backup "$chosen" | tee "$tmp/output"
 said "Replaced the live database with snapshot $chosen"
 data carflip | cmp -s - "$tmp/rows.chosen" || fail "the live database does not hold the backup"

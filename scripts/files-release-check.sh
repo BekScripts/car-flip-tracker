@@ -39,7 +39,8 @@ exec 3>&1 >>"$log" 2>&1
 
 say() {
   echo "$*"
-  echo "$*" >&3
+  # The terminal can be gone. Cleaning up goes on then.
+  echo "$*" >&3 || true
 }
 
 pass() { say "ok: $*"; }
