@@ -120,6 +120,9 @@ describe('the business tab', () => {
     stubApi({
       'GET /api/auth/me': loggedIn,
       'GET /api/overhead/year': () => jsonResponse(200, YEAR),
+      'GET /api/dealer-count': () =>
+        jsonResponse(200, { today: '2026-12-30', first_day: '2025-12-30', count: 0, cars: [] }),
+      'GET /api/dealer-license': () => jsonResponse(200, { number: null, expiry_date: null }),
     })
     render(<App />)
 
