@@ -14,6 +14,10 @@ s3_port="$(free_port)"
 web_port="$(free_port)"
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Compose takes the shell's values over those in .env, so an exported one could reach another stack.
+# shellcheck disable=SC2046 # one name per word
+unset DEPLOY_WITHOUT_BACKUPS $(compgen -v COMPOSE_) \
+  $(sed -n 's/^#\{0,1\}\([A-Z][A-Z0-9_]*\)=.*/\1/p' "$repo/.env.example")
 tmp="$(mktemp -d)"
 server="$tmp/server"
 units=()
@@ -29,8 +33,8 @@ cleanup() {
   fi
   if [ -f "$server/.env" ]; then
     cd "$server"
-    [ "$status" -eq 0 ] || docker compose logs --no-color api || true
-    docker compose down --volumes --rmi local >/dev/null 2>&1 || true
+    [ "$status" -eq 0 ] || docker compose -p "$project" logs --no-color api || true
+    docker compose -p "$project" down --volumes --rmi local >/dev/null 2>&1 || true
   fi
   docker rm --force "$s3_container" >/dev/null 2>&1 || true
   rm -rf "$tmp"
@@ -52,7 +56,7 @@ fails_with() {
   if output="$("$@" 2>&1)"; then
     fail "should have failed: $*"
   fi
-  grep -qF "$expected" <<<"$output" || fail "expected '$expected' but got: $output"
+  grep -qF -- "$expected" <<<"$output" || fail "expected '$expected' but got: $output"
   pass "fails with: $expected"
 }
 
@@ -77,6 +81,37 @@ snapshots() {
 
 add_user() {
   sql carflip <<<"INSERT INTO users (email, password_hash) VALUES ('$1', 'not-a-real-hash');"
+}
+
+migration() {
+  sql carflip <<<"SELECT version_num FROM alembic_version"
+}
+
+# What a failed deploy must leave alone: the images, the containers, the migration and .deployed.
+state() {
+  local containers
+  containers="$(docker compose ps --all --quiet | sort)" || return 1
+  [ -n "$containers" ] || return 1
+  # shellcheck disable=SC2086 # one container ID per word
+  docker image inspect --format '{{.Id}}' "$project-api" "$project-web" &&
+    docker inspect --format '{{.Name}} {{.Id}} {{.Image}} {{.State.StartedAt}}' $containers &&
+    migration &&
+    cat .deployed
+}
+
+# with_wrong_password <command...>: while the backup storage cannot be opened.
+with_wrong_password() {
+  cp backup.env "$tmp/backup.env"
+  sed -i 's/^RESTIC_PASSWORD=.*/RESTIC_PASSWORD=wrong/' backup.env
+  "$@"
+  cp "$tmp/backup.env" backup.env
+}
+
+# push <message>: commits everything in the laptop's checkout and pushes it.
+push() {
+  git -C "$tmp/laptop" add --all
+  git -C "$tmp/laptop" -c user.name=test -c user.email=test@example.com commit --quiet -m "$1"
+  git -C "$tmp/laptop" push --quiet origin main
 }
 
 echo "== A server checkout, and an S3 server in the place of the storage provider"
@@ -126,6 +161,9 @@ docker compose up --detach --wait --quiet-pull db api
 add_user one@example.com
 add_user two@example.com
 
+echo "== No update before a backup and a restore test"
+fails_with "- backup-status/last-backup does not show a backup. Run: scripts/backup.sh" scripts/deploy.sh
+
 echo "== Back up"
 before_backup="$(data carflip)"
 scripts/backup.sh | tee "$tmp/output"
@@ -137,6 +175,8 @@ docker compose exec -T api python -c \
   'from app.backup_status import read_backup_status; assert read_backup_status().last_backup_at' ||
   fail "the api cannot read when the last backup ran"
 pass "the api sees when the last backup ran"
+
+fails_with "- backup-status/last-restore-test does not show a restore test" scripts/deploy.sh
 
 echo "== Restore into the scratch database, leaving the live one alone"
 add_user three@example.com
@@ -226,11 +266,86 @@ docker compose exec -T api python -c \
   fail "the api is not healthy after replacing the database"
 pass "the api is healthy again"
 
-echo "== Deploying backs up before the migrations run"
+echo "== DEPLOY_WITHOUT_BACKUPS does nothing here, as on a server with its own project name"
+fails_with "there is a backup.env" env DEPLOY_WITHOUT_BACKUPS=throwaway scripts/deploy.sh
+mv backup.env "$tmp/backup.env"
+fails_with "its database volume does not have the label of a test" \
+  env DEPLOY_WITHOUT_BACKUPS=throwaway scripts/deploy.sh
+mv "$tmp/backup.env" backup.env
+
+echo "== Deploying is allowed now, and backs up"
+db="$(docker compose ps --quiet db)"
 scripts/deploy.sh | tee "$tmp/output"
 grep -q "^Backup done" "$tmp/output" || fail "deploy.sh did not back up"
 [ -n "$(snapshots --tag before-update)" ] || fail "there is no backup tagged before-update"
-pass "deploy.sh took a backup"
+[ "$(docker compose ps --quiet db)" = "$db" ] || fail "the database container was replaced"
+pass "deploy.sh took a backup, with the same database container before and after"
+
+echo "== The same version again: a failed backup still stops it"
+before="$(state)"
+with_wrong_password fails_with "the backup failed" scripts/deploy.sh
+[ "$(state)" = "$before" ] || fail "a failed backup changed the stack"
+
+echo "== A build that fails, after the backup"
+old_migration="$(migration)"
+new_migration="cf0000000140"
+git clone --quiet "$tmp/origin.git" "$tmp/laptop"
+# Changes nothing, but shows whether the migrations ran.
+cat >"$tmp/laptop/backend/alembic/versions/$new_migration.py" <<PYTHON
+revision = "$new_migration"
+down_revision = "$old_migration"
+branch_labels = None
+depends_on = None
+
+
+def upgrade() -> None:
+    pass
+
+
+def downgrade() -> None:
+    pass
+PYTHON
+# This version also wants a new database container, as with a newer Postgres.
+sed -i 's/^  db:$/  db:\n    labels: {test: new}/' "$tmp/laptop/docker-compose.yml"
+cp "$tmp/laptop/backend/Dockerfile" "$tmp/Dockerfile"
+echo "RUN false" >>"$tmp/laptop/backend/Dockerfile"
+push "A version that cannot be built"
+# A stopped database is started for the backup, in the container that it has.
+docker compose stop db
+fails_with 'run scripts/deploy.sh again, not "docker compose up"' scripts/deploy.sh
+[ "$(docker compose ps --quiet db)" = "$db" ] || fail "the database container was replaced"
+pass "the database was backed up in its own container"
+[ "$(migration)" = "$old_migration" ] || fail "the migrations ran"
+grep -q "$(git rev-parse HEAD^)" .deployed || fail "a failed build changed .deployed"
+
+echo "== A failed backup leaves no new images behind"
+cp "$tmp/Dockerfile" "$tmp/laptop/backend/Dockerfile"
+push "A version that works"
+before="$(state)"
+with_wrong_password fails_with "the backup failed" scripts/deploy.sh
+[ "$(git rev-parse HEAD)" = "$(git -C "$tmp/laptop" rev-parse HEAD)" ] || fail "the new version was not pulled"
+[ "$(state)" = "$before" ] || fail "a failed backup changed the stack: $(diff <(echo "$before") <(state))"
+pass "the images, containers and migration are the same"
+docker compose up --detach --wait
+[ "$(migration)" = "$old_migration" ] || fail "docker compose up started the new version"
+pass "docker compose up still runs the old migration"
+
+echo "== An update, 13 days after the restore test"
+tested="$(python3 -c 'import datetime as d
+print((d.datetime.now(d.UTC) - d.timedelta(days=13)).strftime("%Y-%m-%dT%H:%M:%SZ"))')"
+sed -i "s/^[^ ]*/$tested/" backup-status/last-restore-test
+scripts/deploy.sh | tee "$tmp/output"
+[ "$(migration)" = "$new_migration" ] || fail "the update did not run the new migration"
+snapshot="$(sed -n 's/^Backup done: snapshot \([0-9a-f]*\)$/\1/p' "$tmp/output")"
+[ -n "$snapshot" ] || fail "deploy.sh did not back up"
+manifest="$(
+  # shellcheck source=scripts/backup-lib.sh
+  source scripts/backup-lib.sh
+  restic dump "$snapshot" "$snapshot_dir/manifest.tsv"
+)"
+grep -qx "migration.$old_migration" <<<"$manifest" ||
+  fail "the backup was not taken before the migrations: $manifest"
+pass "the backup is from before the new migration"
 
 echo "== Damage is found"
 docker exec "$s3_container" sh -c \

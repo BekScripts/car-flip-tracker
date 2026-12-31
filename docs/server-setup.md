@@ -269,7 +269,10 @@ It asks for your `sudo` password and lists the two timers:
 If the server was off at that time, they run as soon as it is back on. Only one backup, restore or
 restore test runs at a time; the next one waits.
 
-`scripts/deploy.sh` also backs up before every update, since an update can change the database.
+`scripts/deploy.sh` also backs up before every update, since an update can change the database. It
+refuses to update until a backup and a restore test have worked, and when the last restore test is
+older than 14 days. `scripts/backup.sh` and `scripts/restore-test.sh` can both run before the update,
+on the version that is running.
 
 **Check** when the last good backup and restore test ran, and see the logs of the last runs:
 
@@ -355,6 +358,13 @@ machine there if you will not use it again.
 scripts/deploy.sh
 ```
 
+It only updates with working backups (step 9), and takes one first. Do not enter anything in the app
+until it says `Deployed`: that would not be in the backup. If it stops with an error, fix what it says
+and run it again. Do not use `docker compose up` instead, which could start a half-finished update.
+
+After a change in `.env`, run it too. When there is no newer version, it applies the change without
+asking for backups, but still takes one if `backup.env` is there.
+
 **View logs** (Ctrl+C to leave). Old ones are deleted by themselves, at 30 MB per container:
 
 ```sh
@@ -409,7 +419,8 @@ docker image prune
 | The page does not open on the phone | Check that Tailscale is connected on the phone, then run `scripts/deploy.sh`. It says whether the app's machine is connected, and why not |
 | The page opens, but logging in always fails | `APP_ORIGIN` must be exactly the address in the browser. Fix `.env` and run `scripts/deploy.sh` |
 | `deploy.sh` says the app did not start | Read the api logs it printed above the error |
-| `deploy.sh` says the backup failed | Read the messages above it, fix the problem and run `scripts/deploy.sh` again. The running version was not touched |
+| `deploy.sh` says there is no update without a backup that was proven to restore | Run what it lists for each missing part, then `scripts/deploy.sh` again. See step 9. The running version was not touched |
+| `deploy.sh` says the backup failed | Read the messages above it, fix the problem and run `scripts/deploy.sh` again. The new version was not built or started |
 | A backup or restore test failed | Run `journalctl -u car-flip-tracker-backup -u car-flip-tracker-restore-test -n 100` and read the lines above `FAILED:` |
 | A backup waits for another one | Only one runs at a time. `systemctl list-timers 'car-flip-tracker-*'` shows when the timers run |
 | Forgot the password | See "Reset the password" in the [README](../README.md#reset-the-password) |

@@ -10,6 +10,10 @@ volume="$project-tailscale-state"
 fake_key="tskey-auth-kTEST$(openssl rand -hex 8)-$(openssl rand -hex 16)"
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Compose takes the shell's values over those in .env, so an exported one could reach another stack.
+# shellcheck disable=SC2046 # one name per word
+unset DEPLOY_WITHOUT_BACKUPS $(compgen -v COMPOSE_) \
+  $(sed -n 's/^#\{0,1\}\([A-Z][A-Z0-9_]*\)=.*/\1/p' "$repo/.env.example")
 tmp="$(mktemp -d)"
 server="$tmp/server"
 
@@ -17,8 +21,8 @@ cleanup() {
   local status=$?
   if [ -f "$server/.env" ]; then
     cd "$server"
-    [ "$status" -eq 0 ] || docker compose logs --no-color || true
-    docker compose down --volumes --rmi local >/dev/null 2>&1 || true
+    [ "$status" -eq 0 ] || docker compose -p "$project" logs --no-color || true
+    docker compose -p "$project" down --volumes --rmi local >/dev/null 2>&1 || true
   fi
   docker volume rm "$volume" >/dev/null 2>&1 || true
   rm -rf "$tmp"
@@ -130,7 +134,7 @@ if [ "${CI:-}" = true ] && command -v systemctl >/dev/null; then
 fi
 
 echo "== The machine's identity survives down --volumes"
-docker compose down --volumes >/dev/null 2>&1
+docker compose -p "$project" down --volumes >/dev/null 2>&1
 docker volume inspect "$volume" >/dev/null || fail "down --volumes deleted $volume"
 pass "$volume is still there"
 
