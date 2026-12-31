@@ -706,13 +706,9 @@ describe('the keyboard focus on the overhead screen', () => {
     expect(document.activeElement).toBe(button)
   })
 
-  it('goes to Add when the row that opened the sheet is gone after deleting', async () => {
-    const { replies } = openOverhead()
-    const row = await screen.findByRole('button', { name: /^Floor jack.*Jun 1, 2026/ })
-    row.focus()
-    fireEvent.click(row)
+  /** Deletes the floor jack in its open sheet, and waits until its row has gone. */
+  async function deleteJack(replies: ReturnType<typeof openOverhead>['replies']) {
     const sheet = screen.getByRole('dialog', { name: 'Edit overhead' })
-
     replies['DELETE /api/overhead/2'] = () => jsonResponse(200, JACK)
     replies['GET /api/overhead'] = () => jsonResponse(200, [INSURANCE])
     replies['GET /api/overhead/year'] = () =>
@@ -723,8 +719,118 @@ describe('the keyboard focus on the overhead screen', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /^Floor jack/ })).toBeNull()
     })
+  }
+
+  it('goes to Add when the row that opened the sheet is gone after deleting', async () => {
+    const { replies } = openOverhead()
+    const row = await screen.findByRole('button', { name: /^Floor jack.*Jun 1, 2026/ })
+    row.focus()
+    fireEvent.click(row)
+
+    await deleteJack(replies)
+
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add' }))
+    })
+  })
+
+  it('goes to Add also when the row was pressed before the effects of loading ran', async () => {
+    const { replies } = openOverhead()
+    // Runs right after React put the row on the page, before the effects of that same render.
+    await new Promise<void>((resolve) => {
+      const watch = new MutationObserver(() => {
+        const row = screen.queryByRole('button', { name: /^Floor jack.*Jun 1, 2026/ })
+        if (row === null) return
+        watch.disconnect()
+        row.focus()
+        fireEvent.click(row)
+        resolve()
+      })
+      watch.observe(document.body, { childList: true, subtree: true })
+    })
+    await screen.findByRole('dialog', { name: 'Edit overhead' })
+
+    await deleteJack(replies)
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add' }))
+    })
+  })
+
+  describe('and the page', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    /** Whether the browser shows the focus: after a key it does, after a tap it does not. */
+    function showFocus(shows: boolean) {
+      const matches = Object.getOwnPropertyDescriptor(Element.prototype, 'matches')?.value as (
+        this: Element,
+        selector: string,
+      ) => boolean
+      vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+        this: Element,
+        selector: string,
+      ) {
+        return selector === ':focus-visible' ? shows : matches.call(this, selector)
+      })
+    }
+
+    /** Opens the floor jack and deletes it. Says how Add got the focus, and what scrolled. */
+    async function deleteFromRow() {
+      const { replies } = openOverhead()
+      const row = await screen.findByRole('button', { name: /^Floor jack.*Jun 1, 2026/ })
+      row.focus()
+      fireEvent.click(row)
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+      const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+      await deleteJack(replies)
+      const add = screen.getByRole('button', { name: 'Add' })
+      await waitFor(() => {
+        expect(document.activeElement).toBe(add)
+      })
+      expect(focus.mock.contexts.at(-1)).toBe(add)
+      expect(focus.mock.calls.at(-1)).toEqual([{ preventScroll: true }])
+      return { add, scroll }
+    }
+
+    it('stay where they are after a tap, as the focus on Add does not show', async () => {
+      showFocus(false)
+
+      const { scroll } = await deleteFromRow()
+
+      expect(scroll).not.toHaveBeenCalled()
+    })
+
+    it('scroll just enough to show Add after a key, as the focus shows', async () => {
+      showFocus(true)
+
+      const { add, scroll } = await deleteFromRow()
+
+      expect(scroll).toHaveBeenCalledOnce()
+      expect(scroll.mock.contexts[0]).toBe(add)
+      expect(scroll.mock.calls[0]).toEqual([{ block: 'nearest' }])
+    })
+
+    it('stay where they are after a tap, when the row takes the focus back', async () => {
+      showFocus(false)
+      openOverhead()
+      const row = await screen.findByRole('button', { name: /^Floor jack.*Jun 1, 2026/ })
+      row.focus()
+      fireEvent.click(row)
+      const sheet = screen.getByRole('dialog', { name: 'Edit overhead' })
+      const close = within(sheet).getByRole('button', { name: 'Close' })
+      close.focus()
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+      const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+
+      // jsdom does not give the focus back when a dialog closes, so the page does.
+      fireEvent.click(close)
+
+      expect(document.activeElement).toBe(row)
+      expect(focus.mock.contexts).toEqual([row])
+      expect(focus.mock.calls).toEqual([[{ preventScroll: true }]])
+      expect(scroll).not.toHaveBeenCalled()
     })
   })
 })
