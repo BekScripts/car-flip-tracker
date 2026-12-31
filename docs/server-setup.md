@@ -321,6 +321,8 @@ Only the database is backed up. To also back up a folder, such as uploaded files
 For an install that still uses the server's own `tailscale serve` on port 8080. The app gets a new
 address, so it has to be added to the phone's home screen again.
 
+Set up backups first (step 9). When there is a newer version, step 3 is refused without them.
+
 1. Create a one-time auth key, as in step 2, and pick a neutral name for the app's machine that is
    not the server's.
 2. In `.env`, set `APP_ORIGIN`, `COMPOSE_FILE`, `TS_HOSTNAME` and `TS_AUTHKEY` as in step 4. If
