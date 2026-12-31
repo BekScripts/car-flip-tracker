@@ -291,7 +291,7 @@ expense="$(field id)"
 docker compose exec -T api python -c '
 import sys
 from PIL import Image
-image = Image.merge("RGB", [Image.effect_noise((2400, 1600), 90) for _ in range(3)])
+image = Image.merge("RGB", [Image.effect_noise((2700, 1800), 90) for _ in range(3)])
 image.save(sys.stdout.buffer, "JPEG", quality=94, comment=b"made up")' >"$tmp/photo.jpg"
 size="$(wc -c <"$tmp/photo.jpg")"
 [ "$size" -gt 4500000 ] && [ "$size" -lt 9000000 ] || fail "the made-up photo has $size bytes"
