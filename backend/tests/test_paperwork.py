@@ -604,6 +604,7 @@ def test_deleting_the_car_deletes_its_items(client: TestClient, owner: User, db:
         "stage_changes": 1,
         "paperwork_items": 3,
         "offers": 0,
+        "files": 0,
         "refusal": None,
     }
     assert client.get(f"/api/cars/{kept.id}/deletion").json()["paperwork_items"] == 1

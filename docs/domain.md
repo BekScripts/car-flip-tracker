@@ -46,6 +46,39 @@ with this file, stop and ask. If a rule changes, change this file in the same PR
   - `loan`: the loan cost
 - Costs not tied to one car, and costs of cars that were lost, are **overhead**, not car expenses.
 
+## Files
+
+- A **file** is a photo or a PDF of an expense, such as its receipt, or a photo of a car. An expense
+  and a car keep them in any stage.
+- **Photos** can be JPEG, PNG, WebP or HEIC. The server always makes a new JPEG of at most 2560 pixels
+  on its longest side, and a small one of at most 480: upright, in sRGB, on white where it was
+  transparent, and only the first picture. Nothing else of the photo is kept: no location, camera,
+  time or comment. The photo as it was sent is deleted.
+- **PDFs** are kept exactly as they are, since a changed one is no longer the vendor's document. So
+  hidden details in one stay in it. They are only ever downloaded, never shown inside the app.
+- What a file is comes from its content, never from its name. Anything else is refused.
+- A file is only sent to its owner, after checking the login each time.
+
+| Limit | Value |
+| --- | --- |
+| One upload | 20 MB |
+| One photo | 50 megapixels, and 25 for WebP |
+| Files of one expense | 10 |
+| Photos of one car | 60 |
+| All files of a user, with the small versions | 5 GB |
+| Free space that must stay on the server's disk | 2 GB |
+
+A MB is 1024 x 1024 bytes, and a GB 1024 MB.
+
+- **Adding is off** until backups with files are proven to restore on this server. Reading and
+  deleting always work.
+- Sending a file again with the same key never adds it twice.
+- Deleting a file cannot be undone. An expense with files is only deleted when the request says that
+  they may go too. Deleting a car deletes its photos and the files of its expenses.
+- The rows about the files are in "All data". The files themselves are not, so download those one by
+  one.
+- The name of a file never appears in a log.
+
 ## Results
 
 - **Profit** = sale price - total cost. The sale price leaves out sales tax and tag or title money

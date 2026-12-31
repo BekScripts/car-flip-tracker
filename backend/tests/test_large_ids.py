@@ -12,7 +12,7 @@ from app.models import User
 NUMBERS = [999_999, 2**31, 10**24, -(10**24)]
 
 # What an address needs besides its ids, so that nothing else is refused before the id.
-PATH_VALUES = {"item": "title_received"}
+PATH_VALUES = {"item": "title_received", "key": "00000000-0000-4000-8000-000000000141"}
 QUERIES = {
     "/api/cars/{car_id}/bid-estimates/at": {"bid_cents": 100_000},
     "/api/cars/{car_id}/sale-at": {"price_cents": 100_000},

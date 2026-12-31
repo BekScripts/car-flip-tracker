@@ -877,6 +877,7 @@ def test_delete_says_what_goes_with_the_car_and_deletes_it(
         "stage_changes": 2,
         "paperwork_items": 0,
         "offers": 0,
+        "files": 0,
         "refusal": None,
     }
 

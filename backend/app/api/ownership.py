@@ -8,6 +8,7 @@ from sqlalchemy import ColumnElement, Select, select
 from sqlalchemy.orm import Mapped, Session
 
 from app.api.fields import MAX_INTEGER
+from app.models import User
 
 
 class Owned(Protocol):
@@ -59,6 +60,9 @@ def lock_owned_or_404[T: Owned](db: Session, model: type[T], row_id: int, user_i
 
     A route that adds or changes something of a car or a loan locks that car or loan. With more than
     one, always the cars first and then the loans, each in the order of the id, as lock_owned does.
+
+    A route that adds a file also holds the lock of app/files.py before the car, and the user after
+    it, with lock_user.
     """
     return _found_or_404(db.scalar(_locked(_owned_or_404(model, row_id, user_id))))
 
@@ -73,18 +77,28 @@ def lock_owned[T: Owned](db: Session, model: type[T], row_ids: Iterable[int], us
     db.scalars(_locked(query.order_by(model.id))).all()
 
 
+def lock_user(db: Session, user_id: int) -> None:
+    """Hold what counts for all cars together, such as the size of all files.
+
+    Adding other records does not wait for it. Only after the cars: whoever holds a user never locks
+    a car after it.
+    """
+    db.execute(select(User.id).where(User.id == user_id).with_for_update(key_share=True))
+
+
 def lock_child_or_404[T: Owned, P: Owned](
     db: Session,
     model: type[T],
     row_id: int,
     parent: type[P],
-    parent_id: Mapped[int],
+    parent_id: Mapped[int] | ColumnElement[int],
     user_id: int,
 ) -> T:
     """Load a row that belongs to a car or a loan, such as an expense, and hold that car or loan.
 
-    parent_id is the column of the row with the id of its parent. It never changes. The row is
-    loaded once its parent is held, so it is a 404 when it was deleted meanwhile, also on its own.
+    parent_id is the column of the row, or the SQL, with the id of its parent. It never changes.
+    The row is loaded once its parent is held, so it is a 404 when it was deleted meanwhile, also on
+    its own.
     """
     query = _owned_or_404(model, row_id, user_id).with_only_columns(parent_id)
     lock_owned_or_404(db, parent, _found_or_404(db.scalar(query)), user_id)

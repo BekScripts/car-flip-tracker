@@ -178,6 +178,7 @@ def test_a_car_without_expenses_totals_zero(client: TestClient, owner: User, db:
             "spent_cents": 0,
             "refunded_cents": 0,
             "total_cents": 0,
+            "can_add_files": False,
         }
 
 

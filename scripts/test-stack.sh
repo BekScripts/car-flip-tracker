@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploy the last commit with scripts/deploy.sh into a throwaway production stack and check it from
-# the outside, and that an update without a proven backup is refused and changes nothing. Uses its own
-# clone, project name, port and database, and removes them at the end.
+# the outside, also adding photos, and that an update without a proven backup is refused and changes
+# nothing. Uses its own clone, project name, port and database, and removes them at the end.
 set -euo pipefail
 
 email="owner@example.com"
@@ -55,6 +55,7 @@ refuses() {
 }
 
 db_volume="${project}_db-data"
+files_volume="${project}_files"
 
 migration() {
   docker compose exec -T db sh -c \
@@ -117,14 +118,45 @@ no_backups() {
   rm -f backup.env backup-status/last-backup backup-status/last-restore-test
 }
 
+# Made-up files that say that backups with files work too, so that the app takes files.
+open_files_gate() {
+  echo "$(ago 60) 1a2b3c4d" >backup-status/last-backup
+  echo "$(ago 60) 1a2b3c4d" >backup-status/last-restore-test
+  echo "$(ago 60) $(git rev-parse HEAD) 3" >backup-status/files-restore-proof
+}
+
+close_files_gate() {
+  rm -f backup-status/last-backup backup-status/last-restore-test backup-status/files-restore-proof
+}
+
 # request <expected status> <method> <path> [curl options...]: leaves the body in $tmp/body.
 request() {
   local expected="$1" method="$2" path="$3" status
   shift 3
-  status="$(curl --silent --show-error --noproxy '*' --max-time 10 --output "$tmp/body" \
+  status="$(curl --silent --show-error --noproxy '*' --max-time "${max_time:-10}" --output "$tmp/body" \
     --write-out '%{http_code}' --request "$method" "$@" "$url$path")"
   [ "$status" = "$expected" ] || fail "$method $path returned $status, expected $expected"
   pass "$method $path returns $status"
+}
+
+# add_file <expected status> <file> <path>: sends a file with a new key.
+add_file() {
+  local expected="$1" file="$2" path="$3"
+  # As long as nginx waits for a photo.
+  max_time=60 request "$expected" PUT "$path/$(python3 -c 'import uuid; print(uuid.uuid4())')" \
+    --header "Origin: $url" --cookie "$tmp/cookies" --header "Content-Type: application/octet-stream" \
+    --data-binary "@$file"
+}
+
+# says <text>: the last answer must have this text.
+says() {
+  grep -qF -- "$1" "$tmp/body" || fail "expected '$1' but got: $(head -c 500 "$tmp/body")"
+  pass "it says: $1"
+}
+
+# field <name>: a field of the last answer.
+field() {
+  python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$tmp/body" "$1"
 }
 
 echo "== A server checkout, with a local repository in the place of GitHub"
@@ -171,6 +203,15 @@ git checkout --quiet README.md
 commit . "Only on the server"
 refuses "commits that are not on GitHub"
 git reset --quiet --hard origin/main
+
+echo "== A volume for the files that was made by a version without them"
+# As when Compose makes it for the running version, just before the update. It then belongs to root.
+docker volume create --label "com.docker.compose.project=$project" \
+  --label com.docker.compose.volume=files "$files_volume" >/dev/null
+old_owner="$(docker run --rm --volume "$files_volume:/var/lib/car-flip-tracker/files" \
+  postgres:18.7-alpine sh -c 'cd /var/lib/car-flip-tracker/files && stat -c %u . && ls -A')"
+[ "$old_owner" = 0 ] || fail "the volume should be empty and belong to root, but: $old_owner"
+pass "it is empty and belongs to root"
 
 echo "== First install, without backups"
 [ -z "$(docker compose ps --all --quiet)" ] || fail "there are containers before the first install"
@@ -238,6 +279,65 @@ request 401 GET /api/auth/me
 request 200 POST /api/auth/login --header "Origin: $url" --json "$login" --cookie-jar "$tmp/cookies"
 request 200 GET /api/auth/me --cookie "$tmp/cookies"
 grep -qF "\"$email\"" "$tmp/body" || fail "/api/auth/me returned $(cat "$tmp/body")"
+
+echo "== Photos and PDFs"
+request 201 POST /api/cars --header "Origin: $url" --cookie "$tmp/cookies" \
+  --json '{"year": 2018, "make": "Toyota", "model": "Camry", "stage": "repair", "purchase_price_cents": 850000, "purchase_date": "2026-03-03"}'
+car="$(field id)"
+request 201 POST "/api/cars/$car/expenses" --header "Origin: $url" --cookie "$tmp/cookies" \
+  --json '{"category": "parts", "amount_cents": 100}'
+expense="$(field id)"
+# Noise, because it hardly gets smaller, so this is a photo of about 5 MB.
+docker compose exec -T api python -c '
+import sys
+from PIL import Image
+image = Image.merge("RGB", [Image.effect_noise((2700, 1800), 90) for _ in range(3)])
+image.save(sys.stdout.buffer, "JPEG", quality=94, comment=b"made up")' >"$tmp/photo.jpg"
+size="$(wc -c <"$tmp/photo.jpg")"
+[ "$size" -gt 4500000 ] && [ "$size" -lt 9000000 ] || fail "the made-up photo has $size bytes"
+printf '%%PDF-1.7\n%%%%EOF\n' >"$tmp/receipt.pdf"
+head -c 2000000 /dev/zero >"$tmp/2mb"
+head -c 21000000 /dev/zero >"$tmp/over-the-api"
+head -c 23000000 /dev/zero >"$tmp/over-nginx"
+
+# The API answers before it has read the photo, while nginx is still sending it.
+off="Adding files is off until backups with files are proven to restore."
+for path in "/api/cars/$car/photos" "/api/expenses/$expense/files"; do
+  add_file 409 "$tmp/photo.jpg" "$path"
+  says "$off"
+done
+for name in last-backup last-restore-test files-restore-proof; do
+  open_files_gate
+  rm "backup-status/$name"
+  add_file 409 "$tmp/photo.jpg" "/api/cars/$car/photos"
+  says "$off"
+done
+
+open_files_gate
+add_file 201 "$tmp/photo.jpg" "/api/cars/$car/photos"
+photo="$(field id)"
+photo_size="$(field size_bytes)"
+pass "the app can write to the volume that belonged to root"
+request 200 GET "/api/files/$photo" --cookie "$tmp/cookies"
+cp "$tmp/body" "$tmp/saved-photo"
+[ "$(wc -c <"$tmp/saved-photo" | tr -d ' ')" = "$photo_size" ] || fail "the photo is not whole"
+for _ in $(seq 10); do add_file 201 "$tmp/receipt.pdf" "/api/expenses/$expense/files"; done
+add_file 409 "$tmp/photo.jpg" "/api/expenses/$expense/files"
+says "An expense has at most 10 files."
+add_file 413 "$tmp/over-the-api" "/api/cars/$car/photos"
+says "This file is larger than 20 MB."
+add_file 413 "$tmp/over-nginx" "/api/cars/$car/photos"
+request 413 POST "/api/cars/$car/expenses" --header "Origin: $url" --cookie "$tmp/cookies" \
+  --header "Content-Type: application/json" --data-binary "@$tmp/2mb"
+modes="$(docker compose exec -T api sh -c 'cd /var/lib/car-flip-tracker/files &&
+  find . -type d -exec stat -c %a {} + | sort -u && find . -type f -exec stat -c %a {} + | sort -u')"
+[ "$modes" = "755
+644" ] || fail "the folders and files are not readable by a backup: $modes"
+[ -z "$(docker compose exec -T api ls -A /var/lib/car-flip-tracker/files/incoming)" ] ||
+  fail "something was left in incoming"
+pass "nothing is left behind"
+close_files_gate
+
 request 204 POST /api/auth/logout --header "Origin: $url" --cookie "$tmp/cookies"
 request 401 GET /api/auth/me --cookie "$tmp/cookies"
 
@@ -358,7 +458,15 @@ DEPLOY_WITHOUT_BACKUPS=throwaway scripts/deploy.sh | tee "$tmp/output"
 pass "the new migration only ran now"
 grep -qF "Deployed $(git -C "$tmp/laptop" rev-parse --short HEAD) A new version" "$tmp/output" ||
   fail "the new commit was not deployed"
-request 200 POST /api/auth/login --header "Origin: $url" --json "$login"
+# still_there: the photo is the same as before the update, and adding is off again.
+still_there() {
+  request 200 POST /api/auth/login --header "Origin: $url" --json "$login" --cookie-jar "$tmp/cookies"
+  request 200 GET "/api/files/$photo" --cookie "$tmp/cookies"
+  cmp "$tmp/body" "$tmp/saved-photo" || fail "the photo changed"
+  add_file 409 "$tmp/photo.jpg" "/api/cars/$car/photos"
+  pass "the photo is still there, and adding is off"
+}
+still_there
 
 echo "== Only the version and project in .deployed may start again without backups"
 cp .deployed "$tmp/deployed"
@@ -383,7 +491,7 @@ refuses "backup.env is missing"
 cmp -s .deployed "$tmp/deployed" || fail "the refused update changed .deployed"
 pass "nothing was started"
 DEPLOY_WITHOUT_BACKUPS=throwaway scripts/deploy.sh
-request 200 POST /api/auth/login --header "Origin: $url" --json "$login"
+still_there
 
 echo "== Containers starting in the wrong order, which can happen after a reboot"
 docker compose stop

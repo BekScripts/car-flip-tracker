@@ -43,6 +43,8 @@ services:
     volumes:
       # When the last good backup and restore test ran. Written by the backup scripts.
       - ./backup-status:/var/lib/car-flip-tracker/backup-status:ro
+      # Photos and PDFs. The rows about them are in the database.
+      - files:/var/lib/car-flip-tracker/files
     depends_on:
       db:
         condition: service_healthy
@@ -61,3 +63,4 @@ services:
 
 volumes:
   db-data:
+  files:
