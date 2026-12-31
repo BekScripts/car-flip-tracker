@@ -1398,7 +1398,7 @@ describe('the parts of the car page', () => {
     expect(layout()).toEqual({
       above: ['Needs attention'],
       left: ['Next step', 'Cost so far', 'Expenses'],
-      right: ['Loan', 'Progress', 'Details', 'Delete car'],
+      right: ['Loan', 'Paperwork', 'Progress', 'Details', 'Delete car'],
     })
   })
 
@@ -1415,7 +1415,7 @@ describe('the parts of the car page', () => {
     expect(layout()).toEqual({
       above: [],
       left: ['Result', 'Expenses'],
-      right: ['Loan', 'Progress', 'Details', 'Delete car'],
+      right: ['Loan', 'Paperwork', 'Progress', 'Details', 'Delete car'],
     })
   })
 

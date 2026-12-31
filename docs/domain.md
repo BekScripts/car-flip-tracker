@@ -256,10 +256,10 @@ auction, "Title received" and "Title ready" are the owner's own steps, not a rul
 
 | Item | Fact | Source |
 | --- | --- | --- |
-| Title signed over | The seller fills in the price, signs, and hands over the title at the sale. For most cars both also sign the odometer reading | [FLHSMV procedure TL-11](https://www.flhsmv.gov/pdf/proc/tl/tl-11.pdf) |
-| Title ready | With an electronic title, seller and buyer go to a service center together | [FLHSMV, Selling a Vehicle](https://www.flhsmv.gov/safety-center/consumer-education/selling-vehicle-florida/) |
+| Title signed over | The seller fills in the price, signs, and hands over the title at the sale. The rule about the price does not apply to a transfer by a licensed dealer. For most cars both also sign the odometer reading | [FLHSMV procedure TL-11](https://www.flhsmv.gov/pdf/proc/tl/tl-11.pdf) |
+| Title ready | With an electronic title, seller and buyer go to a service center together, or a paper title is requested first | [FLHSMV procedure TL-11](https://www.flhsmv.gov/pdf/proc/tl/tl-11.pdf) |
 | Lien released | FLHSMV says a lien must be satisfied before a private sale | [FLHSMV, Selling a Vehicle](https://www.flhsmv.gov/safety-center/consumer-education/selling-vehicle-florida/) |
-| Notice of sale | Filed by the seller within 30 days of the sale | [Section 319.22](https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&Search_String=&URL=0300-0399/0319/Sections/0319.22.html), [form HSMV 82050](https://www.flhsmv.gov/pdf/forms/82050.pdf) |
+| Notice of sale | The seller files it within 30 days of the sale. This does not apply to a sale to or by a licensed dealer | [Section 319.22(2)(b)](https://www.flsenate.gov/Laws/Statutes/2026/319.22), [form HSMV 82050](https://www.flhsmv.gov/pdf/forms/82050.pdf) |
 | Bill of sale to the buyer | The same form can be the bill of sale, signed by both | [form HSMV 82050](https://www.flhsmv.gov/pdf/forms/82050.pdf) |
 | License plate removed | The plate stays with the seller | [FLHSMV, Selling a Vehicle](https://www.flhsmv.gov/safety-center/consumer-education/selling-vehicle-florida/) |
 | The four salvage items | The inspection asks for photos of the whole wrecked car from at least two angles, and original receipts for major parts. The rebuilt title follows it | [FLHSMV procedure TL-37](https://www.flhsmv.gov/pdf/proc/tl/tl-37.pdf) |
