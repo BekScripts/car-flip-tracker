@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import event, func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session
 
 from app import dates
@@ -902,3 +902,46 @@ def test_queries_do_not_grow_with_the_offers(
     assert len(body["offers"]) == 31
     assert all(offer["with_payoff"] is not None for offer in body["offers"])
     assert len(queries) == few
+
+
+def test_a_failed_save_keeps_names_and_phone_numbers_out_of_the_log(
+    client: TestClient, owner: User, db: Session, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A database error while saving an offer is logged without the values that were sent."""
+    caplog.set_level(logging.DEBUG)
+    car = no_loan(db, owner)
+
+    def to_a_missing_table(*args: Any, **kwargs: Any) -> tuple[str, Any]:
+        statement, parameters = args[2], args[3]
+        return statement.replace("INSERT INTO offers ", "INSERT INTO no_such_table "), parameters
+
+    event.listen(get_engine(), "before_cursor_execute", to_a_missing_table, retval=True)
+    try:
+        with pytest.raises(ProgrammingError) as failed:
+            client.post(
+                f"/api/cars/{car.id}/offers",
+                json={"amount_cents": 1, "buyer_name": BUYER, "phone": PHONE},
+            )
+        # The same request again, as the browser sees it.
+        answer = TestClient(
+            client.app,
+            base_url=str(client.base_url),
+            headers=client.headers,
+            cookies=client.cookies,
+            raise_server_exceptions=False,
+        ).post(
+            f"/api/cars/{car.id}/offers",
+            json={"amount_cents": 1, "buyer_name": BUYER, "phone": PHONE},
+        )
+    finally:
+        event.remove(get_engine(), "before_cursor_execute", to_a_missing_table)
+    # As uvicorn logs an error it did not expect, with the whole traceback.
+    logging.getLogger("uvicorn.error").error("Exception in ASGI application", exc_info=failed.value)
+
+    assert 'relation "no_such_table" does not exist' in caplog.text
+    assert answer.status_code == 500
+    for secret in [BUYER, PHONE, "Example", "555-0142"]:
+        assert secret not in answer.text
+        assert secret not in str(failed.value)
+        assert secret not in caplog.text
+    assert saved_offers(db) == 0

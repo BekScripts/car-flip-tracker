@@ -32,6 +32,8 @@ def get_engine() -> Engine:
         pool_pre_ping=True,
         # Fail fast when the database is unreachable, and keep every session in UTC.
         connect_args={"connect_timeout": 3, "options": "-c timezone=UTC"},
+        # Keep the values out of error messages, so a failed save never logs a buyer's details.
+        hide_parameters=True,
     )
 
 
