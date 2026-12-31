@@ -663,5 +663,26 @@ def test_another_users_car_cannot_go_in_a_loan(
     assert field_errors(response) == {"shares.0.car_id": "Not found"}
 
 
+@pytest.mark.parametrize("number", [999_999, 2**31, 10**24, -(10**24)])
+def test_a_car_that_is_not_there_cannot_go_in_a_loan(
+    client: TestClient, owner: User, db: Session, number: int
+) -> None:
+    """The same answer for an id that is too large for the database, at that car only."""
+    car = make_car(db, owner, Stage.REPAIR)
+    loan = create(client, {car: 1_000_000})
+    shares = [
+        {"car_id": car.id, "principal_cents": 600_000},
+        {"car_id": number, "principal_cents": 400_000},
+    ]
+
+    added = client.post("/api/loans", json=loan_body({car: 1_000_000}) | {"shares": shares})
+    changed = client.patch(f"/api/loans/{loan['id']}", json={"shares": shares})
+
+    assert field_errors(added) == {"shares.1.car_id": "Not found"}
+    assert field_errors(changed) == {"shares.1.car_id": "Not found"}
+    assert [each["id"] for each in client.get("/api/loans").json()["loans"]] == [loan["id"]]
+    assert get(client, loan["id"]) == loan
+
+
 def test_loans_need_a_login(client: TestClient) -> None:
     assert client.get("/api/loans").status_code == 401

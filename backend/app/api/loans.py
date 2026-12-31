@@ -24,6 +24,7 @@ from app.api.ownership import (
     lock_child_or_404,
     lock_owned,
     lock_owned_or_404,
+    possible_ids,
 )
 from app.api.security import CurrentSession
 from app.models import PURCHASED_STAGES, Car, Loan, LoanPayment, LoanShare, Stage
@@ -455,10 +456,8 @@ def check_loan(
         problems["shares"] = "A car can be in the loan only once"
     elif sum(share.principal_cents for share in shares) != principal:
         problems["shares"] = "The shares of the cars must add up to the principal"
-    cars = {
-        car.id: car
-        for car in db.scalars(select(Car).where(Car.id.in_(car_ids), Car.owned_by(user_id)))
-    }
+    owned = select(Car).where(Car.id.in_(possible_ids(car_ids)), Car.owned_by(user_id))
+    cars = {car.id: car for car in db.scalars(owned)}
     for i, share in enumerate(shares):
         car = cars.get(share.car_id)
         if car is None:
