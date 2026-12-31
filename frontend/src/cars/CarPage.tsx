@@ -87,7 +87,8 @@ function CarSections({ car }: { car: CarDetail }) {
   // button from moving under a finger when it comes. The parts are there but hidden meanwhile, so
   // they ask for their own data at the same time: in the render right after the loans are asked.
   const waiting = bought && checked === null
-  const asked = useDeferredValue(true, !waiting)
+  // Once the loans have answered they show at once, even when that answer came first.
+  const asked = useDeferredValue(true, !waiting) || !waiting
   const props = { car, loans }
   return (
     <>

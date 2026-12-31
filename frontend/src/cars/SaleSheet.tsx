@@ -96,7 +96,7 @@ export function SaleSheet({ car, onClose }: { car: CarDetail; onClose: () => voi
         {!editing && <SellingFeesField carId={car.id} value={fees} onChange={setFees} />}
         {!loansChecked &&
           (checkFailed === null ? (
-            <p className="loan-note" role="status">
+            <p className="loan-note" role="status" data-loading>
               Checking this car’s loans…
             </p>
           ) : (

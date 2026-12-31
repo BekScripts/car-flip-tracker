@@ -270,6 +270,60 @@ describe('only answers for what is on screen', () => {
     )
   })
 
+  it('gives the focus to the new Try again when it fails again without a current bid', async () => {
+    const { replies } = openCalculator()
+    replies['POST /api/bid-calculation'] = () => Promise.reject(new TypeError('Failed to fetch'))
+    await screen.findByLabelText('Current bid')
+    typeEstimates()
+    const first = await screen.findByRole('button', { name: 'Try again' })
+    first.focus()
+
+    fireEvent.click(first)
+    // It says it is working, so the focus waits for the answer.
+    expect(screen.getByText('Working it out…', { selector: '.bid-verdict' })).toBeDefined()
+
+    const again = await screen.findByRole('button', { name: 'Try again' })
+    expect(again).not.toBe(first)
+    expect(document.activeElement).toBe(again)
+  })
+
+  it('gives the focus back once Try again works out the current bid', async () => {
+    const { replies } = openCalculator()
+    replies['POST /api/bid-calculation'] = () => Promise.reject(new TypeError('Failed to fetch'))
+    await screen.findByLabelText('Current bid')
+    typeEstimates()
+    type('Current bid', '6,500')
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    retry.focus()
+
+    replies['POST /api/bid-calculation'] = () => jsonResponse(200, atBid(650_000, 250_000))
+    fireEvent.click(retry)
+
+    // The answer is a status too, but not one that says it is loading.
+    expect(await screen.findByText(/\$45\.00 below your max/)).toBeDefined()
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { level: 1, name: 'Bid calculator' }),
+      )
+    })
+  })
+
+  it('says nothing under the current bid without the expected sale price, once answered', async () => {
+    const { replies, fetchMock } = openCalculator()
+    replies['POST /api/bid-calculation'] = () => jsonResponse(200, { max_bid: null, at_bid: null })
+    await screen.findByLabelText('Current bid')
+    type('Current bid', '6,500')
+
+    await waitFor(() => {
+      expect(calculations(fetchMock).some((sent) => sent.bid_cents === 650_000)).toBe(true)
+    })
+    expect(await screen.findByText('Enter the expected sale price to see it.')).toBeDefined()
+    await waitFor(() => {
+      expect(document.querySelector('.bid-verdict')).toBeNull()
+    })
+    expect(screen.queryByText(/below your max|Over your max/)).toBeNull()
+  })
+
   it('shows "Working it out…" while a slow answer is on its way', async () => {
     const { replies } = openCalculator()
     replies['POST /api/bid-calculation'] = () => jsonResponse(200, atBid(650_000, 250_000))

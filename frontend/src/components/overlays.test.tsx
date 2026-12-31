@@ -170,6 +170,52 @@ describe('the focus after a toast', () => {
   })
 })
 
+describe('a focus that moves', () => {
+  /** Closes a toast, and says how the focus came to the title and whether the page scrolled. */
+  function closeToast() {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    render(<ToastScreen stays />)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    const title = screen.getByRole('heading', { level: 1, name: 'Car' })
+    expect(document.activeElement).toBe(title)
+    expect(focus.mock.contexts.at(-1)).toBe(title)
+    expect(focus.mock.calls.at(-1)).toEqual([{ preventScroll: true }])
+    return { title, scroll }
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('leaves the page where it is after a tap, as the focus does not show', () => {
+    const matches = Object.getOwnPropertyDescriptor(Element.prototype, 'matches')?.value as (
+      this: Element,
+      selector: string,
+    ) => boolean
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector: string,
+    ) {
+      // After a tap or a click, the browser shows no ring on the new place.
+      return selector === ':focus-visible' ? false : matches.call(this, selector)
+    })
+
+    const { scroll } = closeToast()
+
+    expect(scroll).not.toHaveBeenCalled()
+  })
+
+  it('scrolls just enough to show it after a key, as the focus shows', () => {
+    const { title, scroll } = closeToast()
+
+    expect(scroll).toHaveBeenCalledOnce()
+    expect(scroll.mock.contexts[0]).toBe(title)
+    expect(scroll.mock.calls[0]).toEqual([{ block: 'nearest' }])
+  })
+})
+
 function DeleteCar({ onConfirm }: { onConfirm: () => Promise<void> }) {
   const [open, setOpen] = useState(true)
   if (!open) return <p>Closed</p>

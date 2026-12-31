@@ -9,7 +9,7 @@ import './States.css'
 export function LoadingState({ label = 'Loading…' }: { label?: string }) {
   if (use(OutOfSight)) return null
   return (
-    <div className="card card--loading" role="status">
+    <div className="card card--loading" role="status" data-loading>
       <span className="spinner" aria-hidden="true" />
       {label}
     </div>

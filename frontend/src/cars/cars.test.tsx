@@ -261,6 +261,9 @@ describe('the car page', () => {
     const declarations = rule.slice(0, rule.indexOf('}'))
     expect(declarations).toContain('min-height: 2.75rem;')
     expect(declarations).toContain('color: var(--accent-text);')
+    // It takes over the padding of its row, so a long one that wraps keeps its room to the lines.
+    expect(declarations).toContain('margin-block: -0.625rem;')
+    expect(declarations).toContain('padding-block: 0.625rem;')
   })
 
   it('warns what goes with a car before deleting it', async () => {

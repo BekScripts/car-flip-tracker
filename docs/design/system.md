@@ -116,7 +116,7 @@ Section headings are short sentences in sentence case ("In progress", "Cost so f
 | Danger, confirming | loss fill, white label | only the button that deletes in a confirmation, so it never looks like Cancel beside it |
 
 - All are at least 44px tall, with the label in 15px, weight 600. An icon goes before the label. The main, secondary and danger kinds are 48px.
-- A link inside a ledger, such as the car's link in Details, is in the accent text color and 44px tall, the height of its row.
+- A link inside a ledger, such as the car's link in Details, is in the accent text color and at least 44px tall, the height of its row. A long one that wraps keeps the room of the row above and below its text, level with its label.
 - **Off or busy.** A button that is off until something is ready, such as "Mark as sold" before the car's loans are checked, is `disabled`. Pressing Enter in a field of its form sends nothing either. A button that is busy, such as "Saving…", is `aria-disabled="true"` instead, never `disabled`: it keeps the focus while it waits and when it fails, and a second press sends nothing. Both are drawn faded.
 - Filters (the stage toggles on Cars) are controls too: 44px tall, with an edge in the border color, the same focus ring, and the accent fill when selected. A hairline is never the only edge of something that can be pressed.
 - Fields are 48px tall with 16px text, the label above and help or error below. An error is in the loss color with the word of the problem, and the field gets a 2px border. Fields keep what was typed when saving fails, as now.
@@ -137,7 +137,11 @@ When the control that has the focus goes away, the browser puts the focus back a
 | Undo or Close in a toast | the title of the screen |
 | A sheet closes otherwise | the control that opened it, by the browser |
 
-While Try again loads, its place says so ("Loading…"), so the focus waits for the answer. Moving the focus when another screen opens is not done yet.
+While Try again loads, its place says so ("Loading…" or "Working it out…", marked `data-loading`), so the focus waits for the answer. Only such a loading status holds it back, not another status such as the answer itself.
+
+A focus that moves never moves the page by itself after a tap or a click: what was tapped stays where it was. Only when the focus shows, as after a key (`:focus-visible`), does the page scroll, as little as it takes to bring it into view (`focusOn` in `focus.ts`).
+
+Moving the focus when another screen opens is not done yet.
 
 ## Status, profit and loss without color
 

@@ -4,13 +4,17 @@ import { useEffect, useRef, useState } from 'react'
 // page, and someone on a keyboard or a screen reader has to find their place again. These give it a
 // place nearby instead. The rules are in docs/design/system.md, under "Focus".
 
-/** Focus an element, also one that Tab does not reach, such as a heading. */
+/**
+ * Focus an element, also one that Tab does not reach, such as a heading. The page only scrolls to
+ * it when the focus shows, as after a key: after a tap or a click it stays where it is.
+ */
 export function focusOn(element: HTMLElement | null | undefined): boolean {
   if (!element?.isConnected) return false
   if (!element.matches('a[href], button, input, select, textarea, [tabindex]')) {
     element.tabIndex = -1
   }
-  element.focus()
+  element.focus({ preventScroll: true })
+  if (element.matches(':focus-visible')) element.scrollIntoView({ block: 'nearest' })
   return document.activeElement === element
 }
 
@@ -62,7 +66,7 @@ export function retryPressed(button: HTMLElement) {
 export function retryShown(button: HTMLElement) {
   if (retry === null || !focusLost()) return
   stopRetry()
-  button.focus()
+  focusOn(button)
 }
 
 /** When it loaded, the focus goes to the heading of the part that loaded. */
@@ -74,11 +78,9 @@ function afterRetry() {
     stopRetry()
     return
   }
-  // "Loading…" and the like: the answer is not there yet.
-  const busy = [...part.querySelectorAll('[role="status"]')].some(
-    (status) => status.textContent !== '',
-  )
-  if (busy) return
+  // "Loading…" and the like, marked data-loading: the answer is not there yet. Another status,
+  // such as the answer itself, does not hold the focus back.
+  if (part.querySelector('[data-loading]') !== null) return
   stopRetry()
   if (!focusOn(heading(part))) focusTitle()
 }
