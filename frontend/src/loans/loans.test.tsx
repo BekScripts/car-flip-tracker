@@ -4,8 +4,16 @@ import type { CarDetail } from '../api/cars.ts'
 import type { LoanCar, LoanDetail, LoanSummary } from '../api/loans.ts'
 import App from '../App.tsx'
 import { addMonths, inOrder, interestPerDayCents } from '../domain/loans.ts'
-import { today } from '../format/date.ts'
-import { jsonResponse, makeCar, makeResults, sentBody, stubApi } from '../testing.ts'
+import { formatDate, today } from '../format/date.ts'
+import {
+  jsonResponse,
+  makeCar,
+  makeResults,
+  makeSaleAt,
+  saleAtRequest,
+  sentBody,
+  stubApi,
+} from '../testing.ts'
 
 afterEach(() => {
   cleanup()
@@ -835,6 +843,14 @@ describe('selling a car with a loan', () => {
       'GET /api/loans': () => jsonResponse(200, listOf(makeLoan())),
       'GET /api/loans/5': () => jsonResponse(200, makeLoan()),
       [`GET ${url(today())}`]: () => jsonResponse(200, payoffsOn(today(), 1011600)),
+      [saleAtRequest(1500000, today())]: () =>
+        jsonResponse(
+          200,
+          makeSaleAt(1500000, [488400, 4830, 488400], {
+            cents: 1011600,
+            figures: [488400, 4830, 488400],
+          }),
+        ),
     } as Record<string, () => Response | Promise<Response>>
   }
 
@@ -860,6 +876,10 @@ describe('selling a car with a loan', () => {
 
     // In the place of the switch, while the check is slow.
     expect(within(sheet).getByText('Checking this car’s loans…')).toBeDefined()
+    // And no figures yet, as it is not known whether a loan is paid off.
+    expect(
+      within(sheet).getByText('The profit and cash left show once this car’s loans are checked.'),
+    ).toBeDefined()
     const button = within(sheet).getByRole('button', { name: 'Mark as sold' })
     expect(button).toHaveProperty('disabled', true)
     // Enter submits the form anyway, and is refused too.
@@ -919,6 +939,8 @@ describe('selling a car with a loan', () => {
     const replies = sellingStubs()
     replies[`GET ${url(today())}`] = () =>
       jsonResponse(200, { date: today(), payoffs: [], total_cents: 0 })
+    replies[saleAtRequest(1500000, today())] = () =>
+      jsonResponse(200, makeSaleAt(1500000, [500000, 5000, 1500000]))
     replies['POST /api/cars/1/sale'] = () => jsonResponse(200, { ...camry, stage: 'sold' })
     const fetchMock = stubApi(replies)
     open('/cars/1')
@@ -933,7 +955,7 @@ describe('selling a car with a loan', () => {
 
     expect(within(sheet).queryByLabelText('Pay off this car’s loan from the sale')).toBeNull()
     expect(within(sheet).queryByText(/Checking this car’s loans/)).toBeNull()
-    expect(within(sheet).queryByText(/Cash left/)).toBeNull()
+    expect(await within(sheet).findByText('Cash left $15,000.00')).toBeDefined()
     fireEvent.click(button)
     await waitFor(() => {
       expect(toast()).toBe('Marked as sold')
@@ -948,6 +970,14 @@ describe('selling a car with a loan', () => {
       new Promise<Response>((resolve) => {
         answer = resolve
       })
+    replies[saleAtRequest(1500000, '2026-12-01')] = () =>
+      jsonResponse(
+        200,
+        makeSaleAt(1500000, [488400, 4830, 488400], {
+          cents: 1006000,
+          figures: [494000, 4911, 494000],
+        }),
+      )
     replies['POST /api/cars/1/sale'] = () => jsonResponse(200, { ...camry, stage: 'sold' })
     const fetchMock = stubApi(replies)
     open('/cars/1')
@@ -983,6 +1013,7 @@ describe('selling a car with a loan', () => {
   it('shows no amount when the payoff cannot be worked out, and can leave the loan open', async () => {
     const replies = sellingStubs()
     replies[`GET ${url('2026-12-01')}`] = () => jsonResponse(500, {})
+    replies[saleAtRequest(1500000, '2026-12-01')] = () => jsonResponse(500, {})
     replies['POST /api/cars/1/sale'] = () => jsonResponse(200, { ...camry, stage: 'sold' })
     const fetchMock = stubApi(replies)
     open('/cars/1')
@@ -1010,6 +1041,14 @@ describe('selling a car with a loan', () => {
     const replies = sellingStubs()
     replies[`GET ${url('2026-12-01')}`] = () =>
       jsonResponse(200, payoffsOn('2026-12-01', 1000000, 50000))
+    replies[saleAtRequest(1500000, '2026-12-01')] = () =>
+      jsonResponse(
+        200,
+        makeSaleAt(1500000, [488400, 4830, 488400], {
+          cents: 1000000,
+          figures: [450000, 4286, 450000],
+        }),
+      )
     replies['POST /api/cars/1/sale'] = () => jsonResponse(200, { ...camry, stage: 'sold' })
     const fetchMock = stubApi(replies)
     open('/cars/1')
@@ -1043,6 +1082,218 @@ describe('selling a car with a loan', () => {
       sale_date: '2026-12-01',
       pay_off_loans: true,
     })
+  })
+
+  const outcome = (sheet: HTMLElement) => sheet.querySelector('.sale-outcome')?.textContent
+  const saleAtRequests = (fetchMock: ReturnType<typeof stubApi>) =>
+    fetchMock.mock.calls.map(([path]) => path).filter((path) => path.includes('/sale-at?'))
+
+  async function openSheet() {
+    open('/cars/1')
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as sold' }))
+    const sheet = screen.getByRole('dialog', { name: 'Mark as sold' })
+    await within(sheet).findByLabelText('Pay off this car’s loan from the sale')
+    return sheet
+  }
+
+  // The table of issue #109: the right figures, as the API works them out.
+  it.each([
+    ['today, with a cost dated today', today(), 377277, 7218, 577277],
+    ['December 1, with a cost on December 10', '2026-12-01', 381567, 7361, 581567],
+    ['December 1, recorded later', '2026-12-01', 391567, 7702, 591567],
+  ])('says the same as the result: %s', async (_, date, profit, basisPoints, cashLeft) => {
+    const replies = sellingStubs()
+    const figures = [profit, basisPoints, cashLeft] as const
+    replies[`GET ${url(date)}`] = () => jsonResponse(200, payoffsOn(date, 308433))
+    // Leaving the loan open, its interest counts up to today.
+    replies[saleAtRequest(900000, today())] = replies[saleAtRequest(900000, date)] = () =>
+      jsonResponse(
+        200,
+        makeSaleAt(900000, [365000, 6822, 565000], { cents: 308433, figures }),
+      )
+    const saleDone = { ...camry, stage: 'sold', sale_price_cents: 900000, sale_date: date }
+    replies['POST /api/cars/1/sale'] = () => jsonResponse(200, saleDone)
+    const fetchMock = stubApi(replies)
+    const sheet = await openSheet()
+    type('Sale price', '9,000', sheet)
+    type('Sale date', date, sheet)
+
+    const money = (cents: number) =>
+      (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
+    const percent = String(basisPoints / 100)
+    await waitFor(() => {
+      expect(outcome(sheet)).toBe(
+        `Profit +${money(profit)}Return ${percent}%Cash left ${money(cashLeft)}`,
+      )
+    })
+
+    replies['GET /api/cars/1'] = () => jsonResponse(200, saleDone)
+    replies['GET /api/cars/1/results'] = () =>
+      jsonResponse(
+        200,
+        makeResults({
+          profit_cents: profit,
+          return_basis_points: basisPoints,
+          cash_left_cents: cashLeft,
+          money_tied_up_cents: null,
+        }),
+      )
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Mark as sold' }))
+    const result = await screen.findByRole('region', { name: 'Result' })
+    await waitFor(() => {
+      expect(result.textContent).toContain(`Profit+${money(profit)}Return ${percent}%`)
+    })
+    expect(result.textContent).toContain(`Cash left${money(cashLeft)}`)
+    expect(sentBody(fetchMock, 'POST /api/cars/1/sale')).toMatchObject({
+      sale_date: date,
+      pay_off_loans: true,
+    })
+  })
+
+  it('shows the figures with the loan left open once the payoff is off', async () => {
+    const replies = sellingStubs()
+    replies[saleAtRequest(1500000, today())] = () =>
+      jsonResponse(
+        200,
+        makeSaleAt(1500000, [-1, 0, 488401], { cents: 1011600, figures: [100, 1, 488400] }),
+      )
+    const fetchMock = stubApi(replies)
+    const sheet = await openSheet()
+    type('Sale price', '15,000', sheet)
+    await waitFor(() => {
+      expect(outcome(sheet)).toBe('Profit +$1.00Return 0.01%Cash left $4,884.00')
+    })
+
+    fireEvent.click(within(sheet).getByLabelText('Pay off this car’s loan from the sale'))
+
+    // One answer holds both, so nothing is worked out again.
+    expect(outcome(sheet)).toBe('Loss −\u2060$0.01Return 0%Cash left $4,884.01')
+    expect(saleAtRequests(fetchMock)).toHaveLength(1)
+  })
+
+  it('asks only once typing stops, and never shows an answer to something older', async () => {
+    const replies = sellingStubs()
+    const answers: Record<string, (response: Response) => void> = {}
+    const slow = (key: string) => () =>
+      new Promise<Response>((resolve) => {
+        answers[key] = resolve
+      })
+    replies[saleAtRequest(1500000, today())] = slow('old')
+    replies[saleAtRequest(1500000, today(), 30000)] = slow('new')
+    const fetchMock = stubApi(replies)
+    const sheet = await openSheet()
+    expect(outcome(sheet)).toBe('')
+    for (const typed of ['1', '15', '150', '1500', '15000']) type('Sale price', typed, sheet)
+    expect(outcome(sheet)).toBe('Working it out…')
+    await waitFor(() => {
+      expect(answers.old).toBeDefined()
+    })
+    expect(saleAtRequests(fetchMock)).toHaveLength(1)
+
+    type('Selling fees', '300', sheet)
+    await waitFor(() => {
+      expect(answers.new).toBeDefined()
+    })
+    const at = (profit: number) =>
+      jsonResponse(
+        200,
+        makeSaleAt(1500000, [profit, 100, 1], { cents: 1011600, figures: [profit, 100, 1] }),
+      )
+    // The new one first, then the old one.
+    answers.new?.(at(458400))
+    await waitFor(() => {
+      expect(outcome(sheet)).toContain('Profit +$4,584.00')
+    })
+    answers.old?.(at(488400))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(outcome(sheet)).toContain('Profit +$4,584.00')
+
+    // An old answer does not come back either for what is typed next.
+    type('Sale price', '16000', sheet)
+    expect(outcome(sheet)).toBe('Working it out…')
+  })
+
+  it('shows no figures when they cannot be worked out, and can still be saved', async () => {
+    const replies = sellingStubs()
+    replies[saleAtRequest(1600000, today())] = () => jsonResponse(500, {})
+    replies['POST /api/cars/1/sale'] = () => jsonResponse(200, { ...camry, stage: 'sold' })
+    const fetchMock = stubApi(replies)
+    const sheet = await openSheet()
+    type('Sale price', '15,000', sheet)
+    await within(sheet).findByText('Cash left $4,884.00')
+
+    type('Sale price', '16,000', sheet)
+
+    await waitFor(() => {
+      expect(outcome(sheet)).toBe(
+        'Could not work out the profit and cash left. They are worked out again when you save.',
+      )
+    })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Mark as sold' }))
+    await waitFor(() => {
+      expect(toast()).toBe('Marked as sold')
+    })
+    expect(sentBody(fetchMock, 'POST /api/cars/1/sale')).toMatchObject({
+      sale_price_cents: 1600000,
+      pay_off_loans: true,
+    })
+  })
+
+  it('can be saved while the figures are still worked out', async () => {
+    const replies = sellingStubs()
+    replies[saleAtRequest(1500000, today())] = () => new Promise<Response>(() => undefined)
+    replies['POST /api/cars/1/sale'] = () => jsonResponse(200, { ...camry, stage: 'sold' })
+    stubApi(replies)
+    const sheet = await openSheet()
+    type('Sale price', '15,000', sheet)
+    expect(outcome(sheet)).toBe('Working it out…')
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Mark as sold' }))
+
+    await waitFor(() => {
+      expect(toast()).toBe('Marked as sold')
+    })
+  })
+
+  it('says when the loan cannot be paid off on the sale date', async () => {
+    const replies = sellingStubs()
+    const later = addMonths(today(), 1)
+    replies[`GET ${url(later)}`] = () => jsonResponse(200, payoffsOn(later, 1012000))
+    replies[saleAtRequest(1500000, later)] = () =>
+      jsonResponse(
+        200,
+        makeSaleAt(1500000, [480000, 4700, 480000], { cents: 1012000, figures: null }),
+      )
+    stubApi(replies)
+    const sheet = await openSheet()
+    type('Sale price', '15,000', sheet)
+    type('Sale date', later, sheet)
+
+    await waitFor(() => {
+      expect(outcome(sheet)).toBe(
+        `This car’s loan cannot be paid off on ${formatDate(later)}. Change the sale date, or ` +
+          'leave the payoff off.',
+      )
+    })
+    fireEvent.click(within(sheet).getByLabelText('Pay off this car’s loan from the sale'))
+    expect(outcome(sheet)).toBe('Profit +$4,800.00Return 47%Cash left $4,800.00')
+  })
+
+  it('shows no figures for what cannot be read or is not there', async () => {
+    const fetchMock = stubApi(sellingStubs())
+    const sheet = await openSheet()
+    type('Sale price', '15,000', sheet)
+    await within(sheet).findByText('Cash left $4,884.00')
+
+    // Not the figures without fees.
+    type('Selling fees', '3oo', sheet)
+    expect(outcome(sheet)).toMatch(/^The selling fees cannot be read/)
+    type('Selling fees', '', sheet)
+    type('Sale date', '', sheet)
+    expect(outcome(sheet)).toBe('Fill in the sale date to see the profit and cash left.')
+    type('Sale price', '', sheet)
+    expect(outcome(sheet)).toBe('')
+    expect(saleAtRequests(fetchMock)).toHaveLength(1)
   })
 
   const sold = makeCar({

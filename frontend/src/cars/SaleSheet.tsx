@@ -3,7 +3,16 @@ import type { CarDetail } from '../api/cars.ts'
 import { useLoad, save } from '../api/data.ts'
 import { fetchExpenses } from '../api/expenses.ts'
 import { fetchResults } from '../api/results.ts'
-import { fetchPayoffs, recordSale, updateSale, type PayoffList } from '../api/sales.ts'
+import {
+  fetchPayoffs,
+  fetchSaleAt,
+  recordSale,
+  updateSale,
+  type PayoffList,
+  type PlannedSale,
+  type SaleFigures,
+} from '../api/sales.ts'
+import { Day } from '../components/Details.tsx'
 import { CheckboxField, DateField, MoneyField, TextField } from '../components/fields.tsx'
 import { Form, SubmitButton } from '../components/Form.tsx'
 import { Profit } from '../components/Profit.tsx'
@@ -15,8 +24,12 @@ import { returnBasisPoints } from '../domain/results.ts'
 import { formatDate, today } from '../format/date.ts'
 import { formatMoney } from '../format/money.ts'
 import { formatPercent } from '../format/percent.ts'
+import { useDebounced } from '../useDebounced.ts'
 
-/** Sell a car, or edit the sale of a sold one. Shows the profit as the price is typed. */
+// Long enough to skip the keys in between, short enough to feel live.
+const FIGURES_DELAY_MS = 250
+
+/** Sell a car, or edit the sale of a sold one. Shows the profit for the price typed. */
 export function SaleSheet({ car, onClose }: { car: CarDetail; onClose: () => void }) {
   const showToast = useToast()
   const editing = car.stage === 'sold'
@@ -24,8 +37,13 @@ export function SaleSheet({ car, onClose }: { car: CarDetail; onClose: () => voi
   const [date, setDate] = useState<string | null>(car.sale_date ?? today())
   const [buyer, setBuyer] = useState(car.buyer_name ?? '')
   const [fees, setFees] = useState<number | null>(null)
+  const [feesProblem, setFeesProblem] = useState('')
   const [payOff, setPayOff] = useState(true)
-  const results = useLoad(`results ${String(car.id)}`, (signal) => fetchResults(car.id, signal))
+  // Only for editing: the figures of a new sale come from the API.
+  const results = useLoad(
+    editing ? `results ${String(car.id)}` : 'no results',
+    (signal) => (editing ? fetchResults(car.id, signal) : Promise.resolve(null)),
+  )
   // Whether the car owes on a loan, so the sale can pay it off. A sold car's sale is only edited.
   const now = today()
   const owed = useLoad(
@@ -36,6 +54,7 @@ export function SaleSheet({ car, onClose }: { car: CarDetail; onClose: () => voi
   // is done, or a car with a loan could be sold without the owner seeing the switch.
   const owesOnLoan = (owed.data?.payoffs.length ?? 0) > 0
   const loansChecked = editing || owed.data !== undefined
+  const payOffLoans = owesOnLoan && payOff
   const checkFailed =
     owed.error === null
       ? null
@@ -61,7 +80,7 @@ export function SaleSheet({ car, onClose }: { car: CarDetail; onClose: () => voi
       recordSale(car.id, {
         ...sale,
         selling_fees_cents: fees,
-        pay_off_loans: owesOnLoan && payOff,
+        pay_off_loans: payOffLoans,
       }),
     )
     onClose()
@@ -80,9 +99,16 @@ export function SaleSheet({ car, onClose }: { car: CarDetail; onClose: () => voi
           required
         />
         {results.data && price !== null && (
-          <Estimate
+          <Estimate priceCents={price} costCents={results.data.total_cost_cents} />
+        )}
+        {!editing && (
+          <SaleOutcome
+            carId={car.id}
             priceCents={price}
-            costCents={results.data.total_cost_cents + (editing ? 0 : (fees ?? 0))}
+            date={date}
+            feesCents={feesProblem === '' ? (fees ?? 0) : null}
+            // Undefined until the car's loans are checked, as the switch is not there yet.
+            payOffLoans={loansChecked ? payOffLoans : undefined}
           />
         )}
         <DateField label="Sale date" name="sale_date" value={date} onChange={setDate} required />
@@ -93,7 +119,16 @@ export function SaleSheet({ car, onClose }: { car: CarDetail; onClose: () => voi
           value={buyer}
           onChange={setBuyer}
         />
-        {!editing && <SellingFeesField carId={car.id} value={fees} onChange={setFees} />}
+        {!editing && (
+          <SellingFeesField
+            carId={car.id}
+            value={fees}
+            onChange={(value, problem) => {
+              setFees(value)
+              setFeesProblem(problem)
+            }}
+          />
+        )}
         {!loansChecked &&
           (checkFailed === null ? (
             <p className="loan-note" role="status" data-loading>
@@ -107,14 +142,7 @@ export function SaleSheet({ car, onClose }: { car: CarDetail; onClose: () => voi
             />
           ))}
         {owesOnLoan && (
-          <LoanPayoff
-            carId={car.id}
-            date={date}
-            priceCents={price}
-            feesCents={fees ?? 0}
-            payOff={payOff}
-            onPayOffChange={setPayOff}
-          />
+          <LoanPayoff carId={car.id} date={date} payOff={payOff} onPayOffChange={setPayOff} />
         )}
         <SubmitButton disabled={!loansChecked}>{editing ? 'Save' : 'Mark as sold'}</SubmitButton>
       </Form>
@@ -130,7 +158,7 @@ function SellingFeesField({
 }: {
   carId: number
   value: number | null
-  onChange: (value: number | null) => void
+  onChange: (value: number | null, problem: string) => void
 }) {
   // The same key as the Costs section, so both show the same expenses.
   const expenses = useLoad(`expenses of car ${String(carId)}`, (signal) =>
@@ -155,21 +183,94 @@ function SellingFeesField({
 }
 
 /**
- * Pay off the car's loans from the sale, on by default, and the cash that leaves. Only for a car
- * that owes on a loan. The payoff is only ever shown for the date on screen.
+ * What the result will say once the sale is recorded, worked out by the API. Only ever the answer
+ * for the price, date, fees and payoff on screen: while it is worked out, or when that fails, there
+ * are no figures. The place keeps its height, so the fields under it do not jump.
+ */
+function SaleOutcome({
+  carId,
+  priceCents,
+  date,
+  feesCents,
+  payOffLoans,
+}: {
+  carId: number
+  priceCents: number | null
+  date: string | null
+  /** Null while what is typed cannot be read. */
+  feesCents: number | null
+  payOffLoans: boolean | undefined
+}) {
+  // What is on screen, or null when it cannot be worked out.
+  const onScreen =
+    priceCents === null || date === null || feesCents === null
+      ? null
+      : JSON.stringify({ price_cents: priceCents, date, selling_fees_cents: feesCents })
+  const asked = useDebounced(onScreen, FIGURES_DELAY_MS)
+  const answer = useLoad(`sale of car ${String(carId)} at ${String(asked)}`, (signal) =>
+    asked === null
+      ? Promise.resolve(null)
+      : fetchSaleAt(carId, JSON.parse(asked) as PlannedSale, signal),
+  )
+  let content
+  if (priceCents === null) {
+    content = null
+  } else if (date === null) {
+    content = 'Fill in the sale date to see the profit and cash left.'
+  } else if (feesCents === null) {
+    content = 'The selling fees cannot be read. Fix them to see the profit and cash left.'
+  } else if (payOffLoans === undefined) {
+    content = 'The profit and cash left show once this car’s loans are checked.'
+  } else if (asked === onScreen && answer.error !== null) {
+    content = 'Could not work out the profit and cash left. They are worked out again when you save.'
+  } else if (asked !== onScreen || !answer.data || answer.loading) {
+    content = 'Working it out…'
+  } else if (!payOffLoans || answer.data.loan_payoff_cents === 0) {
+    content = <Figures figures={answer.data} />
+  } else if (answer.data.with_payoff === null) {
+    content = (
+      <>
+        This car’s loan cannot be paid off on <Day>{formatDate(date)}</Day>. Change the sale date, or
+        leave the payoff off.
+      </>
+    )
+  } else {
+    content = <Figures figures={answer.data.with_payoff} />
+  }
+  return (
+    <p className="sale-outcome" aria-live="polite">
+      {content}
+    </p>
+  )
+}
+
+function Figures({ figures }: { figures: SaleFigures }) {
+  const { profit_cents: profit, return_basis_points: percent, cash_left_cents: cash } = figures
+  return (
+    <>
+      <span className="sale-outcome__figure">
+        <Profit cents={profit} word />
+      </span>
+      {percent !== null && (
+        <span className="sale-outcome__return">Return {formatPercent(percent)}</span>
+      )}
+      <span className="sale-outcome__figure">Cash left {formatMoney(cash)}</span>
+    </>
+  )
+}
+
+/**
+ * Pay off the car's loans from the sale, on by default. Only for a car that owes on a loan. The
+ * payoff is only ever shown for the date on screen.
  */
 function LoanPayoff({
   carId,
   date,
-  priceCents,
-  feesCents,
   payOff,
   onPayOffChange,
 }: {
   carId: number
   date: string | null
-  priceCents: number | null
-  feesCents: number
   payOff: boolean
   onPayOffChange: (payOff: boolean) => void
 }) {
@@ -183,9 +284,7 @@ function LoanPayoff({
         onChange={onPayOffChange}
       />
       {payOff ? (
-        date !== null && (
-          <PayoffOn carId={carId} date={date} priceCents={priceCents} feesCents={feesCents} />
-        )
+        date !== null && <PayoffOn carId={carId} date={date} />
       ) : (
         <p className="sale-estimate__cost">
           The loan stays open and keeps gathering interest until it is paid off.
@@ -195,17 +294,7 @@ function LoanPayoff({
   )
 }
 
-function PayoffOn({
-  carId,
-  date,
-  priceCents,
-  feesCents,
-}: {
-  carId: number
-  date: string
-  priceCents: number | null
-  feesCents: number
-}) {
+function PayoffOn({ carId, date }: { carId: number; date: string }) {
   const payoffs = useLoad(`payoffs of car ${String(carId)} on ${date}`, (signal) =>
     fetchPayoffs(carId, date, signal),
   )
@@ -227,11 +316,6 @@ function PayoffOn({
   return (
     <>
       <p className="sale-estimate" aria-live="polite">
-        {ready && priceCents !== null && (
-          <span className="sale-estimate__cash">
-            Cash left {formatMoney(priceCents - feesCents - list.total_cents)}
-          </span>
-        )}
         <span className="sale-estimate__cost">{text}</span>
       </p>
       {warning !== null && (
@@ -243,7 +327,10 @@ function PayoffOn({
   )
 }
 
-/** The profit and return at the typed price. The API works out the final figures on saving. */
+/**
+ * The profit and return of a sale being edited, at the typed price. The API works out the final
+ * figures on saving.
+ */
 function Estimate({ priceCents, costCents }: { priceCents: number; costCents: number }) {
   const profit = priceCents - costCents
   const percent = returnBasisPoints(profit, costCents)

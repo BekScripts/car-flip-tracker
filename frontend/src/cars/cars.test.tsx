@@ -6,7 +6,15 @@ import App from '../App.tsx'
 import indexCss from '../index.css?raw'
 import carsCss from './cars.css?raw'
 import { today } from '../format/date.ts'
-import { jsonResponse, makeCar, makeResults, sentBody, stubApi } from '../testing.ts'
+import {
+  jsonResponse,
+  makeCar,
+  makeResults,
+  makeSaleAt,
+  saleAtRequest,
+  sentBody,
+  stubApi,
+} from '../testing.ts'
 
 afterEach(() => {
   cleanup()
@@ -442,8 +450,9 @@ describe('selling a car', () => {
   })
   const results = () => screen.getByRole('region', { name: /^(Result|Cost so far)$/ })
   const estimate = (sheet: HTMLElement) => sheet.querySelector('.sale-estimate')?.textContent
+  const outcome = (sheet: HTMLElement) => sheet.querySelector('.sale-outcome')?.textContent
 
-  it('records a profit, updating it as the price and fees are typed', async () => {
+  it('records a profit, worked out by the API for the price and fees typed', async () => {
     const replies = {
       'GET /api/auth/me': loggedIn,
       'GET /api/cars/1': () => jsonResponse(200, listed),
@@ -452,6 +461,11 @@ describe('selling a car', () => {
       // No loan on the car.
       [`GET /api/cars/1/payoffs?date=${today()}`]: () =>
         jsonResponse(200, { date: today(), payoffs: [], total_cents: 0 }),
+      // $50.00 of a cost dated today comes off the cash left.
+      [saleAtRequest(1150000, today())]: () =>
+        jsonResponse(200, makeSaleAt(1150000, [150000, 1500, 1145000])),
+      [saleAtRequest(1150000, today(), 30000)]: () =>
+        jsonResponse(200, makeSaleAt(1150000, [120000, 1165, 1115000])),
       'POST /api/cars/1/sale': () => jsonResponse(200, sold),
     }
     const fetchMock = stubApi(replies)
@@ -462,10 +476,14 @@ describe('selling a car', () => {
     expect(within(sheet).getByText(/Leave out sales tax and tag or title money/)).toBeDefined()
     type('Sale price', '11,500')
     await waitFor(() => {
-      expect(estimate(sheet)).toBe('Profit +$1,500.00, return 15%on a total cost of $10,000.00')
+      expect(outcome(sheet)).toBe('Profit +$1,500.00Return 15%Cash left $11,450.00')
     })
     type('Selling fees', '300')
-    expect(estimate(sheet)).toBe('Profit +$1,200.00, return 11.65%on a total cost of $10,300.00')
+    // Not the old figures while the new ones are worked out.
+    expect(outcome(sheet)).toBe('Working it out…')
+    await waitFor(() => {
+      expect(outcome(sheet)).toBe('Profit +$1,200.00Return 11.65%Cash left $11,150.00')
+    })
     type('Buyer', 'Sam Rivera')
 
     replies['GET /api/cars/1'] = () => jsonResponse(200, sold)

@@ -158,6 +158,12 @@ with this file, stop and ask. If a rule changes, change this file in the same PR
   what pays off the car's loans today, and the profit, return and cash left when the sale pays them
   off. Nothing is saved. Like cash left itself, it counts expenses dated on or after today as paid
   out of the sale.
+- The form that records a sale asks the same for its own **date and selling fees**. The answer is
+  what the results say right after recording that sale: costs dated on or after the sale date come
+  off the cash left, a loan left open counts interest up to today, and one paid off with the sale
+  only up to the sale date. A date the sale refuses is refused here too. There are no figures with
+  the payoff for a date after today or before the start of a loan still owed, because the sale
+  cannot pay off a loan then. Offers always show a sale today without selling fees.
 - With a loan shared by several cars, the two can be a cent apart for each such loan: the results
   round what the cars still owe together, so that they add up to the loan, while a payoff is a real
   payment of the car's own share, rounded on its own. Both are shown as they are.
