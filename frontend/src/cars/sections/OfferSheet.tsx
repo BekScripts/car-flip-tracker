@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { describeError } from '../../api/client.ts'
-import { save } from '../../api/data.ts'
+import { save, type Loaded } from '../../api/data.ts'
 import {
   createOffer,
   deleteOffer,
@@ -8,13 +8,15 @@ import {
   updateOffer,
   type Offer,
   type OfferInput,
+  type OfferList,
 } from '../../api/offers.ts'
 import { Button } from '../../components/Button.tsx'
 import { ConfirmDialog } from '../../components/ConfirmDialog.tsx'
 import { DateField, MoneyField, TextAreaField, TextField } from '../../components/fields.tsx'
 import { Form, SubmitButton } from '../../components/Form.tsx'
+import { useOwnClose } from '../../components/own-sheet.ts'
 import { Sheet } from '../../components/Sheet.tsx'
-import { ErrorState } from '../../components/States.tsx'
+import { ErrorState, SheetForm } from '../../components/States.tsx'
 import { useToast } from '../../components/toast.ts'
 import { today } from '../../format/date.ts'
 import { formatMoney } from '../../format/money.ts'
@@ -34,7 +36,7 @@ const draftOf = (offer: Offer | null): Draft => ({
   note: offer?.note ?? '',
 })
 
-interface OfferSheetProps {
+interface OfferFormProps {
   carId: number
   /** Null to add one. */
   offer: Offer | null
@@ -47,16 +49,34 @@ interface OfferSheetProps {
   onDeleted: () => void
 }
 
+interface OfferSheetProps extends Omit<OfferFormProps, 'offer'> {
+  /** The offer to change, and the list it is in. Null to add one. */
+  edit: { id: number; offers: Loaded<OfferList> } | null
+}
+
 /** Add an offer, or change or delete one. No message names the buyer. */
-export function OfferSheet({
-  carId,
-  offer,
-  sold,
-  onSending,
-  onClose,
-  onDeleted,
-}: OfferSheetProps) {
+export function OfferSheet({ edit, ...rest }: OfferSheetProps) {
+  return (
+    <Sheet title={edit === null ? 'Add offer' : 'Edit offer'} onClose={rest.onClose}>
+      {edit === null ? (
+        <OfferForm offer={null} {...rest} />
+      ) : (
+        <SheetForm
+          result={edit.offers}
+          find={({ offers }) => offers.find(({ id }) => id === edit.id)}
+          gone="This offer is not there any more."
+        >
+          {(offer) => <OfferForm offer={offer} {...rest} />}
+        </SheetForm>
+      )}
+    </Sheet>
+  )
+}
+
+function OfferForm({ carId, offer, sold, onSending, onClose, onDeleted }: OfferFormProps) {
   const showToast = useToast()
+  const close = useOwnClose(onClose)
+  const deleted = useOwnClose(onDeleted)
   const [draft, setDraft] = useState(() => draftOf(offer))
   const set = <K extends keyof Draft>(field: K) => (value: Draft[K]) => {
     setDraft((previous) => ({ ...previous, [field]: value }))
@@ -67,13 +87,13 @@ export function OfferSheet({
     const saved = await save(() =>
       offer === null ? createOffer(carId, draft) : updateOffer(offer.id, draft),
     )
-    onClose()
+    close()
     const amount = formatMoney(saved.amount_cents)
     showToast(offer === null ? `Added the offer of ${amount}` : `Saved the offer of ${amount}`)
   }
 
   return (
-    <Sheet title={offer === null ? 'Add offer' : 'Edit offer'} onClose={onClose}>
+    <>
       <Form onSubmit={submit}>
         <MoneyField
           label="Offer"
@@ -112,16 +132,16 @@ export function OfferSheet({
       </Form>
       {offer !== null &&
         (sold ? (
-          <DeleteForGood offer={offer} onSending={onSending} onDeleted={onDeleted} />
+          <DeleteForGood offer={offer} onSending={onSending} onDeleted={deleted} />
         ) : (
           <DeleteWithUndo
             carId={carId}
             offer={offer}
             onSending={onSending}
-            onDeleted={onDeleted}
+            onDeleted={deleted}
           />
         ))}
-    </Sheet>
+    </>
   )
 }
 

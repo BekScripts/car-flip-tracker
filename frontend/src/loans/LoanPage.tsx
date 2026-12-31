@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLocation } from 'wouter'
-import { save, useLoad } from '../api/data.ts'
+import { save, useLoad, type Loaded } from '../api/data.ts'
 import { deleteLoan, fetchLoan, type LoanDetail, type Payment } from '../api/loans.ts'
 import { Button, ButtonLink } from '../components/Button.tsx'
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
@@ -38,7 +38,7 @@ export default function LoanPage({ params }: { params: Record<string, string | u
           )
         }
       />
-      <LoadedState result={loan}>{(data) => <Loan loan={data} />}</LoadedState>
+      <LoadedState result={loan}>{(data) => <Loan loan={data} loaded={loan} />}</LoadedState>
     </div>
   )
 }
@@ -48,9 +48,9 @@ export default function LoanPage({ params }: { params: Record<string, string | u
  * Delete loan. From 900px those last two are the right column, by CSS only, so turning a phone keeps
  * an open sheet, what was typed and the focus.
  */
-function Loan({ loan }: { loan: LoanDetail }) {
-  // The payment being edited, or 'new'.
-  const [open, setOpen] = useState<Payment | 'new' | null>(null)
+function Loan({ loan, loaded }: { loan: LoanDetail; loaded: Loaded<LoanDetail> }) {
+  // The id of the payment being edited, or 'new'.
+  const [open, setOpen] = useState<number | 'new' | null>(null)
   const close = () => {
     setOpen(null)
   }
@@ -153,7 +153,7 @@ function Loan({ loan }: { loan: LoanDetail }) {
                   loan={loan}
                   payment={payment}
                   onClick={() => {
-                    setOpen(payment)
+                    setOpen(payment.id)
                   }}
                 />
               ))}
@@ -163,10 +163,10 @@ function Loan({ loan }: { loan: LoanDetail }) {
         <p className="loan-note">{ESTIMATES_NOTE}</p>
         <DeleteLoan loan={loan} />
       </div>
-      {open && (
+      {open !== null && (
         <PaymentSheet
-          loan={loan}
-          payment={open === 'new' ? undefined : open}
+          loan={loaded}
+          paymentId={open === 'new' ? undefined : open}
           onClose={close}
           onDeleted={() => {
             close()

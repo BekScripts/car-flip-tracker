@@ -3,7 +3,7 @@ import { fetchBidDefaults, saveBidDefaults, type BidDefaults } from '../api/bids
 import { save, useLoad } from '../api/data.ts'
 import { Form, SubmitButton } from '../components/Form.tsx'
 import { List, ListRow } from '../components/List.tsx'
-import { LoadedState } from '../components/States.tsx'
+import { LoadedForm } from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
 import { FeeAndTargetFields } from './BidCalculator.tsx'
 import { defaultsOf, draftOf } from './draft.ts'
@@ -21,7 +21,7 @@ export function BidDefaultsSection() {
       <p className="account">
         New estimates start from these. Estimates already saved for a car keep their own.
       </p>
-      <LoadedState result={defaults}>{(data) => <DefaultsForm defaults={data} />}</LoadedState>
+      <LoadedForm result={defaults}>{(start) => <DefaultsForm defaults={start} />}</LoadedForm>
     </section>
   )
 }

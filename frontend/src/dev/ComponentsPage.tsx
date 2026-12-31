@@ -25,7 +25,13 @@ import { Profit } from '../components/Profit.tsx'
 import { Sheet } from '../components/Sheet.tsx'
 import { StageBadge } from '../components/StageBadge.tsx'
 import { Figure, Stat, StatGroup } from '../components/Stat.tsx'
-import { EmptyState, ErrorState, LoadedState, LoadingState } from '../components/States.tsx'
+import {
+  EmptyState,
+  ErrorState,
+  LoadedState,
+  LoadingState,
+  SheetWaiting,
+} from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
 import { ZeroBars } from '../components/ZeroBars.tsx'
 import { STAGES, type Stage } from '../domain/stages.ts'
@@ -288,6 +294,7 @@ const staleResult: Loaded<string> = {
   data: 'Data that loaded before stays when loading it again fails.',
   error: 'The server did not respond in time.',
   loading: false,
+  asOf: 0,
   reload: () => undefined,
 }
 
@@ -312,7 +319,7 @@ function Example({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Overlays() {
-  const [open, setOpen] = useState<'sheet' | 'confirm' | null>(null)
+  const [open, setOpen] = useState<'sheet' | 'waiting' | 'confirm' | null>(null)
   const showToast = useToast()
   const close = () => {
     setOpen(null)
@@ -368,6 +375,21 @@ function Overlays() {
       >
         Show toast that stays
       </Button>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setOpen('waiting')
+        }}
+      >
+        Open sheet that waits
+      </Button>
+      {open === 'waiting' && (
+        <Sheet title="Edit expense" onClose={close}>
+          <SheetWaiting
+            result={{ data: undefined, error: null, loading: true, asOf: 0, reload: close }}
+          />
+        </Sheet>
+      )}
       {open === 'sheet' && (
         <Sheet title="Add expense" onClose={close}>
           <ExampleForm />

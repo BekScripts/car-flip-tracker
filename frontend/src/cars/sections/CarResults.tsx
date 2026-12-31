@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { CarDetail } from '../../api/cars.ts'
-import { save, useLoad } from '../../api/data.ts'
+import { save, useLoad, type Loaded } from '../../api/data.ts'
 import { fetchCarLoans } from '../../api/loans.ts'
 import { fetchResults, type Results } from '../../api/results.ts'
 import { undoSale } from '../../api/sales.ts'
@@ -18,12 +18,12 @@ import { formatPercent } from '../../format/percent.ts'
 import { SaleSheet } from '../SaleSheet.tsx'
 
 /** What a sold car earned, or what an unsold one has cost so far. Only for bought cars. */
-export function CarResults({ car }: { car: CarDetail }) {
+export function CarResults({ car, loaded }: { car: CarDetail; loaded: Loaded<CarDetail> }) {
   if (!PURCHASED_STAGES.includes(car.stage)) return null
-  return <LoadedResults car={car} />
+  return <LoadedResults car={car} loaded={loaded} />
 }
 
-function LoadedResults({ car }: { car: CarDetail }) {
+function LoadedResults({ car, loaded }: { car: CarDetail; loaded: Loaded<CarDetail> }) {
   const results = useLoad(`results ${String(car.id)}`, (signal) => fetchResults(car.id, signal))
   const sold = car.stage === 'sold'
   return (
@@ -48,7 +48,7 @@ function LoadedResults({ car }: { car: CarDetail }) {
           )
         }
       </LoadedState>
-      {sold && <SaleActions car={car} />}
+      {sold && <SaleActions car={car} loaded={loaded} />}
     </section>
   )
 }
@@ -111,7 +111,7 @@ function SaleResult({
 }
 
 /** Edit the sale, or undo it to move the car back to listed. */
-function SaleActions({ car }: { car: CarDetail }) {
+function SaleActions({ car, loaded }: { car: CarDetail; loaded: Loaded<CarDetail> }) {
   const showToast = useToast()
   const [open, setOpen] = useState<'edit' | 'undo' | null>(null)
   const close = () => {
@@ -137,7 +137,7 @@ function SaleActions({ car }: { car: CarDetail }) {
       >
         Undo sale
       </Button>
-      {open === 'edit' && <SaleSheet car={car} onClose={close} />}
+      {open === 'edit' && <SaleSheet loaded={loaded} onClose={close} />}
       {open === 'undo' && (
         <ConfirmDialog
           title="Undo this sale?"

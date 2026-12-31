@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { describeError } from '../api/client.ts'
-import { save, useLoad } from '../api/data.ts'
+import { save, useLoad, type Loaded } from '../api/data.ts'
 import {
   createExpense,
   deleteExpense,
@@ -9,12 +9,14 @@ import {
   updateExpense,
   type Expense,
   type ExpenseInput,
+  type ExpenseList,
 } from '../api/expenses.ts'
 import { Button } from '../components/Button.tsx'
 import { CheckboxField, DateField, MoneyField, SelectField, TextField } from '../components/fields.tsx'
 import { Form, SubmitButton } from '../components/Form.tsx'
+import { useOwnClose } from '../components/own-sheet.ts'
 import { Sheet } from '../components/Sheet.tsx'
-import { ErrorState } from '../components/States.tsx'
+import { ErrorState, SheetForm } from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from '../domain/expenses.ts'
 import { today } from '../format/date.ts'
@@ -53,16 +55,44 @@ function describe({ amount_cents: cents, category, is_refund: refund }: Draft): 
 
 interface ExpenseSheetProps {
   carId: number
-  /** The expense to edit. Without it, the sheet adds one. */
-  expense?: Expense
+  /** The expense to edit, and the list it is in. Without it, the sheet adds one. */
+  edit?: { id: number; expenses: Loaded<ExpenseList> }
   onClose: () => void
   /** Closes the sheet once the expense is deleted. Its row goes, so the focus needs a new place. */
   onDeleted: () => void
 }
 
 /** Add an expense or refund, or edit or delete one. */
-export function ExpenseSheet({ carId, expense, onClose, onDeleted }: ExpenseSheetProps) {
+export function ExpenseSheet({ carId, edit, onClose, onDeleted }: ExpenseSheetProps) {
+  return (
+    <Sheet title={edit ? 'Edit expense' : 'Add expense'} onClose={onClose}>
+      {edit ? (
+        <SheetForm
+          result={edit.expenses}
+          find={({ expenses }) => expenses.find(({ id }) => id === edit.id)}
+          gone="This expense is not there any more."
+        >
+          {(expense) => (
+            <Expenses carId={carId} expense={expense} onClose={onClose} onDeleted={onDeleted} />
+          )}
+        </SheetForm>
+      ) : (
+        <Expenses carId={carId} onClose={onClose} onDeleted={onDeleted} />
+      )}
+    </Sheet>
+  )
+}
+
+/** The form for one expense, or for one after the other while adding. */
+function Expenses({
+  carId,
+  expense,
+  onClose,
+  onDeleted,
+}: Omit<ExpenseSheetProps, 'edit'> & { expense?: Expense }) {
   const showToast = useToast()
+  const close = useOwnClose(onClose)
+  const deleted = useOwnClose(onDeleted)
   // "Save and add another" starts a new form, which keeps the date and vendor.
   const [round, setRound] = useState({
     number: 0,
@@ -73,13 +103,13 @@ export function ExpenseSheet({ carId, expense, onClose, onDeleted }: ExpenseShee
   async function submit(draft: Draft, another: boolean) {
     if (expense) {
       await save(() => updateExpense(expense.id, draft))
-      onClose()
+      close()
       showToast('Saved the expense')
       return
     }
     await save(() => createExpense(carId, draft))
     if (!another) {
-      onClose()
+      close()
       showToast(`Added ${describe(draft)}`)
       return
     }
@@ -91,7 +121,7 @@ export function ExpenseSheet({ carId, expense, onClose, onDeleted }: ExpenseShee
   }
 
   return (
-    <Sheet title={expense ? 'Edit expense' : 'Add expense'} onClose={onClose}>
+    <>
       {/* Read out after each "Save and add another", since the sheet covers the toast. */}
       <p className="expense-added" role="status">
         {round.added}
@@ -102,8 +132,8 @@ export function ExpenseSheet({ carId, expense, onClose, onDeleted }: ExpenseShee
         adding={!expense}
         onSubmit={submit}
       />
-      {expense && <DeleteExpense carId={carId} expense={expense} onDeleted={onDeleted} />}
-    </Sheet>
+      {expense && <DeleteExpense carId={carId} expense={expense} onDeleted={deleted} />}
+    </>
   )
 }
 

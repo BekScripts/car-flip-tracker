@@ -220,8 +220,13 @@ function NeedsAttention({
   }
 
   const list = answer ?? alerts.data
+  // Once the list is there without them, because they failed, it stays while they load again.
+  const [unnamed, setUnnamed] = useState(false)
+  const without = alerts.error === null && (unnamed || (!alerts.loading && loans.error !== null))
+  if (unnamed !== without) setUnnamed(without)
   // An overdue loan is shown with its cars from the start, so that it does not grow under a finger.
   const naming =
+    !unnamed &&
     loans.loading &&
     loans.data === undefined &&
     list?.alerts.some((alert) => alert.kind === 'loan_overdue')

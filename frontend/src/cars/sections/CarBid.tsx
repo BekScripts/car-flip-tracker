@@ -6,7 +6,7 @@ import { save, useLoad } from '../../api/data.ts'
 import { BidCalculator } from '../../bids/BidCalculator.tsx'
 import { draftOf, estimatesOf } from '../../bids/draft.ts'
 import { Button } from '../../components/Button.tsx'
-import { LoadedState } from '../../components/States.tsx'
+import { LoadedForm } from '../../components/States.tsx'
 import { useToast } from '../../components/toast.ts'
 import { formatDollars } from '../../format/money.ts'
 
@@ -23,17 +23,31 @@ function BidSection({ car }: { car: CarDetail }) {
   return (
     <section className="section" aria-labelledby="bid-title">
       <h2 id="bid-title">Bid</h2>
-      <LoadedState result={estimates}>
-        {(saved) => <CarBidCalculator car={car} saved={saved} />}
-      </LoadedState>
+      <LoadedForm result={estimates}>
+        {(start) => (
+          <CarBidCalculator
+            car={car}
+            start={start}
+            everSaved={(estimates.data ?? start).saved}
+          />
+        )}
+      </LoadedForm>
     </section>
   )
 }
 
 /** Changes show at once, and are kept only when saved. Unreadable amounts are never saved. */
-function CarBidCalculator({ car, saved }: { car: CarDetail; saved: SavedEstimates }) {
+function CarBidCalculator({
+  car,
+  start,
+  everSaved,
+}: {
+  car: CarDetail
+  start: SavedEstimates
+  everSaved: boolean
+}) {
   const showToast = useToast()
-  const [draft, setDraft] = useState(() => draftOf(saved))
+  const [draft, setDraft] = useState(() => draftOf(start))
   const [busy, setBusy] = useState(false)
   // Set at once, so a second press in the same moment sends nothing either.
   const sending = useRef(false)
@@ -60,7 +74,7 @@ function CarBidCalculator({ car, saved }: { car: CarDetail; saved: SavedEstimate
         const max = figures.maxBid?.max_bid_cents ?? null
         return (
           <>
-            {!saved.saved && (
+            {!everSaved && (
               <p className="note">Started from your default fees and target. Not saved yet.</p>
             )}
             {figures.unreadable && (

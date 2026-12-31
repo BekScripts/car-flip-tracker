@@ -1,5 +1,5 @@
 import { use, useLayoutEffect, useRef, type ReactNode } from 'react'
-import type { Loaded } from '../api/data.ts'
+import { useFormStart, type Loaded } from '../api/data.ts'
 import { Button } from './Button.tsx'
 import { retryPressed, retryShown } from './focus.ts'
 import { Icon } from './Icon.tsx'
@@ -65,7 +65,13 @@ export function ErrorState({
 function RetryButton({ onRetry }: { onRetry: () => void }) {
   const ref = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => {
-    if (ref.current) retryShown(ref.current)
+    const button = ref.current
+    if (button === null) return
+    retryShown(button)
+    // It also goes when everything loads again without a press, such as when the app comes back.
+    return () => {
+      if (document.activeElement === button) retryPressed(button)
+    }
   }, [])
   return (
     <Button
@@ -85,16 +91,75 @@ function RetryButton({ onRetry }: { onRetry: () => void }) {
 /** Shows the right state for a useLoad result, and the children once there is data. */
 export function LoadedState<T>({
   result,
+  loadingLabel,
   children,
 }: {
   result: Loaded<T>
+  loadingLabel?: string
   children: (data: T) => ReactNode
 }) {
   const { data, error, reload } = result
   return (
     <>
       {error !== null && <ErrorState title="Could not load" message={error} onRetry={reload} />}
-      {data !== undefined ? children(data) : error === null && <LoadingState />}
+      {data !== undefined ? children(data) : error === null && <LoadingState label={loadingLabel} />}
     </>
   )
+}
+
+const WAITING = 'Loading the latest values…'
+
+/**
+ * LoadedState for a form on the page. The children get what the form starts from, once that is up
+ * to date, and the same from then on. When loading again fails, the form stays under the error.
+ * Give it a key when it can be about something else.
+ */
+export function LoadedForm<T>({
+  result,
+  children,
+}: {
+  result: Loaded<T>
+  children: (start: T) => ReactNode
+}) {
+  const start = useFormStart(result)
+  // Not of the first answer, when there is nothing older to speak of.
+  const label = result.data === undefined ? undefined : WAITING
+  return (
+    <LoadedState result={{ ...result, data: start }} loadingLabel={label}>
+      {children}
+    </LoadedState>
+  )
+}
+
+/**
+ * In a sheet, until its form can start: the values are loading again, or that failed. Once the
+ * form is there, what loads again under the sheet is no longer its concern.
+ */
+export function SheetWaiting({ result: { error, reload } }: { result: Loaded<unknown> }) {
+  if (error === null) return <LoadingState label={WAITING} />
+  return <ErrorState title="Could not load the latest values" message={error} onRetry={reload} />
+}
+
+/**
+ * The form in a sheet that changes something saved. It waits until that is up to date, and says so.
+ * Then `find` picks what the form starts from, and `gone` is said when it is not there any more.
+ */
+export function SheetForm<Data, Start>({
+  result,
+  find,
+  gone,
+  duringSaves,
+  children,
+}: {
+  result: Loaded<Data>
+  find: (data: Data) => Start | undefined
+  gone: string
+  /** See useFormStart. */
+  duringSaves?: boolean
+  children: (start: Start) => ReactNode
+}) {
+  const data = useFormStart(result, { duringSaves })
+  if (data === undefined) return <SheetWaiting result={result} />
+  const start = find(data)
+  return start === undefined ? <p role="status">{gone}</p> : children(start)
 }

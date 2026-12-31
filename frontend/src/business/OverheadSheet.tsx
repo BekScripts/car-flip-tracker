@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { describeError } from '../api/client.ts'
-import { save } from '../api/data.ts'
+import { save, type Loaded } from '../api/data.ts'
 import {
   changeOverheadAmount,
   createOverhead,
@@ -18,8 +18,9 @@ import { Icon } from '../components/Icon.tsx'
 import { DateField, MoneyField, SelectField, TextField } from '../components/fields.tsx'
 import { Form, SubmitButton } from '../components/Form.tsx'
 import { List, ListRow } from '../components/List.tsx'
+import { useOwnClose } from '../components/own-sheet.ts'
 import { Sheet } from '../components/Sheet.tsx'
-import { ErrorState } from '../components/States.tsx'
+import { ErrorState, SheetForm } from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
 import {
   OVERHEAD_CATEGORIES,
@@ -45,14 +46,33 @@ const repeatOptions: readonly { value: RepeatChoice; label: string }[] = [
 
 /** Add an overhead cost, or edit or delete one. */
 export function OverheadSheet({
-  overhead,
+  edit,
   onClose,
 }: {
-  /** The cost to edit. Without it, the sheet adds one. */
-  overhead?: Overhead
+  /** The cost to edit, and the list it is in. Without it, the sheet adds one. */
+  edit?: { id: number; all: Loaded<Overhead[]> }
   onClose: () => void
 }) {
+  return (
+    <Sheet title={edit ? 'Edit overhead' : 'Add overhead'} onClose={onClose}>
+      {edit ? (
+        <SheetForm
+          result={edit.all}
+          find={(all) => all.find(({ id }) => id === edit.id)}
+          gone="This cost is not there any more."
+        >
+          {(overhead) => <OverheadForm overhead={overhead} onClose={onClose} />}
+        </SheetForm>
+      ) : (
+        <OverheadForm onClose={onClose} />
+      )}
+    </Sheet>
+  )
+}
+
+function OverheadForm({ overhead, onClose }: { overhead?: Overhead; onClose: () => void }) {
   const showToast = useToast()
+  const close = useOwnClose(onClose)
   const [draft, setDraft] = useState<OverheadInput>(
     overhead
       ? inputOf(overhead)
@@ -93,17 +113,17 @@ export function OverheadSheet({
           repeatingAmounts ? fields : { ...fields, amount_cents: draft.amount_cents },
         ),
       )
-      onClose()
+      close()
       showToast('Saved the overhead')
       return
     }
     await save(() => createOverhead({ ...fields, amount_cents: draft.amount_cents }))
-    onClose()
+    close()
     showToast(`Added ${formatMoney(draft.amount_cents ?? 0)} of overhead`)
   }
 
   return (
-    <Sheet title={overhead ? 'Edit overhead' : 'Add overhead'} onClose={onClose}>
+    <>
       <Form onSubmit={submit}>
         {!repeatingAmounts && (
           <MoneyField
@@ -178,8 +198,8 @@ export function OverheadSheet({
         <SubmitButton>{changesPast ? 'Save and change past payments' : 'Save'}</SubmitButton>
       </Form>
       {overhead?.repeat != null && <AmountChanges overhead={overhead} />}
-      {overhead && <DeleteOverhead overhead={overhead} onDeleted={onClose} />}
-    </Sheet>
+      {overhead && <DeleteOverhead overhead={overhead} onDeleted={close} />}
+    </>
   )
 }
 

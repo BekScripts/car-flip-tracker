@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { returnFocus } from './focus.ts'
 import './Sheet.css'
 
 interface SheetProps {
@@ -20,9 +21,12 @@ export function Sheet({ title, onClose, children }: SheetProps) {
   // last part needs close() to run while the dialog is still in the page, so not in useEffect.
   useLayoutEffect(() => {
     const dialog = ref.current
-    dialog?.showModal()
+    if (dialog === null) return
+    const opener = document.activeElement
+    dialog.showModal()
     return () => {
-      dialog?.close()
+      dialog.close()
+      returnFocus(dialog, opener)
     }
   }, [])
 

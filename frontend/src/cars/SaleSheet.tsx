@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import type { CarDetail } from '../api/cars.ts'
-import { useLoad, save } from '../api/data.ts'
+import { save, useFormStart, useLoad, type Loaded } from '../api/data.ts'
 import { fetchExpenses } from '../api/expenses.ts'
-import type { Offer } from '../api/offers.ts'
-import { fetchResults } from '../api/results.ts'
+import type { Offer, OfferList } from '../api/offers.ts'
+import { fetchResults, type Results } from '../api/results.ts'
 import {
   fetchPayoffs,
   fetchSaleAt,
@@ -17,8 +17,9 @@ import { Day } from '../components/Details.tsx'
 import { CheckboxField, DateField, MoneyField, TextField } from '../components/fields.tsx'
 import { Form, SubmitButton } from '../components/Form.tsx'
 import { Profit } from '../components/Profit.tsx'
+import { useOwnClose } from '../components/own-sheet.ts'
 import { Sheet } from '../components/Sheet.tsx'
-import { ErrorState } from '../components/States.tsx'
+import { ErrorState, SheetForm, SheetWaiting } from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
 import { laterOverpaidWarning, payoffChanges, payoffsText } from '../domain/loans.ts'
 import { returnBasisPoints } from '../domain/results.ts'
@@ -35,15 +36,50 @@ const FIGURES_DELAY_MS = 250
  * offer starts it with the offer's amount and buyer. The offer itself never changes.
  */
 export function SaleSheet({
+  loaded,
+  accept,
+  onClose,
+}: {
+  loaded: Loaded<CarDetail>
+  accept?: { id: number; offers: Loaded<OfferList> }
+  onClose: () => void
+}) {
+  const car = useFormStart(loaded)
+  const sold = (car ?? loaded.data)?.stage === 'sold'
+  let form
+  if (car === undefined) {
+    form = <SheetWaiting result={loaded} />
+  } else if (accept === undefined) {
+    form = <SaleForm car={car} onClose={onClose} />
+  } else {
+    form = (
+      <SheetForm
+        result={accept.offers}
+        find={({ offers }) => offers.find(({ id }) => id === accept.id)}
+        gone="This offer is not there any more."
+      >
+        {(offer) => <SaleForm car={car} offer={offer} onClose={onClose} />}
+      </SheetForm>
+    )
+  }
+  return (
+    <Sheet title={sold ? 'Edit sale' : 'Mark as sold'} onClose={onClose}>
+      {form}
+    </Sheet>
+  )
+}
+
+function SaleForm({
   car,
   offer,
   onClose,
 }: {
   car: CarDetail
-  offer?: Pick<Offer, 'amount_cents' | 'buyer_name'>
+  offer?: Offer
   onClose: () => void
 }) {
   const showToast = useToast()
+  const close = useOwnClose(onClose)
   const editing = car.stage === 'sold'
   const [price, setPrice] = useState<number | null>(offer?.amount_cents ?? car.sale_price_cents)
   const [date, setDate] = useState<string | null>(car.sale_date ?? today())
@@ -76,7 +112,7 @@ export function SaleSheet({
     const sale = { sale_price_cents: price, sale_date: date, buyer_name: buyer }
     if (editing) {
       const updated = await save(() => updateSale(car.id, sale))
-      onClose()
+      close()
       const changes = payoffChanges({
         moved: updated.moved_payoffs,
         deleted: updated.deleted_payoffs,
@@ -95,70 +131,66 @@ export function SaleSheet({
         pay_off_loans: payOffLoans,
       }),
     )
-    onClose()
+    close()
     showToast('Marked as sold')
   }
 
   return (
-    <Sheet title={editing ? 'Edit sale' : 'Mark as sold'} onClose={onClose}>
-      <Form onSubmit={submit}>
-        <MoneyField
-          label="Sale price"
-          name="sale_price_cents"
-          hint="Leave out sales tax and tag or title money collected for the state."
-          value={price}
-          onChange={setPrice}
-          required
+    <Form onSubmit={submit}>
+      <MoneyField
+        label="Sale price"
+        name="sale_price_cents"
+        hint="Leave out sales tax and tag or title money collected for the state."
+        value={price}
+        onChange={setPrice}
+        required
+      />
+      {editing && price !== null && <Estimate priceCents={price} results={results} />}
+      {!editing && (
+        <SaleOutcome
+          carId={car.id}
+          priceCents={price}
+          date={date}
+          feesCents={feesProblem === '' ? (fees ?? 0) : null}
+          // Undefined until the car's loans are checked, as the switch is not there yet.
+          payOffLoans={loansChecked ? payOffLoans : undefined}
         />
-        {results.data && price !== null && (
-          <Estimate priceCents={price} costCents={results.data.total_cost_cents} />
-        )}
-        {!editing && (
-          <SaleOutcome
-            carId={car.id}
-            priceCents={price}
-            date={date}
-            feesCents={feesProblem === '' ? (fees ?? 0) : null}
-            // Undefined until the car's loans are checked, as the switch is not there yet.
-            payOffLoans={loansChecked ? payOffLoans : undefined}
-          />
-        )}
-        <DateField label="Sale date" name="sale_date" value={date} onChange={setDate} required />
-        <TextField
-          label="Buyer"
-          name="buyer_name"
-          autoCapitalize="words"
-          value={buyer}
-          onChange={setBuyer}
+      )}
+      <DateField label="Sale date" name="sale_date" value={date} onChange={setDate} required />
+      <TextField
+        label="Buyer"
+        name="buyer_name"
+        autoCapitalize="words"
+        value={buyer}
+        onChange={setBuyer}
+      />
+      {!editing && (
+        <SellingFeesField
+          carId={car.id}
+          value={fees}
+          onChange={(value, problem) => {
+            setFees(value)
+            setFeesProblem(problem)
+          }}
         />
-        {!editing && (
-          <SellingFeesField
-            carId={car.id}
-            value={fees}
-            onChange={(value, problem) => {
-              setFees(value)
-              setFeesProblem(problem)
-            }}
+      )}
+      {!loansChecked &&
+        (checkFailed === null ? (
+          <p className="loan-note" role="status" data-loading>
+            Checking this car’s loans…
+          </p>
+        ) : (
+          <ErrorState
+            title="Could not check this car’s loans"
+            message={checkFailed}
+            onRetry={owed.reload}
           />
-        )}
-        {!loansChecked &&
-          (checkFailed === null ? (
-            <p className="loan-note" role="status" data-loading>
-              Checking this car’s loans…
-            </p>
-          ) : (
-            <ErrorState
-              title="Could not check this car’s loans"
-              message={checkFailed}
-              onRetry={owed.reload}
-            />
-          ))}
-        {owesOnLoan && (
-          <LoanPayoff carId={car.id} date={date} payOff={payOff} onPayOffChange={setPayOff} />
-        )}
-        <SubmitButton disabled={!loansChecked}>{editing ? 'Save' : 'Mark as sold'}</SubmitButton>
-      </Form>
-    </Sheet>
+        ))}
+      {owesOnLoan && (
+        <LoanPayoff carId={car.id} date={date} payOff={payOff} onPayOffChange={setPayOff} />
+      )}
+      <SubmitButton disabled={!loansChecked}>{editing ? 'Save' : 'Mark as sold'}</SubmitButton>
+    </Form>
   )
 }
 
@@ -343,7 +375,18 @@ function PayoffOn({ carId, date }: { carId: number; date: string }) {
  * The profit and return of a sale being edited, at the typed price. The API works out the final
  * figures on saving.
  */
-function Estimate({ priceCents, costCents }: { priceCents: number; costCents: number }) {
+function Estimate({ priceCents, results }: { priceCents: number; results: Loaded<Results | null> }) {
+  if (results.error !== null) {
+    return (
+      <p className="sale-estimate" aria-live="polite">
+        <span className="sale-estimate__cost">
+          Could not work out the profit. It is worked out again when you save.
+        </span>
+      </p>
+    )
+  }
+  if (!results.data) return null
+  const costCents = results.data.total_cost_cents
   const profit = priceCents - costCents
   const percent = returnBasisPoints(profit, costCents)
   return (

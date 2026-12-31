@@ -38,7 +38,8 @@ export default function OverheadPage() {
   const [thisYear, setThisYear] = useState<number | null>(null)
   const paid = useLoad(`overhead year ${String(year)}`, (signal) => fetchOverheadYear(year, signal))
   const all = useLoad('overhead', fetchOverhead)
-  const [open, setOpen] = useState<Overhead | 'new' | null>(null)
+  // The id of the cost being edited, or 'new'.
+  const [open, setOpen] = useState<number | 'new' | null>(null)
   if (year === null && paid.data && thisYear !== paid.data.year) setThisYear(paid.data.year)
   const addId = useId()
   const opener = useReturnFocus(open !== null, paid.loading || all.loading, addId)
@@ -46,7 +47,7 @@ export default function OverheadPage() {
   const shownYear = year ?? thisYear
   const openSheet = (overhead: Overhead | 'new') => {
     opener.remember()
-    setOpen(overhead)
+    setOpen(overhead === 'new' ? 'new' : overhead.id)
   }
   // Null while the costs have not loaded: then a payment cannot open.
   const costs = all.data
@@ -98,9 +99,9 @@ export default function OverheadPage() {
           </div>
         )}
       </LoadedState>
-      {open && (
+      {open !== null && (
         <OverheadSheet
-          overhead={open === 'new' ? undefined : open}
+          edit={open === 'new' ? undefined : { id: open, all }}
           onClose={() => {
             setOpen(null)
           }}

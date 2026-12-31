@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { describeError } from '../api/client.ts'
-import { focusTitle } from './focus.ts'
+import { loadLatest, onComingBack, useComingBack } from '../api/data.ts'
+import { focusTitle, keepPlace } from './focus.ts'
 import { ToastContext, type ShowToast, type ToastOptions } from './toast.ts'
 import './Toast.css'
 
@@ -14,6 +15,26 @@ interface Toast extends ToastOptions {
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null)
+  // The figures from before stay in place meanwhile, so that nothing moves. This says what they are.
+  const comingBack = useComingBack()
+  const stopKeeping = useRef<(() => void) | null>(null)
+  useEffect(
+    () =>
+      onComingBack(() => {
+        stopKeeping.current?.()
+        stopKeeping.current = keepPlace()
+      }),
+    [],
+  )
+  useEffect(() => {
+    if (comingBack !== 'loading') return
+    return () => {
+      stopKeeping.current?.()
+      stopKeeping.current = null
+    }
+  }, [comingBack])
+  const [closed, setClosed] = useState(false)
+  if (closed && comingBack !== 'failed') setClosed(false)
 
   const showToast = useCallback<ShowToast>((message, options) => {
     setToast((previous) => ({ ...options, message, id: (previous?.id ?? 0) + 1 }))
@@ -43,6 +64,28 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {/* Always in the page, because screen readers only announce changes inside it. */}
       <div className="toast-area" role="status">
+        {comingBack === 'loading' && (
+          <p className="toast toast--loading">Loading the latest figures…</p>
+        )}
+        {/* The part that failed says so too, but it can be above or below what is in the window. */}
+        {comingBack === 'failed' && !closed && (
+          <div className="toast">
+            <span className="toast__message">Could not load the latest figures.</span>
+            <button type="button" className="toast__undo" onClick={loadLatest}>
+              Try again
+            </button>
+            <button
+              type="button"
+              className="toast__close"
+              onClick={() => {
+                setClosed(true)
+                focusTitle()
+              }}
+            >
+              Close
+            </button>
+          </div>
+        )}
         {toast && (
           <ToastMessage
             key={toast.id}

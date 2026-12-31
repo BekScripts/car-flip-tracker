@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { save } from '../api/data.ts'
+import { save, type Loaded } from '../api/data.ts'
 import {
   createPayment,
   deletePayment,
@@ -13,7 +13,9 @@ import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
 import { Day } from '../components/Details.tsx'
 import { DateField, MoneyField, SelectField, TextField } from '../components/fields.tsx'
 import { Form, SubmitButton } from '../components/Form.tsx'
+import { useOwnClose } from '../components/own-sheet.ts'
 import { Sheet } from '../components/Sheet.tsx'
+import { SheetForm } from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
 import { carName } from '../domain/cars.ts'
 import { dueNow } from '../domain/loans.ts'
@@ -25,19 +27,50 @@ const FOR_HINT =
 
 /** Record a payment, with what is due and today's date filled in, or edit or delete one. */
 export function PaymentSheet({
+  loan: loaded,
+  paymentId,
+  onClose,
+  onDeleted,
+}: {
+  loan: Loaded<LoanDetail>
+  /** The payment to edit. Without it, the sheet records one. */
+  paymentId?: number
+  onClose: () => void
+  /** Closes the sheet once the payment is deleted. Its row goes, so the focus needs a new place. */
+  onDeleted: () => void
+}) {
+  return (
+    <Sheet title={paymentId === undefined ? 'Record payment' : 'Edit payment'} onClose={onClose}>
+      {/* A new payment waits too, because it starts from what is due. */}
+      <SheetForm
+        result={loaded}
+        find={(loan) => {
+          if (paymentId === undefined) return { loan }
+          const payment = loan.payments.find(({ id }) => id === paymentId)
+          return payment && { loan, payment }
+        }}
+        gone="This payment is not there any more."
+      >
+        {(start) => <PaymentForm {...start} onClose={onClose} onDeleted={onDeleted} />}
+      </SheetForm>
+    </Sheet>
+  )
+}
+
+function PaymentForm({
   loan,
   payment,
   onClose,
   onDeleted,
 }: {
   loan: LoanDetail
-  /** The payment to edit. Without it, the sheet records one. */
   payment?: Payment
   onClose: () => void
-  /** Closes the sheet once the payment is deleted. Its row goes, so the focus needs a new place. */
   onDeleted: () => void
 }) {
   const showToast = useToast()
+  const close = useOwnClose(onClose)
+  const deleted = useOwnClose(onDeleted)
   const [draft, setDraft] = useState<PaymentInput>(
     payment
       ? {
@@ -59,7 +92,7 @@ export function PaymentSheet({
     const saved = await save(() =>
       payment ? updatePayment(payment.id, draft) : createPayment(loan.id, draft),
     )
-    onClose()
+    close()
     const done = payment ? 'Saved the payment' : `Recorded ${formatMoney(saved.amount_cents)}`
     showToast(saved.warning ? `${done}. ${saved.warning}` : done, { stays: Boolean(saved.warning) })
   }
@@ -67,7 +100,7 @@ export function PaymentSheet({
   // A payoff recorded with a sale stays with its car.
   const choosesCar = loan.shares.length > 1 && !payment?.with_sale
   return (
-    <Sheet title={payment ? 'Edit payment' : 'Record payment'} onClose={onClose}>
+    <>
       <Form onSubmit={submit}>
         <MoneyField
           label="Amount"
@@ -132,7 +165,7 @@ export function PaymentSheet({
           }}
           onConfirm={async () => {
             await save(() => deletePayment(payment.id))
-            onDeleted()
+            deleted()
             showToast(`Deleted the payment of ${formatMoney(payment.amount_cents)}`)
           }}
         >
@@ -142,6 +175,6 @@ export function PaymentSheet({
           </p>
         </ConfirmDialog>
       )}
-    </Sheet>
+    </>
   )
 }
