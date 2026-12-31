@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog.tsx'
 import { Sheet } from '../../components/Sheet.tsx'
 import { useToast } from '../../components/toast.ts'
 import { carName } from '../../domain/cars.ts'
+import { forgetPlaces } from '../../files/uploads.ts'
 
 /** Delete the car, after a warning that says what goes with it, or say why it cannot be. */
 export function DeleteCar({ car }: { car: CarDetail }) {
@@ -72,6 +73,7 @@ export function DeleteCar({ car }: { car: CarDetail }) {
           }}
           onConfirm={async () => {
             await deleteCar(car.id)
+            forgetPlaces(({ carId }) => carId === car.id)
             setDeletion(null)
             navigate('/cars', { replace: true })
             showToast(`Deleted the ${carName(car)}`)
@@ -84,11 +86,12 @@ export function DeleteCar({ car }: { car: CarDetail }) {
   )
 }
 
-/** "This also deletes 2 expenses, 3 paperwork items, 1 offer and its stage history (2 changes)." */
+/** "This also deletes 2 expenses, 3 photos or PDFs and its stage history (2 changes)." */
 function whatGoes({
   expenses,
   paperwork_items: paperwork,
   offers,
+  files,
   stage_changes: changes,
 }: Deletion) {
   const count = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`
@@ -96,6 +99,7 @@ function whatGoes({
     expenses > 0 && count(expenses, 'expense', 'expenses'),
     paperwork > 0 && count(paperwork, 'paperwork item', 'paperwork items'),
     offers > 0 && count(offers, 'offer', 'offers'),
+    files > 0 && count(files, 'photo or PDF', 'photos or PDFs'),
   ].filter(Boolean)
   const history = `its stage history (${count(changes, 'change', 'changes')})`
   if (parts.length === 0) return `This also deletes ${history}.`

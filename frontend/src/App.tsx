@@ -4,6 +4,8 @@ import { describeError, onUnauthorized } from './api/client.ts'
 import AppShell from './AppShell.tsx'
 import { ErrorState, LoadingState } from './components/States.tsx'
 import { ToastProvider } from './components/ToastProvider.tsx'
+import { forgetAll, loggedInAs, loginEnded } from './files/uploads.ts'
+import { UploadToast } from './files/UploadToast.tsx'
 import LoginPage from './LoginPage.tsx'
 import { SessionContext } from './session.ts'
 
@@ -29,14 +31,30 @@ export default function App() {
     setState({ kind: 'loggedOut' })
   }, [])
 
-  useEffect(() => onUnauthorized(showLogin), [showLogin])
+  const logOut = useCallback(() => {
+    // Nothing of this user is sent any more, or shown to the next one.
+    forgetAll()
+    showLogin()
+  }, [showLogin])
+
+  useEffect(
+    () =>
+      onUnauthorized(() => {
+        loginEnded()
+        showLogin()
+      }),
+    [showLogin],
+  )
 
   useEffect(() => {
     const controller = new AbortController()
     fetchMe(controller.signal)
       .then((user) => {
         if (controller.signal.aborted) return
-        if (user) leaveLoginAddress()
+        if (user) {
+          loggedInAs(user.email)
+          leaveLoginAddress()
+        }
         setState(user ? { kind: 'loggedIn', user } : { kind: 'loggedOut' })
       })
       .catch((error: unknown) => {
@@ -53,6 +71,7 @@ export default function App() {
       return (
         <LoginPage
           onLogin={(user) => {
+            loggedInAs(user.email)
             leaveLoginAddress()
             setState({ kind: 'loggedIn', user })
           }}
@@ -60,8 +79,9 @@ export default function App() {
       )
     case 'loggedIn':
       return (
-        <SessionContext value={{ user: state.user, onLogout: showLogin }}>
+        <SessionContext value={{ user: state.user, onLogout: logOut }}>
           <ToastProvider>
+            <UploadToast />
             <AppShell />
           </ToastProvider>
         </SessionContext>

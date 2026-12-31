@@ -35,6 +35,10 @@ import {
 import { useToast } from '../components/toast.ts'
 import { ZeroBars } from '../components/ZeroBars.tsx'
 import { STAGES, type Stage } from '../domain/stages.ts'
+import { FilePicker } from '../files/FilePicker.tsx'
+import { FileRows } from '../files/FileRows.tsx'
+import { PhotoSheet } from '../files/PhotoSheet.tsx'
+import type { Place, Upload } from '../files/uploads.ts'
 import { formatDate } from '../format/date.ts'
 import { formatMoney } from '../format/money.ts'
 import { formatPercent } from '../format/percent.ts'
@@ -272,6 +276,10 @@ export default function ComponentsPage() {
         <ExampleForm />
       </Example>
 
+      <Example title="Photos and PDFs">
+        <ExampleFiles />
+      </Example>
+
       <Example title="States">
         <LoadingState />
         <EmptyState title="No cars yet" action={<Button>Add a car</Button>}>
@@ -464,5 +472,99 @@ function ExampleForm() {
       />
       <SubmitButton>Save</SubmitButton>
     </Form>
+  )
+}
+
+/** A drawn receipt, not a real one. */
+const DRAWN = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900"><rect width="600" height="900" fill="white"/><g fill="gray"><rect x="60" y="80" width="300" height="40"/><rect x="60" y="200" width="480" height="20"/><rect x="60" y="260" width="420" height="20"/><rect x="60" y="780" width="480" height="40"/></g></svg>',
+)}`
+
+const examplePlace: Place = {
+  address: 'example',
+  carId: 0,
+  words: ['receipt', 'receipts'],
+  name: '$45.00 for parts',
+  gone: 'The expense was deleted.',
+  tryAgain: 'Open the expense to try again.',
+}
+
+const exampleUpload = (key: string, changes: Partial<Upload>): Upload => ({
+  key,
+  list: 'example',
+  place: examplePlace,
+  name: `${key}.jpg`,
+  size: 1258291,
+  isPdf: false,
+  picture: DRAWN,
+  ready: true,
+  state: 'waiting',
+  problem: null,
+  canRetry: true,
+  retried: false,
+  saved: null,
+  ...changes,
+})
+
+/** Each state of a row. The buttons do nothing here, since nothing is really sent. */
+function ExampleFiles() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <FileRows
+        files={[
+          {
+            id: 0,
+            media_type: 'application/pdf',
+            size_bytes: 348160,
+            width: null,
+            height: null,
+            original_name: 'Invoice with a name so long that it has to take a second line and is then cut.pdf',
+            created_at: '2026-12-01T15:00:00Z',
+          },
+        ]}
+        uploads={[
+          exampleUpload('Sending', { state: 'sending' }),
+          exampleUpload('Trying again', { retried: true }),
+          exampleUpload('Waiting', { picture: null }),
+          exampleUpload('Failed', {
+            state: 'failed',
+            problem: 'The server is busy. Try again in a moment.',
+          }),
+          exampleUpload('Too large', {
+            state: 'failed',
+            problem: 'This file is larger than 20 MB.',
+            canRetry: false,
+          }),
+        ]}
+        onOpen={() => undefined}
+        onDelete={() => undefined}
+      />
+      <FilePicker
+        label="Add photo or PDF"
+        accept="image/*,application/pdf"
+        onChoose={() => undefined}
+      />
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setOpen(true)
+        }}
+      >
+        Open a photo
+      </Button>
+      {open && (
+        <PhotoSheet
+          title="Receipt"
+          name="Drawn receipt.jpg"
+          address={DRAWN}
+          width={600}
+          height={900}
+          onClose={() => {
+            setOpen(false)
+          }}
+        />
+      )}
+    </>
   )
 }

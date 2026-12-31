@@ -5,6 +5,7 @@ import type { SavedEstimates } from './api/bids.ts'
 import type { CarDetail } from './api/cars.ts'
 import type { DealerLicense } from './api/dealer.ts'
 import type { Expense } from './api/expenses.ts'
+import type { SavedFile } from './api/files.ts'
 import type { LoanDetail, Payment } from './api/loans.ts'
 import type { Offer } from './api/offers.ts'
 import type { Overhead } from './api/overhead.ts'
@@ -25,6 +26,9 @@ export interface Records {
   paperwork: PaperworkEntry[]
   alerts: AlertList
   moneyTiedUp: number
+  canAddFiles: boolean
+  /** What was saved with each key, so that the same key never adds a second file. */
+  fileKeys: Record<string, SavedFile>
 }
 
 const times = { created_at: '2026-11-01T15:00:00Z', updated_at: '2026-11-01T15:00:00Z' }
@@ -95,6 +99,20 @@ function makeLoan(car: CarDetail): LoanDetail {
   }
 }
 
+/** A saved photo, or a PDF when its name says so. */
+export const makeFile = (id: number, name: string): SavedFile => {
+  const isPdf = name.endsWith('.pdf')
+  return {
+    id,
+    media_type: isPdf ? 'application/pdf' : 'image/jpeg',
+    size_bytes: 1258291,
+    width: isPdf ? null : 1920,
+    height: isPdf ? null : 2560,
+    original_name: name,
+    created_at: '2026-12-30T15:00:00Z',
+  }
+}
+
 export function makeRecords(changes: Partial<Records> = {}): Records {
   const car = makeCar({
     stage: 'listed',
@@ -117,6 +135,7 @@ export function makeRecords(changes: Partial<Records> = {}): Records {
         vendor: 'AutoZone',
         amount_cents: 4500,
         is_refund: false,
+        files: [],
       },
     ],
     loan: makeLoan(car),
@@ -167,6 +186,8 @@ export function makeRecords(changes: Partial<Records> = {}): Records {
     ],
     alerts: { alerts: [], snoozed: [] },
     moneyTiedUp: 640000,
+    canAddFiles: false,
+    fileKeys: {},
     ...changes,
   }
 }
@@ -186,6 +207,26 @@ function answer(db: Records, method: string, path: string, body: Body): unknown 
   const total = (all: { amount_cents: number }[]) =>
     all.reduce((sum, { amount_cents: cents }) => sum + cents, 0)
   const loans = { loans: [db.loan], owed_cents: 0, due_this_month_cents: 0, interest_paid_this_year_cents: 0 }
+  const file = /^PUT \/api\/expenses\/(\d+)\/files\/([\w-]+)$/.exec(`${method} ${address}`)
+  if (file) {
+    const [, id, key = ''] = file
+    const known = db.fileKeys[key]
+    if (known) return known
+    const expense = db.expenses.find((each) => each.id === Number(id))
+    if (!expense) return undefined
+    const name = String(body.name)
+    const added = makeFile(100 + Object.keys(db.fileKeys).length, name)
+    db.fileKeys[key] = added
+    expense.files = [...expense.files, added]
+    return added
+  }
+  const deleted = /^DELETE \/api\/(files|expenses)\/(\d+)$/.exec(`${method} ${address}`)
+  if (deleted) {
+    const id = Number(deleted[2])
+    if (deleted[1] === 'expenses') db.expenses = db.expenses.filter((each) => each.id !== id)
+    else for (const each of db.expenses) each.files = each.files.filter((one) => one.id !== id)
+    return null
+  }
   const count = { today: today(), first_day: '2025-12-31', count: 1, cars: [] }
 
   switch (`${method} ${address}`) {
@@ -249,9 +290,15 @@ function answer(db: Records, method: string, path: string, body: Body): unknown 
         spent_cents: total(db.expenses),
         refunded_cents: 0,
         total_cents: total(db.expenses),
+        can_add_files: db.canAddFiles,
       }
     case 'GET /api/expenses/suggestions':
       return { vendors: [], descriptions: [] }
+    case 'POST /api/cars/1/expenses': {
+      const added = { ...body, ...times, id: db.expenses.length + 1, car_id: 1, files: [] }
+      db.expenses = [added as unknown as Expense, ...db.expenses]
+      return added
+    }
     case 'PATCH /api/expenses/1':
       return change(db.expenses, 1)
     case 'GET /api/cars/1/offers':
@@ -340,22 +387,41 @@ export async function stopServer() {
 export function startServer(changes: Partial<Records> = {}) {
   const db = makeRecords(changes)
   const sent: { request: string; body: Body }[] = []
-  let gate: { open: Promise<void>; release: () => void; reads: boolean; writes: boolean } | null =
-    null
+  let gate: {
+    open: Promise<void>
+    release: () => void
+    reads: boolean
+    writes: boolean
+    uploads: boolean
+  } | null = null
   /** Gives a request another answer: a Response, or an error for no answer at all. */
   let instead: ((request: string) => Response | Error | undefined) | null = null
 
   const fetchMock = vi.fn(async (path: string, init: RequestInit = {}): Promise<Response> => {
     const method = init.method ?? 'GET'
     const request = `${method} ${path}`
-    const body = (typeof init.body === 'string' ? JSON.parse(init.body) : {}) as Body
+    const upload = init.body instanceof Blob
+    const body = (
+      upload
+        ? { name: decodeURIComponent(new Headers(init.headers).get('X-File-Name') ?? '') }
+        : typeof init.body === 'string'
+          ? JSON.parse(init.body)
+          : {}
+    ) as Body
     sent.push({ request, body })
-    const waits = gate !== null && (isRead(method, path) ? gate.reads : gate.writes && method !== 'GET')
+    const waits =
+      gate !== null &&
+      (isRead(method, path)
+        ? gate.reads
+        : (gate.writes && method !== 'GET') || (gate.uploads && upload))
     const held = waits ? gate?.open : undefined
     const other = instead?.(request)
     // A read sees the records of this moment. A write that is held has not reached them yet.
     const early = isRead(method, path) ? structuredClone(answer(db, method, path, body)) : undefined
     await held
+    // Refused, so nothing is saved. After any other answer it is.
+    if (other instanceof Response && (other.status === 503 || Math.floor(other.status / 100) === 4))
+      return other
     const reply = early ?? structuredClone(answer(db, method, path, body))
     if (other instanceof Error) throw other
     if (other !== undefined) return other
@@ -366,14 +432,14 @@ export function startServer(changes: Partial<Records> = {}) {
   return {
     db,
     sent,
-    /** From now on answers wait: to reads, to changes, or to both. */
-    hold(which: { reads?: boolean; writes?: boolean }) {
+    /** From now on answers wait: to reads, to all changes, or only to photos and PDFs. */
+    hold(which: { reads?: boolean; writes?: boolean; uploads?: boolean }) {
       let release: () => void = () => undefined
       const open = new Promise<void>((resolve) => {
         release = resolve
       })
       releaseAll = release
-      gate = { open, release, reads: false, writes: false, ...which }
+      gate = { open, release, reads: false, writes: false, uploads: false, ...which }
     },
     /** The answers that waited arrive, and the next ones do not wait. */
     async release() {

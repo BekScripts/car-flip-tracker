@@ -78,6 +78,8 @@ export interface Deletion {
   paperwork_items: number
   /** Its offers, in any stage. */
   offers: number
+  /** Its photos, and the files of its expenses. */
+  files: number
   /** Why the car cannot be deleted, such as being in a loan, or null when it can. */
   refusal: string | null
 }

@@ -708,6 +708,40 @@ a.link-text {
   font-weight: 600;
 }
 
+.receipts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* Nothing in it to show, so no room for it either. */
+.receipts:empty,
+.receipts__status:empty {
+  position: absolute;
+}
+
+.receipts :is(h3, p) {
+  margin: 0;
+}
+
+.receipts h3 {
+  font-size: var(--font-size-body);
+}
+
+.receipts__hint {
+  color: var(--muted);
+  font-size: var(--font-size-detail);
+}
+
+.receipts__name {
+  overflow-wrap: anywhere;
+}
+
+.receipts-missing {
+  color: var(--loss);
+  white-space: nowrap;
+}
+
 .refund {
   color: var(--profit);
 }

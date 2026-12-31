@@ -103,7 +103,7 @@ Section headings are short sentences in sentence case ("In progress", "Cost so f
 
 - Line icons on a 24px grid, drawn at 20px with a 1.75px stroke, round ends. The current tab's icon is drawn at 2.25px.
 - An icon always comes with a word. The one exception is the sheet's close button, which has an accessible name.
-- One set, in the same style as the current tab icons: home, car, banknote, briefcase, menu, plus, gavel (bids), warning, back, edit, undo, retry, search.
+- One set, in the same style as the current tab icons: home, car, banknote, briefcase, menu, plus, gavel (bids), warning, back, edit, undo, retry, search, camera, file.
 
 ## Buttons and fields
 
@@ -122,6 +122,21 @@ Section headings are short sentences in sentence case ("In progress", "Cost so f
 - Fields are 48px tall with 16px text, the label above and help or error below. An error is in the loss color with the word of the problem, and the field gets a 2px border. Fields keep what was typed when saving fails, as now.
 - Focus: a 2px accent ring, 2px outside the control, on everything that can be reached with the keyboard. Chrome's calendar button in a date field gets the same ring instead of its own. Where a panel cuts off what is outside it, the ring goes inside the control, or around the whole panel when the panel is what is pressed, as a loan on Loans.
 
+## Photos and PDFs
+
+The parts are in `frontend/src/files/`, for the receipts of an expense and for whatever else takes files. `uploads.ts` sends them, `shrink.ts` makes photos smaller, and `FilePicker`, `FileRows` and `PhotoSheet` show them.
+
+- **Adding.** One button, "Add photo or PDF". The phone asks for the camera, the photo library or its files. The camera is never forced.
+- **A row** is at least 60px tall: a picture of 48px, or an icon in the same room, then the name on at most two lines, and the size. A PDF says "PDF" and "Download". Its buttons ("Try again", "Remove", "Delete") go under it when it is narrow.
+- **When it is saved** stands above the rows: "Added when you save." in a new expense, "Added and deleted right away." in a saved one.
+- **Sending** is outside of `save()`, so no form waits for it, and it goes on when the sheet closes or another screen opens. One file at a time: "Sending 2 of 5…" is read out. Everything loads again once, after the last one.
+- **A new expense** is saved first. Then its form goes, with its Save button, and its receipts stand in its place until they are sent. So nothing there can add the expense twice.
+- **Failed:** "Not added." with the reason at that file, in the loss color, and "Try again" for that file only. When there was no clear answer, it says that the file may be saved already and that trying again does not add it twice. While a failed file is still there, the row of its expense says "1 not added".
+- **How it ended** is said in the open sheet that shows the files, or else in a toast. The toast stays when something failed.
+- **Opening** shows a photo whole, in a sheet, with its room kept while it loads. A PDF only downloads.
+- **Deleting** a file asks first, and so does an expense with receipts, with how many go. Neither has Undo, because the files are gone.
+- **Adding is off:** no button, and without files no part "Receipts" at all.
+
 ## Focus
 
 When the control that has the focus goes away, the browser puts the focus back at the top of the page. Someone on a keyboard or a screen reader then has to find their place again. So the focus never goes away with its control: it stays, or moves to a place nearby. `frontend/src/components/focus.ts` has the helpers.
@@ -135,6 +150,8 @@ When the control that has the focus goes away, the browser puts the focus back a
 | A sheet closes after its row was deleted, such as Delete expense or Delete payment | the button that adds one: Add expense, Record payment |
 | A car changes stage and the button that did it goes, such as Undo sale or Undo the win | the main button of the next step, or the title of the screen for a sold car |
 | Undo or Close in a toast | the title of the screen |
+| A new expense is saved and its receipts are being sent, so its form goes | the heading "Receipts" |
+| The button of a file goes, because it was sent, removed or deleted | "Add photo or PDF", or the heading of the part when there is no such button |
 | A sheet closes otherwise | the control that opened it, by the browser |
 | A sheet closes and what opened it went meanwhile, such as with a list that failed to load again | the heading of the part the sheet belongs to |
 | Everything loads again because the app came back, and the control that had the focus goes | the heading of its part, or the title of the screen |

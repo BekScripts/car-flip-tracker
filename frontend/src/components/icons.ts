@@ -10,6 +10,8 @@ export const ICONS = {
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   undo: 'M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2',
   retry: 'M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5',
+  camera: 'M3 8h4l2-3h6l2 3h4v11H3zM12 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7',
+  file: 'M6 3h8l5 5v13H6zM14 3v5h5M9 13h6M9 17h6',
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13M15.5 15.5 20 20',
 } as const
 

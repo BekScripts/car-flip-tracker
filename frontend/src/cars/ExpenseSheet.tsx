@@ -1,6 +1,6 @@
-import { useId, useRef, useState } from 'react'
-import { describeError } from '../api/client.ts'
-import { save, useLoad, type Loaded } from '../api/data.ts'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { ApiError, describeError } from '../api/client.ts'
+import { loadAgain, save, useLoad, type Loaded } from '../api/data.ts'
 import {
   createExpense,
   deleteExpense,
@@ -11,16 +11,31 @@ import {
   type ExpenseInput,
   type ExpenseList,
 } from '../api/expenses.ts'
+import type { SavedFile } from '../api/files.ts'
 import { Button } from '../components/Button.tsx'
+import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
 import { CheckboxField, DateField, MoneyField, SelectField, TextField } from '../components/fields.tsx'
 import { Form, SubmitButton } from '../components/Form.tsx'
-import { useOwnClose } from '../components/own-sheet.ts'
+import { useOwnClose, useStillShown } from '../components/own-sheet.ts'
 import { Sheet } from '../components/Sheet.tsx'
 import { ErrorState, SheetForm } from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from '../domain/expenses.ts'
+import {
+  forgetList,
+  forgetPlaces,
+  holdBack,
+  isActive,
+  savedMeanwhile,
+  sendTo,
+  useUploads,
+  useWatching,
+  type Place,
+} from '../files/uploads.ts'
 import { today } from '../format/date.ts'
 import { formatMoney } from '../format/money.ts'
+import { countReceipts, receiptsAddress, receiptsOf } from './receiptPlace.ts'
+import { EarlierReceipts, Receipts } from './Receipts.tsx'
 
 const categoryOptions = (Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[]).map((value) => ({
   value,
@@ -55,69 +70,153 @@ function describe({ amount_cents: cents, category, is_refund: refund }: Draft): 
 
 interface ExpenseSheetProps {
   carId: number
-  /** The expense to edit, and the list it is in. Without it, the sheet adds one. */
-  edit?: { id: number; expenses: Loaded<ExpenseList> }
+  expenses: Loaded<ExpenseList>
+  /** The id of the expense to edit. Without it, the sheet adds one. */
+  edit?: number
   onClose: () => void
   /** Closes the sheet once the expense is deleted. Its row goes, so the focus needs a new place. */
   onDeleted: () => void
 }
 
 /** Add an expense or refund, or edit or delete one. */
-export function ExpenseSheet({ carId, edit, onClose, onDeleted }: ExpenseSheetProps) {
+export function ExpenseSheet({ carId, expenses, edit, onClose, onDeleted }: ExpenseSheetProps) {
+  // As it is now, also after the form has started from something older.
+  const canAdd = expenses.data?.can_add_files === true
+  const filesOf = (id: number) => expenses.data?.expenses.find((each) => each.id === id)?.files
   return (
-    <Sheet title={edit ? 'Edit expense' : 'Add expense'} onClose={onClose}>
-      {edit ? (
+    <Sheet title={edit === undefined ? 'Add expense' : 'Edit expense'} onClose={onClose}>
+      {edit === undefined ? (
+        <AddExpenses carId={carId} canAdd={canAdd} filesOf={filesOf} onClose={onClose} />
+      ) : (
         <SheetForm
-          result={edit.expenses}
-          find={({ expenses }) => expenses.find(({ id }) => id === edit.id)}
+          result={expenses}
+          find={(list) => list.expenses.find(({ id }) => id === edit)}
           gone="This expense is not there any more."
         >
           {(expense) => (
-            <Expenses carId={carId} expense={expense} onClose={onClose} onDeleted={onDeleted} />
+            <EditExpense
+              carId={carId}
+              expense={expense}
+              files={filesOf(expense.id) ?? expense.files}
+              canAdd={canAdd}
+              onClose={onClose}
+              onDeleted={onDeleted}
+            />
           )}
         </SheetForm>
-      ) : (
-        <Expenses carId={carId} onClose={onClose} onDeleted={onDeleted} />
       )}
     </Sheet>
   )
 }
 
-/** The form for one expense, or for one after the other while adding. */
-function Expenses({
+function EditExpense({
   carId,
   expense,
+  files,
+  canAdd,
   onClose,
   onDeleted,
-}: Omit<ExpenseSheetProps, 'edit'> & { expense?: Expense }) {
+}: {
+  carId: number
+  expense: Expense
+  files: readonly SavedFile[]
+  canAdd: boolean
+  onClose: () => void
+  onDeleted: () => void
+}) {
   const showToast = useToast()
   const close = useOwnClose(onClose)
   const deleted = useOwnClose(onDeleted)
+  const start = draftOf(expense)
+  const place = receiptsOf(expense, describe(start))
+  useWatching(place.address)
+
+  async function submit(draft: Draft) {
+    await save(() => updateExpense(expense.id, draft))
+    close()
+    showToast('Saved the expense')
+  }
+
+  return (
+    <>
+      <ExpenseForm start={start} adding={false} onSubmit={submit}>
+        <Receipts list={place.address} place={place} files={files} canAdd={canAdd} />
+      </ExpenseForm>
+      <DeleteExpense carId={carId} expense={expense} files={files} onDeleted={deleted} />
+    </>
+  )
+}
+
+/**
+ * The form for one expense after the other. The receipts are sent once their expense is saved. From
+ * then on its form is gone, so nothing here can add it a second time.
+ */
+function AddExpenses({
+  carId,
+  canAdd,
+  filesOf,
+  onClose,
+}: {
+  carId: number
+  canAdd: boolean
+  filesOf: (id: number) => readonly SavedFile[] | undefined
+  onClose: () => void
+}) {
+  const showToast = useToast()
+  const stillShown = useStillShown()
+  const close = useOwnClose(onClose)
   // "Save and add another" starts a new form, which keeps the date and vendor.
-  const [round, setRound] = useState({
-    number: 0,
-    draft: expense ? draftOf(expense) : emptyDraft(today(), ''),
+  const [round, setRound] = useState(() => ({
+    draft: emptyDraft(today(), ''),
     added: null as string | null,
-  })
+    /** The receipts chosen in this form. */
+    list: crypto.randomUUID(),
+  }))
+  // The expense whose receipts are being sent, in place of its form.
+  const [done, setDone] = useState<{ expense: Expense; place: Place } | null>(null)
+  // Everything added here with receipts.
+  const [places, setPlaces] = useState<Place[]>([])
+
+  // Closed without saving, the chosen files go too. While it saves, they wait for the answer.
+  const saving = useRef(false)
+  const { list } = round
+  useEffect(
+    () => () => {
+      if (!saving.current) forgetList(list)
+    },
+    [list],
+  )
 
   async function submit(draft: Draft, another: boolean) {
-    if (expense) {
-      await save(() => updateExpense(expense.id, draft))
-      close()
-      showToast('Saved the expense')
-      return
+    const name = describe(draft)
+    saving.current = true
+    let expense: Expense
+    try {
+      expense = await save(() => createExpense(carId, draft))
+    } catch (error) {
+      if (!stillShown() && forgetList(list) > 0) {
+        showToast(`Could not add ${name} and its receipts. ${describeError(error)}`, { stays: true })
+      }
+      throw error
+    } finally {
+      saving.current = false
     }
-    await save(() => createExpense(carId, draft))
-    if (!another) {
+    const place = receiptsOf(expense, name)
+    const withReceipts = sendTo(list, place) > 0
+    if (withReceipts) setPlaces((previous) => [...previous, place])
+    if (another) {
+      setRound({
+        draft: emptyDraft(draft.date, draft.vendor),
+        added: `Added ${name}.`,
+        list: crypto.randomUUID(),
+      })
+    } else if (withReceipts && stillShown()) {
+      setRound((previous) => ({ ...previous, added: `Added ${name}.` }))
+      setDone({ expense, place })
+    } else {
       close()
-      showToast(`Added ${describe(draft)}`)
-      return
+      if (!withReceipts) showToast(`Added ${name}`)
     }
-    setRound((previous) => ({
-      number: previous.number + 1,
-      draft: emptyDraft(draft.date, draft.vendor),
-      added: `Added ${describe(draft)}.`,
-    }))
   }
 
   return (
@@ -126,13 +225,75 @@ function Expenses({
       <p className="expense-added" role="status">
         {round.added}
       </p>
-      <ExpenseForm
-        key={round.number}
-        start={round.draft}
-        adding={!expense}
-        onSubmit={submit}
-      />
-      {expense && <DeleteExpense carId={carId} expense={expense} onDeleted={deleted} />}
+      {done === null ? (
+        <ExpenseForm key={list} start={round.draft} adding onSubmit={submit}>
+          <Receipts list={list} place={null} files={[]} canAdd={canAdd} />
+        </ExpenseForm>
+      ) : (
+        <SendingReceipts
+          place={done.place}
+          files={filesOf(done.expense.id) ?? []}
+          places={places}
+          onDone={(count) => {
+            close()
+            showToast(`Added ${done.place.name}${count > 0 ? ` with ${countReceipts(count)}` : ''}`)
+          }}
+          onClose={onClose}
+        />
+      )}
+      {places.map(({ address }) => (
+        <Watched key={address} address={address} />
+      ))}
+      <EarlierReceipts places={places.filter(({ address }) => address !== done?.place.address)} />
+    </>
+  )
+}
+
+/** One for each expense added here, so that adding the next does not end it for the others. */
+function Watched({ address }: { address: string }) {
+  useWatching(address, { tellAfter: true })
+  return null
+}
+
+/** In place of the form once its expense is saved, until its receipts are there too. */
+function SendingReceipts({
+  place,
+  files,
+  places,
+  onDone,
+  onClose,
+}: {
+  place: Place
+  files: readonly SavedFile[]
+  /** Everything added in this sheet. It stays open while any of that is on its way or failed. */
+  places: readonly Place[]
+  onDone: (count: number) => void
+  onClose: () => void
+}) {
+  const { uploads } = useUploads()
+  const added = new Set(places.map(({ address }) => address))
+  const open = uploads.some(
+    (upload) =>
+      upload.place !== null &&
+      added.has(upload.place.address) &&
+      (isActive(upload) || upload.state === 'failed'),
+  )
+  const here = uploads.filter((upload) => upload.place?.address === place.address)
+  const count = files.length + savedMeanwhile(files, here).length
+
+  const told = useRef(false)
+  useEffect(() => {
+    if (open || told.current) return
+    told.current = true
+    onDone(count)
+  })
+
+  return (
+    <>
+      <Receipts list={place.address} place={place} files={files} canAdd justAdded />
+      <Button variant="secondary" onClick={onClose}>
+        Close
+      </Button>
     </>
   )
 }
@@ -141,10 +302,13 @@ function ExpenseForm({
   start,
   adding,
   onSubmit,
+  children,
 }: {
   start: Draft
   adding: boolean
   onSubmit: (draft: Draft, another: boolean) => Promise<void>
+  /** Under the fields. */
+  children: ReactNode
 }) {
   const [draft, setDraft] = useState(start)
   const set = <K extends keyof Draft>(field: K) => (value: Draft[K]) => {
@@ -202,6 +366,7 @@ function ExpenseForm({
         checked={draft.is_refund}
         onChange={set('is_refund')}
       />
+      {children}
       <SubmitButton
         onClick={() => {
           another.current = false
@@ -234,14 +399,19 @@ function Suggested({ id, values = [] }: { id: string; values?: readonly string[]
   )
 }
 
-/** Deletes right away, with Undo in the toast instead of a question first. */
+/**
+ * Without receipts it deletes right away, with Undo in the toast instead of a question first. With
+ * receipts it asks, because those are gone for good.
+ */
 function DeleteExpense({
   carId,
   expense,
+  files,
   onDeleted,
 }: {
   carId: number
   expense: Expense
+  files: readonly SavedFile[]
   onDeleted: () => void
 }) {
   const showToast = useToast()
@@ -249,20 +419,39 @@ function DeleteExpense({
   // Set at once, so a second press in the same moment sends nothing either.
   const sending = useRef(false)
   const [error, setError] = useState<string | null>(null)
+  /** How many receipts the question is about. */
+  const [asking, setAsking] = useState<number | null>(null)
+
+  const address = receiptsAddress(expense.id)
+  const { uploads } = useUploads()
+  const here = uploads.filter((upload) => upload.place?.address === address)
+  const receipts =
+    files.length + savedMeanwhile(files, here).length + here.filter(isActive).length
+
+  const forget = () => {
+    forgetPlaces((place) => place.address === address)
+  }
 
   async function remove() {
     if (sending.current) return
+    setError(null)
+    if (receipts > 0) {
+      setAsking(receipts)
+      return
+    }
     sending.current = true
     setBusy(true)
-    setError(null)
     try {
       await save(() => deleteExpense(expense.id))
     } catch (caught) {
       setError(describeError(caught))
+      // It has receipts by now that are not on screen. Loaded again, the next press asks.
+      if (caught instanceof ApiError && caught.status === 409) loadAgain()
       sending.current = false
       setBusy(false)
       return
     }
+    forget()
     onDeleted()
     showToast('Deleted the expense', {
       onUndo: async () => {
@@ -278,6 +467,26 @@ function DeleteExpense({
       <Button variant="danger" aria-disabled={busy} onClick={() => void remove()}>
         Delete expense
       </Button>
+      {asking !== null && (
+        <ConfirmDialog
+          title="Delete this expense?"
+          confirmLabel="Delete expense"
+          danger
+          onCancel={() => {
+            setAsking(null)
+          }}
+          onConfirm={async () => {
+            // Nothing arrives at it any more. When deleting fails, those can be tried again.
+            holdBack(address)
+            await save(() => deleteExpense(expense.id, { withFiles: true }))
+            forget()
+            onDeleted()
+            showToast(`Deleted the expense and ${countReceipts(asking)}`)
+          }}
+        >
+          <p>This also deletes {countReceipts(asking)}. This cannot be undone.</p>
+        </ConfirmDialog>
+      )}
     </>
   )
 }

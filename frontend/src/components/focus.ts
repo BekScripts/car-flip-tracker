@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent as ReactFocusEvent } from 'react'
 
 // When the control that has the focus goes away, the browser puts the focus back at the top of the
 // page, and someone on a keyboard or a screen reader has to find their place again. These give it a
@@ -69,6 +69,29 @@ export function useReturnFocus(sheetOpen: boolean, loading: boolean, fallbackId:
         focused instanceof HTMLElement && focused !== document.body
           ? { element: focused, opened: false }
           : null
+    },
+  }
+}
+
+/**
+ * For a part whose controls come and go by themselves, such as those of a photo that is being sent.
+ * When the one with the focus goes, the focus goes to the place that `fallback` gives. Put the two
+ * handlers on the element around those controls.
+ */
+export function useKeptFocus(fallback: () => HTMLElement | null) {
+  const inside = useRef(false)
+  useLayoutEffect(() => {
+    if (!inside.current || !focusLost()) return
+    inside.current = false
+    focusOn(fallback())
+  })
+  return {
+    onFocus: () => {
+      inside.current = true
+    },
+    onBlur: (event: ReactFocusEvent<HTMLElement>) => {
+      // Not when the control itself is going.
+      if (event.target.isConnected) inside.current = false
     },
   }
 }

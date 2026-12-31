@@ -204,6 +204,14 @@ export async function save<T>(send: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * Load everything on screen again after something changed that no form had to wait for, such as
+ * the last of some photos that were sent. For anything else, use save.
+ */
+export function loadAgain() {
+  reloadAll()
+}
+
 function reloadAll(back = false) {
   changes++
   tell()

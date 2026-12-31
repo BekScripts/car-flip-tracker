@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { CarDetail } from '../../api/cars.ts'
 import { useLoad } from '../../api/data.ts'
 import { fetchExpenses, type Expense } from '../../api/expenses.ts'
@@ -12,8 +12,10 @@ import { EmptyState, LoadedState } from '../../components/States.tsx'
 import { EXPENSE_CATEGORIES } from '../../domain/expenses.ts'
 import { PURCHASED_STAGES } from '../../domain/stages.ts'
 import { formatDate } from '../../format/date.ts'
+import { forgetSaved, useUploads } from '../../files/uploads.ts'
 import { formatMoney } from '../../format/money.ts'
 import { ExpenseSheet } from '../ExpenseSheet.tsx'
+import { countReceipts, receiptsAddress } from '../receiptPlace.ts'
 
 /** What was spent on a bought car: the total, by category, and every expense and refund. */
 export function CarCosts({ car }: { car: CarDetail }) {
@@ -26,6 +28,14 @@ function Costs({ carId }: { carId: number }) {
   const expenses = useLoad(`expenses of car ${String(carId)}`, (signal) =>
     fetchExpenses(carId, signal),
   )
+  const loaded = expenses.data?.expenses
+  useEffect(() => {
+    if (loaded) forgetSaved(loaded.flatMap(({ files }) => files.map(({ id }) => id)))
+  }, [loaded])
+  const { uploads } = useUploads()
+  const notAdded = (id: number) =>
+    uploads.filter(({ place, state }) => state === 'failed' && place?.address === receiptsAddress(id))
+      .length
   // The id of the expense being edited, or 'new'.
   const [open, setOpen] = useState<number | 'new' | null>(null)
   const close = () => {
@@ -78,6 +88,7 @@ function Costs({ carId }: { carId: number }) {
                   <ExpenseRow
                     key={expense.id}
                     expense={expense}
+                    notAdded={notAdded(expense.id)}
                     onClick={() => {
                       setOpen(expense.id)
                     }}
@@ -91,7 +102,8 @@ function Costs({ carId }: { carId: number }) {
       {open !== null && (
         <ExpenseSheet
           carId={carId}
-          edit={open === 'new' ? undefined : { id: open, expenses }}
+          expenses={expenses}
+          edit={open === 'new' ? undefined : open}
           onClose={close}
           onDeleted={() => {
             close()
@@ -104,12 +116,23 @@ function Costs({ carId }: { carId: number }) {
 }
 
 /** A refund says so in words and has a minus sign. Its color only repeats that. */
-function ExpenseRow({ expense, onClick }: { expense: Expense; onClick: () => void }) {
+function ExpenseRow({
+  expense,
+  notAdded,
+  onClick,
+}: {
+  expense: Expense
+  /** Receipts that failed and can still be tried again in its sheet. */
+  notAdded: number
+  onClick: () => void
+}) {
   const category = EXPENSE_CATEGORIES[expense.category]
   const subtitle = [
     expense.description === null ? null : category,
     expense.vendor,
     <Day>{formatDate(expense.date)}</Day>,
+    expense.files.length > 0 && countReceipts(expense.files.length),
+    notAdded > 0 && <span className="receipts-missing">{notAdded} not added</span>,
   ]
   return (
     <ListRow

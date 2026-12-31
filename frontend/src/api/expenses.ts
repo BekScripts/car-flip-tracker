@@ -1,5 +1,6 @@
 import type { ExpenseCategory } from '../domain/expenses.ts'
 import { getJson, sendJson } from './client.ts'
+import type { SavedFile } from './files.ts'
 
 /** An expense or refund of a car. A refund's amount is positive too, and lowers the cost. */
 export interface Expense {
@@ -11,6 +12,8 @@ export interface Expense {
   vendor: string | null
   amount_cents: number
   is_refund: boolean
+  /** Its receipts, oldest first. */
+  files: SavedFile[]
   created_at: string
   updated_at: string
 }
@@ -24,6 +27,8 @@ export interface ExpenseList {
   refunded_cents: number
   /** Spent minus refunded. */
   total_cents: number
+  /** Whether the app takes files at all. */
+  can_add_files: boolean
 }
 
 /** What was typed before, the most recently used first. */
@@ -54,8 +59,9 @@ export const createExpense = async (carId: number, expense: ExpenseInput) =>
 export const updateExpense = async (id: number, expense: ExpenseInput) =>
   (await sendJson('PATCH', `/api/expenses/${String(id)}`, expense)) as Expense
 
-export const deleteExpense = async (id: number) => {
-  await sendJson('DELETE', `/api/expenses/${String(id)}`)
+/** One with files is only deleted with `withFiles`, so that they never go unseen. */
+export const deleteExpense = async (id: number, { withFiles = false } = {}) => {
+  await sendJson('DELETE', `/api/expenses/${String(id)}${withFiles ? '?with_files=true' : ''}`)
 }
 
 /** The expense as the API takes it, for example to add it back after deleting it. */
