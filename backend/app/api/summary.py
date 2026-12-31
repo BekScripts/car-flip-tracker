@@ -5,11 +5,11 @@ from fractions import Fraction
 from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
 
 from app import dates
 from app.api.cars import CarResponse, Db
 from app.api.security import CurrentSession
+from app.cars import with_stage_changes
 from app.models import Car, Stage
 from app.money import round_cents
 from app.results import results_of_cars
@@ -55,11 +55,12 @@ def get_summary(session: CurrentSession, db: Db) -> Summary:
         db.scalars(
             select(Car)
             .where(Car.owned_by(session.user_id))
-            .options(selectinload(Car.stage_changes))
             .order_by(Car.updated_at.desc(), Car.id.desc())
         )
     )
     figures = results_of_cars(db, cars, today)
+    # Last, so that a car deleted meanwhile is left out with its figures.
+    cars = with_stage_changes(db, cars)
 
     sold = sorted(
         (car for car in cars if car.stage == Stage.SOLD),
@@ -73,7 +74,9 @@ def get_summary(session: CurrentSession, db: Db) -> Summary:
 
     return Summary(
         year=today.year,
-        money_tied_up_cents=sum(result.money_tied_up_cents or 0 for result in figures.values()),
+        money_tied_up_cents=sum(
+            figures[car.id].money_tied_up_cents or 0 for car in cars if car.id in figures
+        ),
         profit_cents=profit,
         cars_sold=count,
         average_profit_cents=round_cents(Fraction(profit, count)) if count else None,

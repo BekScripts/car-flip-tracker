@@ -1,9 +1,35 @@
 """What a car needs in each stage, and which moves are allowed. See "Stages" in docs/domain.md."""
 
-from app.models import PURCHASED_STAGES, Car, Stage
+from collections import defaultdict
+from collections.abc import Iterable
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import set_committed_value
+
+from app.models import PURCHASED_STAGES, Car, Stage, StageChange
 
 # Between these stages a car can move forward, backward or skip stages.
 WORKING_STAGES = (Stage.BOUGHT, Stage.SHIPPING, Stage.REPAIR, Stage.LISTED)
+
+
+def with_stage_changes(db: Session, found: Iterable[Car]) -> list[Car]:
+    """The cars with their stage changes loaded, in one query for all of them.
+
+    Leaves out a car that was deleted after it was read, because a saved car always has a stage
+    change. Read these last: everything read before them is then whole for the cars that are left.
+    """
+    cars = list(found)
+    if not cars:
+        return []
+    changes: dict[int, list[StageChange]] = defaultdict(list)
+    query = select(StageChange).where(StageChange.car_id.in_([car.id for car in cars]))
+    for change in db.scalars(query.order_by(StageChange.date, StageChange.id)):
+        changes[change.car_id].append(change)
+    left = [car for car in cars if car.id in changes]
+    for car in left:
+        set_committed_value(car, "stage_changes", changes[car.id])
+    return left
 
 
 class MoveRefused(Exception):

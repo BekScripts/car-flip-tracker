@@ -19,6 +19,7 @@ from app import dates, loans
 from app.api.cars import Db, RequiredText, refuse
 from app.api.fields import MAX_INTEGER, Cents, OptionalText
 from app.api.ownership import (
+    first_or_404,
     get_owned_or_404,
     lock_child_or_404,
     lock_owned,
@@ -577,7 +578,12 @@ def create_loan(body: LoanCreate, session: CurrentSession, db: Db) -> LoanDetail
 @router.get("/loans/{loan_id}")
 def get_loan(loan_id: int, session: CurrentSession, db: Db) -> LoanDetail:
     """The loan with each car's share and every payment, and how far it is paid off today."""
-    return detail_of(get_owned_or_404(db, Loan, loan_id, session.user_id))
+    loan = get_owned_or_404(db, Loan, loan_id, session.user_id)
+    # The payments are read before the shares, so a loan that still has a share has them all.
+    loans.payments_of(loan)
+    found = loans.with_shares([loan])
+    # A car in a loan cannot be deleted, so when one is gone, the loan was deleted before it.
+    return detail_of(first_or_404(each for each in found if all(s.car for s in each.shares)))
 
 
 @router.patch("/loans/{loan_id}")
