@@ -27,6 +27,11 @@ export default function BusinessPage() {
       <PageHeader title="Business" />
       <List>
         <ListRow
+          to="/business/reports"
+          title="Reports"
+          subtitle="Profit, costs and bids of a year or all time, by month, car, make and auction source"
+        />
+        <ListRow
           to="/business/overhead"
           title="Overhead"
           subtitle="Insurance, rent, tools and other costs not tied to one car"

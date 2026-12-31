@@ -145,6 +145,7 @@ describe('the car count row on Business', () => {
     const list = link.closest('ul')
     if (!list) throw new Error('Expected the panel')
     expect(within(list).getAllByRole('link').map((each) => each.getAttribute('href'))).toEqual([
+      '/business/reports',
       '/business/overhead',
       '/business/car-count',
     ])

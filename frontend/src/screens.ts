@@ -3,6 +3,7 @@ import BidPage from './bids/BidPage.tsx'
 import BusinessPage from './business/BusinessPage.tsx'
 import CarCountPage from './business/CarCountPage.tsx'
 import OverheadPage from './business/OverheadPage.tsx'
+import ReportsPage from './business/ReportsPage.tsx'
 import AddCarPage from './cars/AddCarPage.tsx'
 import CarPage from './cars/CarPage.tsx'
 import CarsPage from './cars/CarsPage.tsx'
@@ -65,6 +66,7 @@ export const SCREENS: Readonly<
   '/loans/:id/edit': EditLoanPage,
   '/business': BusinessPage,
   '/business/overhead': OverheadPage,
+  '/business/reports': ReportsPage,
   '/business/car-count': CarCountPage,
   '/more': MorePage,
 }
