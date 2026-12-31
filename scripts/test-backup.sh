@@ -294,7 +294,8 @@ fails_with "FAILED: backup" scripts/backup.sh
 # a stack and storage folder of its own, and beside the tests below, because it does not need them.
 older_install() {
   set +m
-  project="$old_project" server="$old_server" tmp="$tmp/older" pause="$tmp/older/pause"
+  project="$old_project" server="$old_server" tmp="$tmp/older"
+  pause="$tmp/pause"
 
   echo "== An install from before the photos and PDFs"
   files_commit="$(git -C "$repo" log --diff-filter=A --format=%H -- backend/app/files.py | tail -n 1)"

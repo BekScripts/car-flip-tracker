@@ -221,9 +221,8 @@ You may have to log in once more there. Tailscale must be connected whenever you
 
 Every night the server backs up the database and all photos and PDFs with
 [restic](https://restic.readthedocs.io/), encrypts them before they leave the house, and sends them to a
-storage bucket outside the house. Any storage that
-speaks the S3 protocol works, such as Backblaze B2, Cloudflare R2, Wasabi or Amazon S3, so you can
-switch provider later.
+storage bucket outside the house. Any storage that speaks the S3 protocol works, such as Backblaze B2,
+Cloudflare R2, Wasabi or Amazon S3, so you can switch provider later.
 
 **At the provider**, in a browser: create a private bucket, then an access key that can only use that
 bucket. Note the bucket's S3 endpoint, shown on the bucket's page.
@@ -340,9 +339,9 @@ the app again. It needs free space on the disk for two copies of the photos and 
 anything fails before the swap, the app starts again as it was. After the swap, the old database is only
 deleted once the app works, and the script prints how to go back to it.
 
-If the power goes off meanwhile, run `scripts/restore.sh --replace-live` again. It either starts over, or
-says that the old database is still there and what to do with it. To only start the app again as it was
-before a swap, run `docker compose up -d --wait api`.
+If the power goes off meanwhile, run the same command again, **with the ID of the backup you chose**.
+Without an ID it could take the backup from just before the restore, which is now the latest. It either
+starts over, or says that the old database is still there and what to do with it.
 
 **When all photos and PDFs are gone** but the database is not, backups fail, no old backup is removed,
 and updates are refused. The database is still saved each time, with the tag `files-missing` in the list.

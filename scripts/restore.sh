@@ -162,7 +162,8 @@ scratch="${live}_restore"
 old="${live}_before_restore"
 if [ -n "$replace" ] && database_exists "$old"; then
   explain_old_database
-  fail "the database $old is still there, from a restore that was stopped halfway. Nothing was changed."
+  fail "the database $old is still there, from a restore that was stopped halfway. Nothing was changed. \
+To restore again after that, give the ID of the backup, because the latest one can be from just before."
 fi
 
 snapshot="$(find_snapshot "$chosen")"
