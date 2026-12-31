@@ -32,6 +32,11 @@ def get_owned_or_404[T: Owned](db: Session, model: type[T], row_id: int, user_id
     return _found_or_404(db.scalar(_owned(model, row_id, user_id)))
 
 
+def first_or_404[T](rows: Iterable[T]) -> T:
+    """The row that is left, or a 404 when it was left out, as by with_stage_changes."""
+    return _found_or_404(next(iter(rows), None))
+
+
 def _locked[T: Owned](query: Select[tuple[T]]) -> Select[tuple[T]]:
     # Fresh values, in case a row was loaded before it was locked.
     return query.with_for_update().execution_options(populate_existing=True)

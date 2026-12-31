@@ -11,11 +11,11 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import AfterValidator, BaseModel, ConfigDict, field_validator
 from sqlalchemy import ColumnElement, Text, cast, func, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
 from app import cars, dates
 from app.api.fields import Cents, OptionalText, RecordDate
-from app.api.ownership import get_owned_or_404, lock_owned_or_404
+from app.api.ownership import first_or_404, get_owned_or_404, lock_owned_or_404
 from app.api.security import CurrentSession
 from app.db import get_db
 from app.models import (
@@ -285,13 +285,13 @@ def list_cars(
     query = (
         select(Car)
         .where(Car.owned_by(session.user_id), *search(q))
-        .options(selectinload(Car.stage_changes))
         # GREATEST skips the NULL of a car without expenses.
         .order_by(func.greatest(Car.updated_at, last_expense).desc(), Car.id.desc())
     )
     if stage:
         query = query.where(Car.stage.in_(stage))
-    return [CarResponse.model_validate(car) for car in db.scalars(query)]
+    found = cars.with_stage_changes(db, db.scalars(query))
+    return [CarResponse.model_validate(car) for car in found]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -312,7 +312,8 @@ def create_car(body: CarCreate, session: CurrentSession, db: Db) -> CarDetailRes
 
 @router.get("/{car_id}")
 def get_car(car_id: int, session: CurrentSession, db: Db) -> CarDetailResponse:
-    return CarDetailResponse.model_validate(get_owned_or_404(db, Car, car_id, session.user_id))
+    car = get_owned_or_404(db, Car, car_id, session.user_id)
+    return CarDetailResponse.model_validate(first_or_404(cars.with_stage_changes(db, [car])))
 
 
 @router.patch("/{car_id}")
