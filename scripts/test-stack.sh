@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Deploy the last commit with scripts/deploy.sh into a throwaway production stack and check it from
-# the outside. Uses its own clone, project name, port and database, and removes them at the end.
+# the outside, and that an update without a proven backup is refused and changes nothing. Uses its own
+# clone, project name, port and database, and removes them at the end.
 set -euo pipefail
 
 email="owner@example.com"
@@ -10,6 +11,10 @@ port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0))
 url="http://localhost:$port"
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Compose takes the shell's values over those in .env, so an exported one could reach another stack.
+# shellcheck disable=SC2046 # one name per word
+unset DEPLOY_WITHOUT_BACKUPS $(compgen -v COMPOSE_) \
+  $(sed -n 's/^#\{0,1\}\([A-Z][A-Z0-9_]*\)=.*/\1/p' "$repo/.env.example")
 tmp="$(mktemp -d)"
 server="$tmp/server"
 
@@ -36,15 +41,80 @@ commit() {
   git -C "$1" -c user.name=test -c user.email=test@example.com commit --quiet --allow-empty -m "$2"
 }
 
-# refuses <expected message> [command...]: the deploy must stop with this message.
+# refuses <expected message> [command...]: the deploy must stop with this message. Leaves what it
+# said in $tmp/refusal.
 refuses() {
   local expected="$1" output
   shift
   if output="$("$@" scripts/deploy.sh 2>&1)"; then
     fail "deploy.sh should have refused: $expected"
   fi
-  grep -qF "$expected" <<<"$output" || fail "expected '$expected' but got: $output"
+  echo "$output" >"$tmp/refusal"
+  grep -qF -- "$expected" "$tmp/refusal" || fail "expected '$expected' but got: $output"
   pass "deploy refuses: $expected"
+}
+
+db_volume="${project}_db-data"
+
+migration() {
+  docker compose exec -T db sh -c \
+    'exec psql -qAtX -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT version_num FROM alembic_version"'
+}
+
+# The parts of the stack that exist without a container: the built images and the database volume.
+images_and_volume() {
+  docker image inspect --format '{{.Id}}' "$project-api" "$project-web" &&
+    docker volume inspect --format '{{.Name}} {{.CreatedAt}}' "$db_volume"
+}
+
+# Everything that a refused update must leave alone.
+state() {
+  local containers
+  containers="$(docker compose ps --all --quiet | sort)" || return 1
+  [ -n "$containers" ] || return 1
+  # shellcheck disable=SC2086 # one container ID per word
+  images_and_volume &&
+    docker inspect --format \
+      '{{.Name}} {{.Id}} {{.Image}} {{.State.Status}} {{.State.StartedAt}} {{.RestartCount}}' $containers &&
+    # Holds the migration too. Without the lines that differ on every dump.
+    docker compose exec -T db sh -c 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' |
+    grep -v -e '^\\restrict' -e '^\\unrestrict' &&
+    find . -maxdepth 2 \( -name '.deployed*' -o -name backup.env -o -path './backup-status/*' \) \
+      -exec cksum {} + | sort
+}
+
+# refuses_update <missing parts> <expected message> [command...]: the update must stop with this
+# message, list this many missing parts, and change nothing.
+refuses_update() {
+  local parts="$1" before after
+  shift
+  before="$(state)" || fail "could not read the state of the stack"
+  refuses "$@"
+  grep -qF "the running version was not touched" "$tmp/refusal" ||
+    fail "the message does not say that nothing was touched: $(cat "$tmp/refusal")"
+  [ "$(grep -c '^- ' "$tmp/refusal" || true)" -eq "$parts" ] ||
+    fail "expected $parts missing parts but got: $(cat "$tmp/refusal")"
+  after="$(state)" || fail "could not read the state of the stack"
+  [ "$after" = "$before" ] || fail "the refused update changed: $(diff <(echo "$before") <(echo "$after"))"
+}
+
+# ago <seconds>: that long ago, in the format of the files in backup-status.
+ago() {
+  python3 -c 'import datetime as d, sys
+print((d.datetime.now(d.timezone.utc) - d.timedelta(seconds=int(sys.argv[1]))).strftime("%Y-%m-%dT%H:%M:%SZ"))' "$1"
+}
+
+# Made-up files that say backups work. Nothing is ever sent to this address.
+pretend_backups() {
+  printf '%s\n' RESTIC_REPOSITORY=s3:http://127.0.0.1:1/none AWS_ACCESS_KEY_ID=test \
+    AWS_SECRET_ACCESS_KEY=test RESTIC_PASSWORD=test >backup.env
+  chmod 600 backup.env
+  echo "$(ago 60) 1a2b3c4d" >backup-status/last-backup
+  echo "$(ago 60) 1a2b3c4d" >backup-status/last-restore-test
+}
+
+no_backups() {
+  rm -f backup.env backup-status/last-backup backup-status/last-restore-test
 }
 
 # request <expected status> <method> <path> [curl options...]: leaves the body in $tmp/body.
@@ -72,8 +142,17 @@ refuses "Docker is not installed" env PATH="$tmp/no-docker"
 refuses "Docker Compose is 2.24.3" env PATH="$tmp/old-compose:$PATH"
 refuses ".env is missing"
 
+# Marks the database volume as a throwaway one, which DEPLOY_WITHOUT_BACKUPS needs. A volume can only
+# get a label when it is created. Outside the checkout, which must have no local changes.
+cat >"$tmp/throwaway.yml" <<YAML
+volumes:
+  db-data:
+    labels:
+      car-flip-tracker.throwaway: "$project"
+YAML
 cat >.env <<ENV
 COMPOSE_PROJECT_NAME=$project
+COMPOSE_FILE=docker-compose.yml:$tmp/throwaway.yml
 POSTGRES_USER=carflip
 POSTGRES_DB=carflip
 POSTGRES_PASSWORD=$(openssl rand -hex 32)
@@ -93,8 +172,15 @@ commit . "Only on the server"
 refuses "commits that are not on GitHub"
 git reset --quiet --hard origin/main
 
-echo "== First install"
+echo "== First install, without backups"
+[ -z "$(docker compose ps --all --quiet)" ] || fail "there are containers before the first install"
+sed -i.bak 's|^APP_ORIGIN=.*|APP_ORIGIN=not-an-address|' .env && rm .env.bak
+refuses "APP_ORIGIN: Value error" env DEPLOY_WAIT_SECONDS=30
+sed -i.bak "s|^APP_ORIGIN=.*|APP_ORIGIN=$url|" .env && rm .env.bak
 scripts/deploy.sh
+pass "after a mistake in .env, the first install works once it is fixed"
+[ "$(cat .deployed)" = "$project $(git rev-parse HEAD)" ] || fail ".deployed is $(cat .deployed)"
+pass ".deployed names the project and the commit"
 
 echo "== Only web publishes a port, and only on 127.0.0.1"
 containers="$(docker compose ps --all --quiet)"
@@ -155,13 +241,148 @@ grep -qF "\"$email\"" "$tmp/body" || fail "/api/auth/me returned $(cat "$tmp/bod
 request 204 POST /api/auth/logout --header "Origin: $url" --cookie "$tmp/cookies"
 request 401 GET /api/auth/me --cookie "$tmp/cookies"
 
-echo "== Update to a new commit, keeping the data"
+echo "== The same version again, with a changed .env and no backups"
+echo "APP_TIMEZONE=America/Chicago" >>.env
+scripts/deploy.sh
+[ "$(docker compose exec -T api printenv APP_TIMEZONE)" = America/Chicago ] ||
+  fail "the change in .env was not applied"
+pass "the change was applied"
+
+echo "== An update without a proven backup is refused, also when an old deploy.sh pulls the new one"
+old_migration="$(migration)"
+new_migration="cf0000000140"
 git clone --quiet "$tmp/origin.git" "$tmp/laptop"
+# deploy.sh as it was before it checked for backups.
+git -C "$repo" show 1e2ad54856513fa301e1fedcef0ae2295bf49f3d:scripts/deploy.sh >"$tmp/laptop/scripts/deploy.sh"
+git -C "$tmp/laptop" add scripts/deploy.sh
+commit "$tmp/laptop" "The old deploy.sh"
+git -C "$tmp/laptop" push --quiet origin main
+git pull --quiet --ff-only origin main
+! grep -q check_backups scripts/deploy.sh || fail "the server does not have the old deploy.sh"
+cp "$repo/scripts/deploy.sh" "$tmp/laptop/scripts/deploy.sh"
+# Changes nothing, but shows whether the migrations ran.
+cat >"$tmp/laptop/backend/alembic/versions/$new_migration.py" <<PYTHON
+revision = "$new_migration"
+down_revision = "$old_migration"
+branch_labels = None
+depends_on = None
+
+
+def upgrade() -> None:
+    pass
+
+
+def downgrade() -> None:
+    pass
+PYTHON
+git -C "$tmp/laptop" add scripts/deploy.sh backend/alembic/versions
 commit "$tmp/laptop" "A new version"
 git -C "$tmp/laptop" push --quiet origin main
-scripts/deploy.sh | tee "$tmp/output"
+refuses_update 3 "backup.env is missing"
+[ "$(git rev-parse HEAD)" = "$(git -C "$tmp/laptop" rev-parse HEAD)" ] ||
+  fail "the old deploy.sh did not pull the new version"
+grep -q check_backups scripts/deploy.sh || fail "the new deploy.sh was not pulled"
+refuses_update 3 "backup.env is missing"
+pass "refused again on the second run"
+request 200 GET /api/health
+
+echo "== Each part of a proven backup is needed"
+pretend_backups
+rm backup.env
+refuses_update 1 "- backup.env is missing"
+for name in last-backup last-restore-test; do
+  pretend_backups
+  rm "backup-status/$name"
+  refuses_update 1 "- backup-status/$name does not show"
+done
+# Both at the same time, to save time. The message must list both.
+for content in "" broken "$(ago 60)" "2026-13-01T00:00:00Z 1a2b3c4d" "$(ago -3600) 1a2b3c4d"; do
+  echo "$content" >backup-status/last-backup
+  echo "$content" >backup-status/last-restore-test
+  refuses_update 2 "- backup-status/last-backup does not show"
+  grep -qF -- "- backup-status/last-restore-test does not show" "$tmp/refusal" ||
+    fail "the restore test is not listed: $(cat "$tmp/refusal")"
+done
+pretend_backups
+echo "$(ago $((14 * 86400 + 60))) 1a2b3c4d" >backup-status/last-restore-test
+refuses_update 1 "- backup-status/last-restore-test is older than 14 days"
+
+echo "== DEPLOY_WITHOUT_BACKUPS is refused outside a throwaway stack"
+refuses_update 0 "there is a backup.env" env DEPLOY_WITHOUT_BACKUPS=throwaway
+no_backups
+refuses_update 0 'its value is not "throwaway"' env DEPLOY_WITHOUT_BACKUPS=1
+echo "DEPLOY_WITHOUT_BACKUPS=throwaway" >>.env
+refuses_update 3 "backup.env is missing"
+sed -i.bak '/^DEPLOY_WITHOUT_BACKUPS=/d' .env && rm .env.bak
+
+# A docker that only answers the questions deploy.sh may ask before it goes ahead. Anything else
+# would change something, so it is noted and fails. FAKE_PROJECT is the project name that it
+# reports, and FAKE_FAILURE the question it does not answer.
+# The default name is only ever reported, never used: a real stack may have it on this machine.
+mkdir "$tmp/fake-docker"
+cat >"$tmp/fake-docker/docker" <<SH
+#!/bin/sh
+docker="$(command -v docker)"
+if [ -n "\$FAKE_FAILURE" ]; then
+  case "\$*" in "\$FAKE_FAILURE"*) echo "Cannot connect to the Docker daemon" >&2; exit 1 ;; esac
+fi
+case "\$*" in
+  "compose config")
+    config="\$("\$docker" compose config)" || exit 1
+    echo "\$config" | sed "s/^name: .*/name: \${FAKE_PROJECT:-$project}/"
+    ;;
+  info | "version "* | "compose version "* | "compose config --services" | "compose ps "* | \\
+    "volume ls "* | "volume inspect "*) exec "\$docker" "\$@" ;;
+  *) echo "docker \$*" >>"$tmp/forbidden"; exit 1 ;;
+esac
+SH
+chmod +x "$tmp/fake-docker/docker"
+only_asks() {
+  [ ! -e "$tmp/forbidden" ] || fail "a refused deploy ran: $(cat "$tmp/forbidden")"
+  pass "it only asked Docker questions"
+}
+refuses_update 0 "the project is car-flip-tracker" \
+  env DEPLOY_WITHOUT_BACKUPS=throwaway FAKE_PROJECT=car-flip-tracker PATH="$tmp/fake-docker:$PATH"
+only_asks
+
+echo "== No answer from Docker is not a first install"
+for question in "compose ps" "volume ls"; do
+  refuses "Docker did not say" env FAKE_FAILURE="$question" PATH="$tmp/fake-docker:$PATH"
+  only_asks
+done
+
+echo "== Update to a new commit, keeping the data"
+[ "$(migration)" = "$old_migration" ] || fail "the migrations ran in a refused update"
+DEPLOY_WITHOUT_BACKUPS=throwaway scripts/deploy.sh | tee "$tmp/output"
+[ "$(migration)" = "$new_migration" ] || fail "the update did not run the new migration"
+pass "the new migration only ran now"
 grep -qF "Deployed $(git -C "$tmp/laptop" rev-parse --short HEAD) A new version" "$tmp/output" ||
   fail "the new commit was not deployed"
+request 200 POST /api/auth/login --header "Origin: $url" --json "$login"
+
+echo "== Only the version and project in .deployed may start again without backups"
+cp .deployed "$tmp/deployed"
+rm .deployed
+refuses_update 3 "backup.env is missing"
+for content in "" broken "$project $(git rev-parse --short HEAD)" \
+  "$project $(git rev-parse HEAD^)" "car-flip-tracker $(git rev-parse HEAD)" \
+  "$(cat "$tmp/deployed") more"; do
+  echo "$content" >.deployed
+  refuses_update 3 "backup.env is missing"
+done
+cp "$tmp/deployed" .deployed
+
+echo "== A database without containers is an existing install"
+commit "$tmp/laptop" "Another version"
+git -C "$tmp/laptop" push --quiet origin main
+docker compose -p "$project" down
+before="$(images_and_volume)"
+refuses "backup.env is missing"
+[ -z "$(docker compose ps --all --quiet)" ] || fail "the refused update started containers"
+[ "$(images_and_volume)" = "$before" ] || fail "the refused update changed the images or the volume"
+cmp -s .deployed "$tmp/deployed" || fail "the refused update changed .deployed"
+pass "nothing was started"
+DEPLOY_WITHOUT_BACKUPS=throwaway scripts/deploy.sh
 request 200 POST /api/auth/login --header "Origin: $url" --json "$login"
 
 echo "== Containers starting in the wrong order, which can happen after a reboot"

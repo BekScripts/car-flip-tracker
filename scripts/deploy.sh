@@ -9,6 +9,10 @@ min_compose="2.24.4"
 min_docker_tailscale="29.0.0"
 # How long the app may take to become healthy.
 wait_seconds="${DEPLOY_WAIT_SECONDS:-180}"
+# How old the last restore test may be. It runs every week.
+max_restore_test_days=14
+# The project and commit that were last let through. Written by remember_deployed.
+deployed_file=".deployed"
 
 fail() {
   echo "Error: $*" >&2
@@ -41,8 +45,6 @@ uses_tailscale() {
 # The Tailscale machine's identity is kept in a volume that Docker Compose never creates or deletes.
 create_tailscale_volume() {
   uses_tailscale || return 0
-  local project
-  project="$(docker compose config | sed -n 's/^name: //p')"
   docker volume create "$project-tailscale-state" >/dev/null ||
     fail "could not create the volume $project-tailscale-state."
 }
@@ -98,16 +100,142 @@ check_checkout() {
 $changes"
 }
 
-# The new api runs the migrations as it starts, so back up first. Not needed on the first install.
-back_up_before_update() {
-  [ -n "$(docker compose ps --all --quiet api)" ] || return 0
-  if [ ! -f backup.env ]; then
-    echo "Warning: backups are not set up, so none was taken before this update." >&2
-    echo "See \"Backups\" in docs/server-setup.md." >&2
+# Reads what Compose really uses, after .env, the shell and all its files. Sets $project and
+# $db_volume. The config holds passwords, so it is never printed.
+read_compose_config() {
+  local config
+  config="$(docker compose config)" ||
+    fail "Docker Compose could not read its files and .env. Nothing was deployed."
+  project="$(sed -n 's/^name: //p' <<<"$config" | tr -d "\"'")"
+  db_volume="$(awk '
+    /^[^ ]/ { volumes = ($0 == "volumes:") }
+    /^  [^ ]/ { data = (volumes && $0 == "  db-data:") }
+    data && /^    name: / { print $2 }' <<<"$config" | tr -d "\"'")"
+  [ -n "$project" ] && [ -n "$db_volume" ] ||
+    fail "could not find the project or the database volume in the Compose files. Nothing was deployed."
+}
+
+# Sets $installed when there is something to lose: an api container, or the database without it, as
+# after "docker compose down". No answer from Docker is not a first install.
+find_install() {
+  local containers volumes
+  containers="$(docker compose ps --all --quiet api)" ||
+    fail "Docker did not say whether the app is installed. Nothing was deployed."
+  volumes="$(docker volume ls --quiet)" ||
+    fail "Docker did not say whether there is a database. Nothing was deployed."
+  installed=""
+  if [ -n "$containers" ] || grep -Fxq -- "$db_volume" <<<"$volumes"; then
+    installed=1
+  fi
+}
+
+# utc_time <seconds since 1970>: in the format of the files in backup-status. GNU date, then macOS.
+utc_time() {
+  date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ
+}
+
+# status_time <file>: prints the time in a file written by the backup scripts. Prints nothing when it
+# is missing, damaged or in the future.
+status_time() {
+  local line time now
+  local day='[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])'
+  local pattern="^${day}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z [0-9a-f]{8,64}\$"
+  [ -f "$1" ] && line="$(cat "$1")" || return 0
+  [[ "$line" =~ $pattern ]] || return 0
+  time="${line%% *}"
+  now="$(utc_time "$(date +%s)")" || return 0
+  # The format is fixed, so the order of the text is the order in time.
+  [[ "$time" > "$now" ]] || echo "$time"
+}
+
+# The project and commit in the file must be exactly these. Anything else does not count.
+was_deployed() {
+  printf '%s %s\n' "$project" "$commit" | cmp -s - "$deployed_file"
+}
+
+remember_deployed() {
+  local problem="could not write $deployed_file. The new version was not started."
+  printf '%s %s\n' "$project" "$commit" >"$deployed_file.new" || fail "$problem"
+  mv -f "$deployed_file.new" "$deployed_file" || fail "$problem"
+}
+
+# A link that leads nowhere counts too: someone set up backups here.
+has_backup_env() {
+  [ -e backup.env ] || [ -L backup.env ]
+}
+
+# DEPLOY_WITHOUT_BACKUPS is only for the stacks that the tests make and delete. A project name proves
+# nothing, since a real install can have any. The label does: a volume only gets one when it is
+# created, so a database that already exists can never become a throwaway one.
+check_throwaway() {
+  local reason="" label
+  if [ "$DEPLOY_WITHOUT_BACKUPS" != throwaway ]; then
+    reason="its value is not \"throwaway\""
+  elif [ "$project" = car-flip-tracker ]; then
+    reason="the project is car-flip-tracker"
+  elif has_backup_env; then
+    reason="there is a backup.env"
+  elif ! label="$(docker volume inspect \
+    --format '{{index .Labels "car-flip-tracker.throwaway"}}' "$db_volume" 2>/dev/null)" ||
+    [ "$label" != "$project" ]; then
+    reason="its database volume does not have the label of a test"
+  fi
+  [ -z "$reason" ] || fail "DEPLOY_WITHOUT_BACKUPS only works on a throwaway test stack. This is not \
+one: $reason. Unset it. Nothing was built, and the running version was not touched."
+}
+
+# Stops an update of an existing install without a backup that was proven to restore. Only reads.
+# Sets $backup_optional when the install may go on without a backup.env.
+check_backups() {
+  backup_optional=""
+  [ -n "$installed" ] || return 0
+  if [ -n "${DEPLOY_WITHOUT_BACKUPS:-}" ]; then
+    check_throwaway
+    backup_optional=1
     return 0
   fi
-  docker compose up -d --wait db || fail "the database did not start."
-  scripts/backup.sh before-update || fail "the backup failed, so the new version was not started."
+  # This version was already let through on this database, so it brings no new migration.
+  if was_deployed; then
+    backup_optional=1
+    return 0
+  fi
+
+  local missing="" tested oldest
+  [ -f backup.env ] || missing="$missing
+- backup.env is missing. Set up backups: see \"Backups\" in docs/server-setup.md"
+  [ -n "$(status_time backup-status/last-backup)" ] || missing="$missing
+- backup-status/last-backup does not show a backup. Run: scripts/backup.sh"
+  tested="$(status_time backup-status/last-restore-test)"
+  oldest="$(utc_time "$(($(date +%s) - max_restore_test_days * 86400))")" ||
+    fail "could not read the time. Nothing was deployed."
+  if [ -z "$tested" ]; then
+    missing="$missing
+- backup-status/last-restore-test does not show a restore test. Run: scripts/restore-test.sh"
+  elif [[ "$tested" < "$oldest" ]]; then
+    missing="$missing
+- backup-status/last-restore-test is older than $max_restore_test_days days: $tested. Run: scripts/restore-test.sh"
+  fi
+  [ -z "$missing" ] || fail "no update without a backup that was proven to restore.$missing
+Then run scripts/deploy.sh again. Nothing was built, and the running version was not touched."
+}
+
+# The new api runs the migrations as it starts, so back up first. Before the build, so that a failed
+# backup leaves no new images that a later "docker compose up" would start.
+back_up_before_update() {
+  [ -n "$installed" ] || return 0
+  if [ -n "$backup_optional" ] && ! has_backup_env; then
+    echo "No backup is taken: there is no backup.env, and this deploy may go on without one."
+    return 0
+  fi
+  local running
+  running="$(docker compose ps --status running --quiet db)" ||
+    fail "Docker did not say whether the database is running. Nothing was built."
+  # Never replaces the database container, which could already be a newer version of Postgres.
+  [ -n "$running" ] || docker compose up -d --wait --no-recreate db ||
+    fail "the database did not start. Nothing was built."
+  scripts/backup.sh before-update ||
+    fail "the backup failed, so the new version was not built or started. Fix it and run scripts/deploy.sh again."
+  again="The backup from just before is stored. $again"
 }
 
 # Everything runs inside main, so bash has read the whole file before git pull can replace it.
@@ -128,10 +256,18 @@ main() {
   [ "$after" = "$(git rev-parse FETCH_HEAD)" ] ||
     fail "the checkout has commits that are not on GitHub. Nothing was deployed."
 
-  docker compose build || fail "the build failed. The running version was not touched."
-  create_tailscale_volume
+  commit="$after"
+  again="Fix the problem and run scripts/deploy.sh again, not \"docker compose up\"."
+  read_compose_config
+  find_install
+  check_backups
+
   back_up_before_update
-  docker compose up -d --wait --wait-timeout "$wait_seconds" || fail_with_logs "the app did not start."
+  docker compose build || fail "the build failed. The running version was not touched. $again"
+  create_tailscale_volume
+  remember_deployed
+  docker compose up -d --wait --wait-timeout "$wait_seconds" ||
+    fail_with_logs "the app did not start. $again"
 
   local address
   if address="$(docker compose port web 80 2>/dev/null)"; then

@@ -138,7 +138,8 @@ scripts/test-backup.sh            # the same, on Linux only
 ```
 
 `scripts/test-stack.sh` deploys your last commit with `scripts/deploy.sh` as a separate production
-stack, logs in and out through the web port, and removes everything it made.
+stack, logs in and out through the web port, checks that an update without a proven backup is refused
+and changes nothing, and removes everything it made.
 
 `scripts/test-backup.sh` does the same with a local S3 server in place of the backup storage. It backs
 up, restores, runs the restore test and replaces the live database, compares the data each time, and

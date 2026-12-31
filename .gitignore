@@ -9,6 +9,10 @@ backup.env
 backup-status/*
 !backup-status/.gitkeep
 
+# What scripts/deploy.sh last let through
+.deployed
+.deployed.new
+
 # Python
 __pycache__/
 *.py[cod]
