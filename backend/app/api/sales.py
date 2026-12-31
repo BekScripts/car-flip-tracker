@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app import cars, dates
 from app.api.cars import CarDetailResponse, Db, commit, refuse
 from app.api.fields import Cents, OptionalText, RecordDate
-from app.api.ownership import get_owned_or_404
+from app.api.ownership import get_owned_or_404, lock_owned_or_404
 from app.api.security import CurrentSession
 from app.loans import CarPayoff, car_payoffs, loans_of_cars
 from app.models import Car, Expense, ExpenseCategory, Loan, LoanPayment, Stage, StageChange
@@ -149,7 +149,7 @@ def sale_change(car: Car) -> StageChange:
 
 
 def sold_car(db: Session, car_id: int, user_id: int) -> Car:
-    car = get_owned_or_404(db, Car, car_id, user_id)
+    car = lock_owned_or_404(db, Car, car_id, user_id)
     if car.stage != Stage.SOLD:
         raise HTTPException(status.HTTP_409_CONFLICT, "The car is not sold.")
     return car
@@ -185,7 +185,7 @@ def record_sale(
     With pay_off_loans, the car's share of each loan is paid off on the sale date, in the same
     transaction.
     """
-    car = get_owned_or_404(db, Car, car_id, session.user_id)
+    car = lock_owned_or_404(db, Car, car_id, session.user_id)
     if car.stage == Stage.SOLD:
         raise HTTPException(status.HTTP_409_CONFLICT, "The car is already sold. Edit the sale.")
     if car.stage not in cars.WORKING_STAGES:

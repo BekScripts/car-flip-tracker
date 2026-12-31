@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app import cars, dates
 from app.api.fields import Cents, OptionalText, RecordDate
-from app.api.ownership import get_owned_or_404
+from app.api.ownership import get_owned_or_404, lock_owned_or_404
 from app.api.security import CurrentSession
 from app.db import get_db
 from app.models import (
@@ -289,7 +289,7 @@ def get_car(car_id: int, session: CurrentSession, db: Db) -> CarDetailResponse:
 
 @router.patch("/{car_id}")
 def update_car(car_id: int, body: CarUpdate, session: CurrentSession, db: Db) -> CarDetailResponse:
-    car = get_owned_or_404(db, Car, car_id, session.user_id)
+    car = lock_owned_or_404(db, Car, car_id, session.user_id)
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(car, field, value)
     refuse(cars.field_problems(car))
@@ -300,7 +300,7 @@ def update_car(car_id: int, body: CarUpdate, session: CurrentSession, db: Db) ->
 @router.post("/{car_id}/stage")
 def move_car(car_id: int, body: StageMove, session: CurrentSession, db: Db) -> CarDetailResponse:
     """Move a car to another stage and record the change, with what the new stage needs."""
-    car = get_owned_or_404(db, Car, car_id, session.user_id)
+    car = lock_owned_or_404(db, Car, car_id, session.user_id)
     try:
         cars.check_move(car.stage, body.stage)
     except cars.MoveRefused as exc:
@@ -345,7 +345,7 @@ def undo_win(car_id: int, session: CurrentSession, db: Db) -> CarDetailResponse:
     The rest of its details stay, including the maximum bid. Refused while the car has expenses
     or is in a loan, because a car in bidding has neither.
     """
-    car = get_owned_or_404(db, Car, car_id, session.user_id)
+    car = lock_owned_or_404(db, Car, car_id, session.user_id)
     if car.stage == Stage.SOLD:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "This car is sold. Undo the sale first, then the win."
@@ -400,7 +400,7 @@ def preview_deletion(car_id: int, session: CurrentSession, db: Db) -> DeletionRe
 def delete_car(car_id: int, session: CurrentSession, db: Db) -> None:
     """Delete the car with its expenses, stage history, paperwork and offers. Not while it is in a
     loan."""
-    car = get_owned_or_404(db, Car, car_id, session.user_id)
+    car = lock_owned_or_404(db, Car, car_id, session.user_id)
     refusal = deletion_refusal(db, car)
     if refusal:
         raise HTTPException(status.HTTP_409_CONFLICT, refusal)
