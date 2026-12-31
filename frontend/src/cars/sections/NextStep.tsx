@@ -132,10 +132,15 @@ export function NextStep({ car }: { car: CarDetail }) {
   )
 }
 
-/** Move a car won by mistake back to bidding, after naming the purchase it removes. */
+/** Move a car won by mistake back to bidding, after naming everything it removes. */
 function UndoWin({ car, onClose }: { car: CarDetail; onClose: () => void }) {
   const showToast = useToast()
-  const { purchase_price_cents: price, purchase_date: bought, listed_date: listed } = car
+  const {
+    purchase_price_cents: price,
+    purchase_date: bought,
+    pickup_deadline: pickup,
+    listed_date: listed,
+  } = car
   // A won car always has its purchase. The database checks it.
   if (price === null || bought === null) return null
   return (
@@ -151,7 +156,13 @@ function UndoWin({ car, onClose }: { car: CarDetail; onClose: () => void }) {
     >
       <p>
         The car goes back to bidding. This removes its purchase price of {formatMoney(price)}
-        {listed === null ? ' and ' : ', '}purchase date of <Day>{formatDate(bought)}</Day>
+        {pickup === null && listed === null ? ' and ' : ', '}purchase date of{' '}
+        <Day>{formatDate(bought)}</Day>
+        {pickup !== null && (
+          <>
+            {listed === null ? ' and ' : ', '}pickup deadline of <Day>{formatDate(pickup)}</Day>
+          </>
+        )}
         {listed !== null && (
           <>
             {' '}

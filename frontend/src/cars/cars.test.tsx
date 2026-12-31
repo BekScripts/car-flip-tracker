@@ -404,6 +404,44 @@ describe('the car page', () => {
     )
   })
 
+  it.each([
+    [
+      'and is not listed',
+      { stage: 'bought' as const, listed_date: null },
+      ', purchase date of Mar 3, 2026 and pickup deadline of Mar 6, 2026.',
+    ],
+    [
+      'and is listed',
+      { stage: 'listed' as const, listed_date: '2026-03-10' },
+      ', purchase date of Mar 3, 2026, pickup deadline of Mar 6, 2026 and listed date of' +
+        ' Mar 10, 2026.',
+    ],
+  ])('names the pickup deadline too for a car that has one %s', async (_, fields, removed) => {
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () =>
+        jsonResponse(
+          200,
+          makeCar({
+            ...fields,
+            purchase_price_cents: 850000,
+            purchase_date: '2026-03-03',
+            pickup_deadline: '2026-03-06',
+          }),
+        ),
+      'GET /api/cars/1/results': () => jsonResponse(200, makeResults()),
+      'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
+    })
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo the win' }))
+
+    expect(screen.getByRole('dialog', { name: 'Undo the win?' }).textContent).toContain(
+      `This removes its purchase price of $8,500.00${removed}` +
+        ' Its other details stay, including the max bid.',
+    )
+  })
+
   it('says what is in the way of undoing a win, and changes nothing', async () => {
     const refusal = 'This car has 2 expenses. Delete them first.'
     const bought = makeCar({
