@@ -14,6 +14,7 @@ from app.api.export import COST_COLUMNS, EXPORTED, NOT_EXPORTED
 from app.db import Base
 from app.export import csv_text, dollars
 from app.models import (
+    AlertSnooze,
     BidDefaults,
     BidEstimate,
     Car,
@@ -497,6 +498,42 @@ def test_all_data_holds_the_users_own_paperwork(
     ]
     assert "Their keys" not in response.text
     assert "OTHER-NOTE" not in response.text
+
+
+def test_all_data_holds_the_users_own_snoozes_and_pickup_deadlines(
+    client: TestClient, db: Session, owner: User
+) -> None:
+    other = make_user(db)
+    theirs = make_car(db, other, Stage.BOUGHT, pickup_deadline=TODAY)
+    car = make_car(db, owner, Stage.BOUGHT, pickup_deadline=TODAY, purchase_date=TODAY)
+    for user, about in [(other, theirs), (owner, car)]:
+        db.add(
+            AlertSnooze(
+                user_id=user.id,
+                kind="pickup",
+                car_id=about.id,
+                date=TODAY,
+                until=dt.date(2026, 6, 4),
+            )
+        )
+    db.commit()
+
+    data = json.loads(client.get("/api/export/data.json").content)
+
+    row = db.scalars(select(AlertSnooze).where(AlertSnooze.user_id == owner.id)).one()
+    assert data["alert_snoozes"] == [
+        {
+            "id": row.id,
+            "kind": "pickup",
+            "car_id": car.id,
+            "loan_id": None,
+            "date": "2026-06-01",
+            "until": "2026-06-04",
+            "created_at": row.created_at.isoformat(),
+            "updated_at": row.updated_at.isoformat(),
+        }
+    ]
+    assert [car["pickup_deadline"] for car in data["cars"]] == ["2026-06-01"]
 
 
 @pytest.mark.parametrize(

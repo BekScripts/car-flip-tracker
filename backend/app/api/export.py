@@ -21,6 +21,7 @@ from app.api.security import CurrentSession
 from app.export import Cell, csv_text, dollars
 from app.models import (
     PURCHASED_STAGES,
+    AlertSnooze,
     BidDefaults,
     BidEstimate,
     Car,
@@ -95,6 +96,7 @@ EXPORTED: tuple[Any, ...] = (
     DealerLicense,
     PaperworkItem,
     Offer,
+    AlertSnooze,
 )
 NOT_EXPORTED = ("users", "sessions", "login_failures")
 

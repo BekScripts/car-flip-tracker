@@ -10,9 +10,9 @@ from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session
 
 from app.db import get_engine
-from app.models import Car, Offer, PaperworkItem, Stage
+from app.models import AlertSnooze, Car, Offer, PaperworkItem, Stage
 from tests.conftest import BACKEND_DIR
-from tests.factories import make_car, make_expense, make_loan, make_user
+from tests.factories import make_car, make_expense, make_loan, make_loan_payment, make_user
 
 
 def test_tests_use_the_test_database(db: Session) -> None:
@@ -74,6 +74,8 @@ def test_the_paperwork_migration_goes_down_and_up_with_data(
     command.downgrade(alembic_config, before_paperwork)
     assert "paperwork_items" not in inspect(get_engine()).get_table_names()
     assert db.scalars(select(Car.id)).all() == [car.id]
+    # A later migration changes the cars, and would wait for this read to end.
+    db.rollback()
 
     command.upgrade(alembic_config, "head")
     assert db.scalars(select(PaperworkItem)).all() == []
@@ -84,6 +86,18 @@ def test_the_paperwork_migration_goes_down_and_up_with_data(
     command.upgrade(alembic_config, "head")
     assert db.scalars(select(Car.id)).all() == [car.id]
     command.check(alembic_config)
+
+
+def rows_in(tables: list[str]) -> dict[str, list[dict[str, object]]]:
+    """Every row of the tables, without the columns that a later migration adds."""
+    with get_engine().connect() as connection:
+        return {
+            table: [
+                {column: value for column, value in row.items() if column != "pickup_deadline"}
+                for row in connection.execute(text(f"SELECT * FROM {table} ORDER BY id")).mappings()
+            ]
+            for table in tables
+        }
 
 
 def test_the_offers_migration_goes_down_and_up_with_data(
@@ -113,20 +127,18 @@ def test_the_offers_migration_goes_down_and_up_with_data(
     db.commit()
     db.close()
 
-    def old_rows() -> dict[str, list[tuple[object, ...]]]:
-        with get_engine().connect() as connection:
-            return {
-                table: [tuple(row) for row in connection.execute(text(f"SELECT * FROM {table}"))]
-                for table in [
-                    "users",
-                    "cars",
-                    "stage_changes",
-                    "expenses",
-                    "loans",
-                    "loan_shares",
-                    "paperwork_items",
-                ]
-            }
+    def old_rows() -> dict[str, list[dict[str, object]]]:
+        return rows_in(
+            [
+                "users",
+                "cars",
+                "stage_changes",
+                "expenses",
+                "loans",
+                "loan_shares",
+                "paperwork_items",
+            ]
+        )
 
     kept = old_rows()
 
@@ -144,4 +156,72 @@ def test_the_offers_migration_goes_down_and_up_with_data(
     command.upgrade(alembic_config, "head")
     assert old_rows() == kept
     assert db.scalars(select(Offer)).all() == []
+    command.check(alembic_config)
+
+
+def test_the_alerts_migration_goes_down_and_up_with_data(
+    alembic_config: Config, db: Session
+) -> None:
+    """Going down drops only the snoozes and the pickup deadlines. The rest stays as it was."""
+    before_alerts = "198d713a169e"
+    owner = make_user(db)
+    car = make_car(db, owner, Stage.BOUGHT, pickup_deadline=dt.date(2026, 6, 3))
+    sold = make_car(db, owner, Stage.SOLD)
+    make_expense(db, car)
+    loan = make_loan(db, owner, {car: 500_000, sold: 400_000})
+    make_loan_payment(db, loan)
+    until = dt.date(2026, 7, 1)
+    db.add_all(
+        [
+            Offer(car_id=sold.id, amount_cents=1_200_000, date=dt.date(2026, 5, 10)),
+            AlertSnooze(user_id=owner.id, kind="backup", until=until),
+            AlertSnooze(
+                user_id=owner.id,
+                kind="sold_loan_open",
+                car_id=sold.id,
+                loan_id=loan.id,
+                date=sold.sale_date,
+                until=until,
+            ),
+        ]
+    )
+    db.commit()
+    db.close()
+
+    def old_rows() -> dict[str, list[dict[str, object]]]:
+        return rows_in(
+            [
+                "users",
+                "cars",
+                "stage_changes",
+                "expenses",
+                "loans",
+                "loan_shares",
+                "loan_payments",
+                "offers",
+            ]
+        )
+
+    def car_columns() -> set[str]:
+        return {column["name"] for column in inspect(get_engine()).get_columns("cars")}
+
+    kept = old_rows()
+    assert [len(rows) for rows in kept.values()] == [1, 2, 2, 1, 1, 2, 1, 1]
+
+    command.downgrade(alembic_config, before_alerts)
+    assert "alert_snoozes" not in inspect(get_engine()).get_table_names()
+    assert "pickup_deadline" not in car_columns()
+    assert old_rows() == kept
+
+    command.upgrade(alembic_config, "head")
+    assert db.scalars(select(AlertSnooze)).all() == []
+    assert db.scalars(select(Car.pickup_deadline)).all() == [None, None]
+    assert old_rows() == kept
+    db.add(AlertSnooze(user_id=owner.id, kind="pickup", car_id=car.id, until=until))
+    db.commit()
+
+    command.downgrade(alembic_config, before_alerts)
+    command.upgrade(alembic_config, "head")
+    assert old_rows() == kept
+    assert db.scalars(select(AlertSnooze)).all() == []
     command.check(alembic_config)

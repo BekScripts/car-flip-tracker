@@ -3,6 +3,7 @@
 Import models from here, so that every table is registered before it is used.
 """
 
+from app.models.alerts import AlertKind, AlertSnooze
 from app.models.bids import BidDefaults, BidEstimate
 from app.models.cars import PURCHASED_STAGES, VIN_PATTERN, Car, Stage, StageChange, TitleType
 from app.models.dealer import DealerLicense
@@ -16,6 +17,8 @@ from app.models.users import LoginFailure, User, UserSession
 __all__ = [
     "PURCHASED_STAGES",
     "VIN_PATTERN",
+    "AlertKind",
+    "AlertSnooze",
     "BidDefaults",
     "BidEstimate",
     "Car",
