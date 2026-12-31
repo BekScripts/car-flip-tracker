@@ -45,6 +45,34 @@ export function useFocusLater<T extends HTMLElement>() {
   return [ref, focusLater] as const
 }
 
+/**
+ * A sheet gives the focus back to the control that opened it. When saving or deleting took that
+ * control away, the focus goes to the element with this id once the page has loaded again, instead
+ * of to the top of the page.
+ */
+export function useReturnFocus(sheetOpen: boolean, loading: boolean, fallbackId: string) {
+  const opener = useRef<{ element: HTMLElement; opened: boolean } | null>(null)
+  useEffect(() => {
+    const from = opener.current
+    if (from === null) return
+    if (sheetOpen) from.opened = true
+    // An effect of the render before the sheet opened can run after the control was pressed, so
+    // only let go of the control once its sheet was open and closed again.
+    if (sheetOpen || loading || !from.opened) return
+    opener.current = null
+    if (focusLost() && !focusOn(from.element)) focusOn(document.getElementById(fallbackId))
+  })
+  return {
+    remember() {
+      const focused = document.activeElement
+      opener.current =
+        focused instanceof HTMLElement && focused !== document.body
+          ? { element: focused, opened: false }
+          : null
+    },
+  }
+}
+
 // Try again goes away while it loads, and the focus with it. Until the answer is there, this
 // remembers where it was.
 let retry: { button: HTMLElement; part: HTMLElement | null; screen: HTMLElement | null } | null =
