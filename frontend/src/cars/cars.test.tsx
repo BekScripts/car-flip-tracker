@@ -34,6 +34,7 @@ function makeExpense(fields: Partial<Expense> = {}): Expense {
     vendor: 'AutoZone',
     amount_cents: 4500,
     is_refund: false,
+    files: [],
     created_at: '2026-12-01T15:00:00Z',
     updated_at: '2026-12-01T15:00:00Z',
     ...fields,
@@ -46,6 +47,7 @@ const noExpenses: ExpenseList = {
   spent_cents: 0,
   refunded_cents: 0,
   total_cents: 0,
+  can_add_files: false,
 }
 
 const brakePads: ExpenseList = {
@@ -54,6 +56,7 @@ const brakePads: ExpenseList = {
   spent_cents: 4500,
   refunded_cents: 0,
   total_cents: 4500,
+  can_add_files: false,
 }
 
 function open(path: string) {

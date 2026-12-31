@@ -1,4 +1,6 @@
 const TIMEOUT_MS = 8000
+/** A photo or PDF takes longer, on a slow connection and for the server to convert it. */
+const FILE_TIMEOUT_MS = 120_000
 
 /** An HTTP response the caller did not expect. */
 export class ApiError extends Error {
@@ -47,11 +49,15 @@ export function onUnauthorized(handler: () => void): () => void {
 
 interface RequestOptions extends RequestInit {
   headers?: Record<string, string>
+  timeoutMs?: number
 }
 
 /** Call the API with a timeout. A 401 means the session is gone, except when logging in. */
-export async function request(path: string, init: RequestOptions = {}): Promise<Response> {
-  const timeout = AbortSignal.timeout(TIMEOUT_MS)
+export async function request(
+  path: string,
+  { timeoutMs = TIMEOUT_MS, ...init }: RequestOptions = {},
+): Promise<Response> {
+  const timeout = AbortSignal.timeout(timeoutMs)
   const response = await fetch(path, {
     ...init,
     headers: { Accept: 'application/json', ...init.headers },
@@ -84,6 +90,25 @@ export function sendJson(
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+  })
+}
+
+/** Send a photo or PDF as it is. Its name goes in a header, since addresses are logged. */
+export function sendFile(
+  path: string,
+  file: Blob,
+  name: string,
+  signal: AbortSignal,
+): Promise<unknown> {
+  return requestJson(path, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'X-File-Name': encodeURIComponent(name),
+    },
+    body: file,
+    signal,
+    timeoutMs: FILE_TIMEOUT_MS,
   })
 }
 
