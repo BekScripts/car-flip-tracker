@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app import cars, dates
 from app.api.cars import Db
 from app.api.fields import MAX_INTEGER, Cents, OptionalText, RecordDate
-from app.api.ownership import get_owned_or_404
+from app.api.ownership import get_owned_or_404, lock_child_or_404, lock_owned_or_404
 from app.api.security import CurrentSession
 from app.models import PURCHASED_STAGES, Car, Offer, Stage
 from app.models.offers import MAX_BUYER_NAME_LENGTH, MAX_NOTE_LENGTH, MAX_PHONE_LENGTH
@@ -163,7 +163,8 @@ def bought_car(db: Session, car_id: int, user_id: int) -> Car:
 
 
 def owned_offer(db: Session, offer_id: int, user_id: int) -> Offer:
-    offer = get_owned_or_404(db, Offer, offer_id, user_id)
+    """An offer to change or delete, with its car locked."""
+    offer = lock_child_or_404(db, Offer, offer_id, Car, Offer.car_id, user_id)
     check_bought(offer.car)
     return offer
 
@@ -208,12 +209,17 @@ def response(offer: Offer, sale: SaleOn | None) -> OfferResponse:
     )
 
 
-def save(offer: Offer, body: OfferBody) -> None:
+def save(db: Session, offer: Offer, car: Car, body: OfferBody) -> OfferResponse:
+    """The answer is built before the commit lets the car go, as in save_car()."""
     offer.amount_cents = body.amount_cents
     offer.date = body.date or dates.today()
     offer.buyer_name = body.buyer_name
     offer.phone = body.phone
     offer.note = body.note
+    db.flush()
+    answer = response(offer, sale_of(db, car))
+    db.commit()
+    return answer
 
 
 @router.get("/cars/{car_id}/sale-at")
@@ -264,22 +270,19 @@ def list_offers(car_id: int, session: CurrentSession, db: Db) -> OffersResponse:
 @router.post("/cars/{car_id}/offers", status_code=status.HTTP_201_CREATED)
 def add_offer(car_id: int, body: OfferBody, session: CurrentSession, db: Db) -> OfferResponse:
     """Add an offer for a car from bought to listed. It changes nothing else about the car."""
-    car = bought_car(db, car_id, session.user_id)
+    car = lock_owned_or_404(db, Car, car_id, session.user_id)
+    check_bought(car)
     check_unsold(car)
     offer = Offer(car_id=car.id)
-    save(offer, body)
     db.add(offer)
-    db.commit()
-    return response(offer, sale_of(db, car))
+    return save(db, offer, car, body)
 
 
 @router.put("/offers/{offer_id}")
 def update_offer(offer_id: int, body: OfferBody, session: CurrentSession, db: Db) -> OfferResponse:
     """Replace an offer, also once the car is sold, such as to remove a phone number."""
     offer = owned_offer(db, offer_id, session.user_id)
-    save(offer, body)
-    db.commit()
-    return response(offer, sale_of(db, offer.car))
+    return save(db, offer, offer.car, body)
 
 
 @router.delete("/offers/{offer_id}")

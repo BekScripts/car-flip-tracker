@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app import dates, paperwork
 from app.api.cars import Db, refuse, required_text
 from app.api.fields import OptionalText, RecordDate
-from app.api.ownership import get_owned_or_404
+from app.api.ownership import get_owned_or_404, lock_child_or_404, lock_owned_or_404
 from app.api.security import CurrentSession
 from app.models import PURCHASED_STAGES, Car, ChecklistItem, LoanShare, PaperworkItem
 from app.models.paperwork import MAX_NAME_LENGTH, MAX_NOTE_LENGTH
@@ -95,15 +95,16 @@ def check_car_has_paperwork(car: Car) -> None:
         )
 
 
-def owned_car(db: Session, car_id: int, user_id: int) -> Car:
-    car = get_owned_or_404(db, Car, car_id, user_id)
+def locked_car(db: Session, car_id: int, user_id: int) -> Car:
+    car = lock_owned_or_404(db, Car, car_id, user_id)
     check_car_has_paperwork(car)
     return car
 
 
 def own_item(db: Session, item_id: int, user_id: int) -> PaperworkItem:
-    """An item the owner added. The rows of the checklist's items are reached by their key."""
-    row = get_owned_or_404(db, PaperworkItem, item_id, user_id)
+    """An item the owner added, with its car locked. The rows of the checklist's items are reached
+    by their key."""
+    row = lock_child_or_404(db, PaperworkItem, item_id, Car, PaperworkItem.car_id, user_id)
     if row.name is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     check_car_has_paperwork(row.car)
@@ -146,10 +147,20 @@ def list_of(db: Session, car: Car) -> PaperworkResponse:
     )
 
 
+def saved_list(db: Session, car: Car) -> PaperworkResponse:
+    """Save, with the list built before the commit lets the car go, as in save_car()."""
+    db.flush()
+    answer = list_of(db, car)
+    db.commit()
+    return answer
+
+
 @router.get("/cars/{car_id}/paperwork")
 def get_paperwork(car_id: int, session: CurrentSession, db: Db) -> PaperworkResponse:
     """The checklist of a bought car, with how many of its items are missing."""
-    return list_of(db, owned_car(db, car_id, session.user_id))
+    car = get_owned_or_404(db, Car, car_id, session.user_id)
+    check_car_has_paperwork(car)
+    return list_of(db, car)
 
 
 @router.put("/cars/{car_id}/paperwork/{item}")
@@ -158,7 +169,7 @@ def set_item(
 ) -> PaperworkResponse:
     """Done on a date, or not needed, or neither, with an optional note. Neither and no note puts
     the item back as if it was never touched."""
-    car = owned_car(db, car_id, session.user_id)
+    car = locked_car(db, car_id, session.user_id)
     row = db.scalar(
         select(PaperworkItem).where(PaperworkItem.car_id == car.id, PaperworkItem.item == item)
     ) or PaperworkItem(car_id=car.id, item=item)
@@ -167,8 +178,7 @@ def set_item(
         db.add(row)
     elif row.id is not None:
         db.delete(row)
-    db.commit()
-    return list_of(db, car)
+    return saved_list(db, car)
 
 
 @router.post("/cars/{car_id}/paperwork", status_code=status.HTTP_201_CREATED)
@@ -176,12 +186,11 @@ def add_own_item(
     car_id: int, body: OwnItemBody, session: CurrentSession, db: Db
 ) -> PaperworkResponse:
     """Add an item of the owner's own, which always belongs to the car."""
-    car = owned_car(db, car_id, session.user_id)
+    car = locked_car(db, car_id, session.user_id)
     row = PaperworkItem(car_id=car.id, name=body.name)
     save(row, body)
     db.add(row)
-    db.commit()
-    return list_of(db, car)
+    return saved_list(db, car)
 
 
 @router.put("/paperwork/{item_id}")
@@ -192,8 +201,7 @@ def update_own_item(
     row = own_item(db, item_id, session.user_id)
     row.name = body.name
     save(row, body)
-    db.commit()
-    return list_of(db, row.car)
+    return saved_list(db, row.car)
 
 
 @router.delete("/paperwork/{item_id}", status_code=status.HTTP_204_NO_CONTENT)

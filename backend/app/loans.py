@@ -400,16 +400,21 @@ def payments_of(loan: Loan) -> list[Payment]:
     ]
 
 
+def with_shares(found: Iterable[Loan]) -> list[Loan]:
+    """Leave out a loan that was deleted after it was read and before its shares were. A saved loan
+    always has a share."""
+    return [loan for loan in found if loan.shares]
+
+
 def loans_of_cars(db: Session, car_ids: Iterable[int]) -> list[Loan]:
     """Every loan with a share of one of the cars, with all shares and payments loaded."""
-    return list(
-        db.scalars(
-            select(Loan)
-            .where(Loan.shares.any(LoanShare.car_id.in_(list(car_ids))))
-            .order_by(Loan.start_date, Loan.id)
-            .options(selectinload(Loan.shares), selectinload(Loan.payments))
-        )
+    query = (
+        select(Loan)
+        .where(Loan.shares.any(LoanShare.car_id.in_(list(car_ids))))
+        .order_by(Loan.start_date, Loan.id)
+        .options(selectinload(Loan.shares), selectinload(Loan.payments))
     )
+    return with_shares(db.scalars(query))
 
 
 def car_loan_figures(

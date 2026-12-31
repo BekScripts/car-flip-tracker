@@ -22,6 +22,7 @@ from app.api.comparison import saved_estimates
 from app.api.export import car_name
 from app.api.fields import RecordDate
 from app.api.loans import figures_of, load_loans
+from app.api.ownership import lock_owned
 from app.api.security import CurrentSession
 from app.backup_status import read_backup_status
 from app.cars import WORKING_STAGES
@@ -240,6 +241,22 @@ def alert_or_409(found: Found, kind: AlertKind, car_id: int | None, loan_id: int
     return alert
 
 
+def lock_subject(db: Session, car_id: int | None, loan_id: int | None, user_id: int) -> None:
+    """Hold what an alert is about, the car before the loan. One that is not there has no alert, so
+    alert_or_409 answers."""
+    if car_id is not None:
+        lock_owned(db, Car, [car_id], user_id)
+    if loan_id is not None:
+        lock_owned(db, Loan, [loan_id], user_id)
+
+
+def saved_list(db: Session, user_id: int, found: Found) -> AlertsResponse:
+    """Save, with the list built before the commit lets the car and loan go, as in save_car()."""
+    answer = list_of(db, user_id, found)
+    db.commit()
+    return answer
+
+
 @router.get("")
 def list_alerts(session: CurrentSession, db: Db) -> AlertsResponse:
     """What needs attention now, and what is snoozed with the day it comes back."""
@@ -250,6 +267,7 @@ def list_alerts(session: CurrentSession, db: Db) -> AlertsResponse:
 def snooze(body: SnoozeBody, session: CurrentSession, db: Db) -> AlertsResponse:
     """Put an alert off until a day, or change that day. It is back on it, and at once when its
     date changes. Answers with the list after it."""
+    lock_subject(db, body.car_id, body.loan_id, session.user_id)
     found = find_alerts(db, session.user_id)
     alert = alert_or_409(found, body.kind, body.car_id, body.loan_id)
     values = {"date": alert.date, "until": body.until}
@@ -268,8 +286,7 @@ def snooze(body: SnoozeBody, session: CurrentSession, db: Db) -> AlertsResponse:
             set_=values | {"updated_at": func.now()},
         )
     )
-    db.commit()
-    return list_of(db, session.user_id, found)
+    return saved_list(db, session.user_id, found)
 
 
 @router.delete("/snooze")
@@ -282,6 +299,7 @@ def end_snooze(
 ) -> AlertsResponse:
     """Bring a snoozed alert back now. One that is not snoozed stays as it is. Answers with the
     list after it."""
+    lock_subject(db, car_id, loan_id, session.user_id)
     found = find_alerts(db, session.user_id)
     alert = alert_or_409(found, kind, car_id, loan_id)
     db.execute(
@@ -292,5 +310,4 @@ def end_snooze(
             AlertSnooze.loan_id.is_not_distinct_from(alert.loan_id),
         )
     )
-    db.commit()
-    return list_of(db, session.user_id, found)
+    return saved_list(db, session.user_id, found)
