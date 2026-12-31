@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useLoad } from '../api/data.ts'
 import {
@@ -10,7 +10,7 @@ import {
 } from '../api/overhead.ts'
 import { Button } from '../components/Button.tsx'
 import { Day, Details } from '../components/Details.tsx'
-import { focusLost, focusOn } from '../components/focus.ts'
+import { useReturnFocus } from '../components/focus.ts'
 import { Ledger, LedgerRow } from '../components/Ledger.tsx'
 import { List, ListRow } from '../components/List.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
@@ -108,33 +108,6 @@ export default function OverheadPage() {
       )}
     </div>
   )
-}
-
-/**
- * The sheet gives the focus back to the row that opened it. When saving or deleting took that row
- * away, the focus goes to Add once the page has loaded again, instead of to the top of the page.
- */
-function useReturnFocus(sheetOpen: boolean, loading: boolean, addId: string) {
-  const opener = useRef<{ element: HTMLElement; opened: boolean } | null>(null)
-  useEffect(() => {
-    const from = opener.current
-    if (from === null) return
-    if (sheetOpen) from.opened = true
-    // An effect of the render before the sheet opened can run after the row was pressed, so only
-    // let go of the row once its sheet was open and closed again.
-    if (sheetOpen || loading || !from.opened) return
-    opener.current = null
-    if (focusLost() && !focusOn(from.element)) focusOn(document.getElementById(addId))
-  })
-  return {
-    remember() {
-      const focused = document.activeElement
-      opener.current =
-        focused instanceof HTMLElement && focused !== document.body
-          ? { element: focused, opened: false }
-          : null
-    },
-  }
 }
 
 /** The year's total, then by category and by month. */

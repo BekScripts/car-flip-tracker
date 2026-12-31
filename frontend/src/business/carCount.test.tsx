@@ -488,6 +488,142 @@ describe('the dealer license', () => {
     expect(sentBody(fetchMock, 'PUT /api/dealer-license')).toEqual(LICENSE)
   })
 
+  /** Opens the screen with a license, and presses Edit once it is there. */
+  async function openEdit() {
+    const { replies } = open('/business/car-count', {
+      'GET /api/dealer-license': () => jsonResponse(200, LICENSE),
+    })
+    const edit = await screen.findByRole('button', { name: 'Edit' })
+    edit.focus()
+    fireEvent.click(edit)
+    return { replies, edit }
+  }
+
+  /** The same, with Edit pressed before the effects of the render that shows it have run. */
+  async function openEditEarly() {
+    const { replies } = open('/business/car-count', {
+      'GET /api/dealer-license': () => jsonResponse(200, LICENSE),
+    })
+    // Runs right after React put Edit on the page, before the effects of that same render.
+    const edit = await new Promise<HTMLElement>((resolve) => {
+      const watch = new MutationObserver(() => {
+        const button = screen.queryByRole('button', { name: 'Edit' })
+        if (button === null) return
+        watch.disconnect()
+        button.focus()
+        fireEvent.click(button)
+        resolve(button)
+      })
+      watch.observe(document.body, { childList: true, subtree: true })
+    })
+    await screen.findByRole('dialog', { name: 'Edit dealer license' })
+    return { replies, edit }
+  }
+
+  /** Saves another expiry date in the open sheet, and waits until the page shows it. */
+  async function saveChange(replies: Replies) {
+    const sheet = screen.getByRole('dialog', { name: 'Edit dealer license' })
+    const changed = { ...LICENSE, expiry_date: '2029-03-31' }
+    replies['PUT /api/dealer-license'] = () => jsonResponse(200, changed)
+    replies['GET /api/dealer-license'] = () => jsonResponse(200, changed)
+    type('Expiry date', '2029-03-31')
+    const save = within(sheet).getByRole('button', { name: 'Save' })
+    save.focus()
+    fireEvent.click(save)
+    expect(await screen.findByText('Mar 31, 2029')).toBeDefined()
+  }
+
+  /** Removes the license in the open sheet, and gives the button that takes the place of Edit. */
+  async function removeLicense(replies: Replies) {
+    const sheet = screen.getByRole('dialog', { name: 'Edit dealer license' })
+    replies['DELETE /api/dealer-license'] = () => new Response(null, { status: 204 })
+    replies['GET /api/dealer-license'] = () => jsonResponse(200, NO_LICENSE)
+    const remove = within(sheet).getByRole('button', { name: 'Remove dealer license' })
+    remove.focus()
+    fireEvent.click(remove)
+    return screen.findByRole('button', { name: 'Add a dealer license' })
+  }
+
+  it('goes back to Edit after saving, also when it was pressed before the effects ran', async () => {
+    const { replies, edit } = await openEditEarly()
+
+    await saveChange(replies)
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(edit)
+    })
+  })
+
+  it('goes to Add after removing, also when Edit was pressed before the effects ran', async () => {
+    const { replies } = await openEditEarly()
+
+    const add = await removeLicense(replies)
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(add)
+    })
+  })
+
+  describe('and the page', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    /** Whether the browser shows the focus: after a key it does, after a tap it does not. */
+    function showFocus(shows: boolean) {
+      const matches = Object.getOwnPropertyDescriptor(Element.prototype, 'matches')?.value as (
+        this: Element,
+        selector: string,
+      ) => boolean
+      vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+        this: Element,
+        selector: string,
+      ) {
+        return selector === ':focus-visible' ? shows : matches.call(this, selector)
+      })
+    }
+
+    /** Saves or removes, and says what got the focus back, and what scrolled. */
+    async function finish(how: 'saving' | 'removing') {
+      const { replies, edit } = await openEdit()
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+      const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+      let target = edit
+      if (how === 'saving') await saveChange(replies)
+      else target = await removeLicense(replies)
+      await waitFor(() => {
+        expect(document.activeElement).toBe(target)
+      })
+      expect(focus.mock.contexts.at(-1)).toBe(target)
+      expect(focus.mock.calls.at(-1)).toEqual([{ preventScroll: true }])
+      return { target, scroll }
+    }
+
+    it.each(['saving', 'removing'] as const)(
+      'stay where they are after %s with a tap',
+      async (how) => {
+        showFocus(false)
+
+        const { scroll } = await finish(how)
+
+        expect(scroll).not.toHaveBeenCalled()
+      },
+    )
+
+    it.each(['saving', 'removing'] as const)(
+      'scroll just enough to show the button after %s with a key',
+      async (how) => {
+        showFocus(true)
+
+        const { target, scroll } = await finish(how)
+
+        expect(scroll).toHaveBeenCalledOnce()
+        expect(scroll.mock.contexts[0]).toBe(target)
+        expect(scroll.mock.calls[0]).toEqual([{ block: 'nearest' }])
+      },
+    )
+  })
+
   it('asks for both fields before it sends anything', async () => {
     const { fetchMock } = open('/business/car-count')
     fireEvent.click(await screen.findByRole('button', { name: 'Add a dealer license' }))

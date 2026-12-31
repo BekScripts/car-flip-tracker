@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { describeError } from '../api/client.ts'
 import { save, useLoad, type Loaded } from '../api/data.ts'
 import {
@@ -15,6 +15,7 @@ import {
 import { Button } from '../components/Button.tsx'
 import { Day, Details } from '../components/Details.tsx'
 import { DateField, TextField } from '../components/fields.tsx'
+import { useReturnFocus } from '../components/focus.ts'
 import { Form, SubmitButton } from '../components/Form.tsx'
 import { Ledger, LedgerRow } from '../components/Ledger.tsx'
 import { List, ListRow } from '../components/List.tsx'
@@ -73,30 +74,6 @@ export default function CarCountPage() {
       )}
     </div>
   )
-}
-
-/**
- * The sheet gives the focus back to the button that opened it. When saving or removing took that
- * button away, the focus goes to the license's button in its place once the license has loaded.
- */
-function useReturnFocus(sheetOpen: boolean, loading: boolean, actionId: string) {
-  const opener = useRef<HTMLElement | null>(null)
-  useEffect(() => {
-    const element = opener.current
-    if (sheetOpen || loading || element === null) return
-    opener.current = null
-    const focused = document.activeElement
-    const lost = focused === null || focused === document.body || !focused.isConnected
-    if (!lost) return
-    if (element.isConnected) element.focus()
-    else document.getElementById(actionId)?.focus()
-  })
-  return {
-    remember() {
-      const focused = document.activeElement
-      opener.current = focused instanceof HTMLElement && focused !== document.body ? focused : null
-    },
-  }
 }
 
 /** The count, then each car it counts. */
