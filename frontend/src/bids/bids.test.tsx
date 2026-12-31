@@ -71,6 +71,7 @@ function makeCar(fields: Partial<CarDetail> = {}): CarDetail {
     stage_date: '2026-12-29',
     auction_date: null,
     max_bid_cents: null,
+    pickup_deadline: null,
     purchase_price_cents: null,
     purchase_date: null,
     asking_price_cents: null,

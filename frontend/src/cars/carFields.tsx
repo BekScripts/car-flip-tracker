@@ -74,6 +74,21 @@ export function BiddingFields({ draft, set }: GroupProps) {
   )
 }
 
+/** Optional, in any stage. A bought car is on Home from 3 days before it. */
+export function PickupField({ draft, set }: GroupProps) {
+  return (
+    <DateField
+      label="Pickup deadline"
+      name="pickup_deadline"
+      hint="The last day to pick the car up"
+      value={draft.pickup_deadline}
+      onChange={(value) => {
+        set('pickup_deadline', value)
+      }}
+    />
+  )
+}
+
 export function PurchaseFields({ draft, set }: GroupProps) {
   return (
     <>

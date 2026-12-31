@@ -7,7 +7,13 @@ import { PageHeader } from '../components/PageHeader.tsx'
 import { LoadedState } from '../components/States.tsx'
 import { carName, TITLE_TYPES } from '../domain/cars.ts'
 import { PURCHASED_STAGES } from '../domain/stages.ts'
-import { BiddingFields, ListingFields, NameFields, PurchaseFields } from './carFields.tsx'
+import {
+  BiddingFields,
+  ListingFields,
+  NameFields,
+  PickupField,
+  PurchaseFields,
+} from './carFields.tsx'
 import { draftOf, inputOf, useDraft, type CarDraft, type TextKey } from './draft.ts'
 import './cars.css'
 
@@ -33,6 +39,7 @@ const ALWAYS: readonly (keyof CarDraft)[] = [
   'link',
   'auction_date',
   'max_bid_cents',
+  'pickup_deadline',
   'damage_notes',
   'notes',
 ]
@@ -118,6 +125,7 @@ function EditCarForm({ car }: { car: CarDetail }) {
         autoComplete="off"
       />
       <BiddingFields draft={draft} set={set} />
+      <PickupField draft={draft} set={set} />
 
       {bought && (
         <>

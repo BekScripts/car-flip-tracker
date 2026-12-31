@@ -221,6 +221,7 @@ describe('the login page', () => {
           recently_sold: [],
           has_cars: true,
         }),
+      'GET /api/alerts': () => jsonResponse(200, { alerts: [], snoozed: [] }),
       'GET /api/loans': () =>
         jsonResponse(200, {
           loans: [],
@@ -235,6 +236,7 @@ describe('the login page', () => {
     expect(await screen.findByText('$27,947')).toBeDefined()
     // The session ends elsewhere, and the next load of Home finds out.
     replies['GET /api/summary'] = unauthorized
+    replies['GET /api/alerts'] = unauthorized
     replies['GET /api/loans'] = unauthorized
     await act(() => save(() => Promise.resolve()))
 
