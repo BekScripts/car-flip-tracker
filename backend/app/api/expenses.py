@@ -3,13 +3,20 @@
 import datetime as dt
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app import dates
 from app.api.fields import Cents, OptionalText, RecordDate
+from app.api.files import (
+    FileResponse,
+    adding_is_open,
+    of_expense,
+    remove_after_commit,
+    stored_names,
+)
 from app.api.ownership import get_owned_or_404, lock_child_or_404, lock_owned_or_404
 from app.api.security import CurrentSession
 from app.db import get_db
@@ -65,6 +72,8 @@ class ExpenseResponse(BaseModel):
     vendor: str | None
     amount_cents: int
     is_refund: bool
+    # Its photos and PDFs, oldest first.
+    files: list[FileResponse]
     created_at: dt.datetime
     updated_at: dt.datetime
 
@@ -84,6 +93,8 @@ class ExpenseList(BaseModel):
     refunded_cents: int
     # Spent minus refunded. The category totals add up to it.
     total_cents: int
+    # Whether the app takes files at all. A limit that is reached is only said when adding.
+    can_add_files: bool
 
 
 class Suggestions(BaseModel):
@@ -100,7 +111,7 @@ def signed_cents(expense: Expense) -> int:
     return -expense.amount_cents if expense.is_refund else expense.amount_cents
 
 
-def list_of(expenses: list[Expense]) -> ExpenseList:
+def list_of(expenses: list[Expense], *, can_add_files: bool) -> ExpenseList:
     by_category = {category: 0 for category in ExpenseCategory}
     used: set[str] = set()
     for expense in expenses:
@@ -121,6 +132,7 @@ def list_of(expenses: list[Expense]) -> ExpenseList:
         spent_cents=spent,
         refunded_cents=refunded,
         total_cents=spent - refunded,
+        can_add_files=can_add_files,
     )
 
 
@@ -147,9 +159,12 @@ def save(db: Session, expense: Expense) -> ExpenseResponse:
 
 
 @router.get("/cars/{car_id}/expenses")
-def list_expenses(car_id: int, session: CurrentSession, db: Db) -> ExpenseList:
-    """A car's expenses and refunds, with totals per category and overall."""
-    return list_of(get_owned_or_404(db, Car, car_id, session.user_id).expenses)
+def list_expenses(car_id: int, request: Request, session: CurrentSession, db: Db) -> ExpenseList:
+    """A car's expenses and refunds with their files, and totals per category and overall."""
+    get_owned_or_404(db, Car, car_id, session.user_id)
+    # The files of all of them in one query.
+    query = select(Expense).where(Expense.car_id == car_id).options(selectinload(Expense.files))
+    return list_of(list(db.scalars(query)), can_add_files=adding_is_open(request))
 
 
 @router.post("/cars/{car_id}/expenses", status_code=status.HTTP_201_CREATED)
@@ -196,6 +211,17 @@ def update_expense(
 
 
 @router.delete("/expenses/{expense_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_expense(expense_id: int, session: CurrentSession, db: Db) -> None:
-    db.delete(owned_expense(db, expense_id, session.user_id))
-    db.commit()
+def delete_expense(
+    expense_id: int, session: CurrentSession, db: Db, with_files: bool = False
+) -> None:
+    """Delete an expense. One with files only when with_files says that they may go too."""
+    expense = owned_expense(db, expense_id, session.user_id)
+    names = stored_names(db, of_expense(expense.id))
+    if names and not with_files:
+        count = "1 file" if len(names) == 1 else f"{len(names)} files"
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"This expense has {count}. Deleting it deletes them for good.",
+        )
+    db.delete(expense)
+    remove_after_commit(db, names)

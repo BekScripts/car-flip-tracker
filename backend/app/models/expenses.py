@@ -8,6 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base, one_of
 from app.models.cars import Car
+from app.models.files import StoredFile
 
 
 class ExpenseCategory(StrEnum):
@@ -53,6 +54,10 @@ class Expense(Base):
     )
 
     car: Mapped[Car] = relationship(back_populates="expenses")
+    # Only the rows. Whoever deletes an expense also removes the files on disk.
+    files: Mapped[list[StoredFile]] = relationship(
+        order_by=StoredFile.id, cascade="all, delete-orphan", passive_deletes=True
+    )
 
     @classmethod
     def owned_by(cls, user_id: int) -> ColumnElement[bool]:

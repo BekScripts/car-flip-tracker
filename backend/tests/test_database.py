@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 
+import pytest
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
@@ -10,9 +11,10 @@ from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session
 
 from app.db import get_engine
-from app.models import AlertSnooze, Car, Offer, PaperworkItem, Stage
+from app.models import AlertSnooze, Car, Offer, PaperworkItem, Stage, StoredFile
 from tests.conftest import BACKEND_DIR
 from tests.factories import make_car, make_expense, make_loan, make_loan_payment, make_user
+from tests.pictures import build_file
 
 
 def test_tests_use_the_test_database(db: Session) -> None:
@@ -224,4 +226,40 @@ def test_the_alerts_migration_goes_down_and_up_with_data(
     command.upgrade(alembic_config, "head")
     assert old_rows() == kept
     assert db.scalars(select(AlertSnooze)).all() == []
+    command.check(alembic_config)
+
+
+def test_the_files_migration_goes_down_only_without_files(
+    alembic_config: Config, db: Session
+) -> None:
+    """Without the rows nobody could find the files again. The rest stays as it was."""
+    before_files = "1ec27d8fe289"
+    owner = make_user(db)
+    car = make_car(db, owner, Stage.REPAIR)
+    expense = make_expense(db, car)
+    db.add_all([build_file(owner, car_id=car.id), build_file(owner, expense_id=expense.id)])
+    db.commit()
+    db.close()
+
+    def every_row() -> dict[str, list[dict[str, object]]]:
+        return rows_in(["users", "cars", "stage_changes", "expenses"])
+
+    kept, kept_files = every_row(), rows_in(["files"])
+    assert len(kept_files["files"]) == 2
+
+    with pytest.raises(RuntimeError, match="The table files has rows"):
+        command.downgrade(alembic_config, before_files)
+    assert (every_row(), rows_in(["files"])) == (kept, kept_files)
+    command.check(alembic_config)
+
+    with get_engine().begin() as connection:
+        connection.execute(StoredFile.__table__.delete())
+    command.downgrade(alembic_config, before_files)
+    assert "files" not in inspect(get_engine()).get_table_names()
+    assert every_row() == kept
+
+    command.upgrade(alembic_config, "head")
+    assert every_row() == kept
+    assert db.scalars(select(StoredFile)).all() == []
+    db.rollback()
     command.check(alembic_config)

@@ -81,8 +81,26 @@ screen or Install app. Chrome only offers to install it over HTTPS, or on `local
 Under Business, then Downloads, pick a year and download the files for the accountant: the cars sold
 with their costs and profit, the overhead, and every transaction, as CSV files that open in Excel,
 Numbers and Google Sheets. All data downloads everything you entered as one JSON file, to keep a copy
-or move it to another app. It has no password and nothing else about logging in. What each file holds
-is in "Exports" in [docs/domain.md](docs/domain.md).
+or move it to another app. It has no password and nothing else about logging in. It lists your photos
+and PDFs, but the files themselves are not in it. What each file holds is in "Exports" in
+[docs/domain.md](docs/domain.md).
+
+### Photos and PDFs
+
+Expenses can have photos and PDFs, and cars can have photos. They are in the Docker volume `files`, and
+their rows are in the database. Adding them is off until `backup-status/` shows a backup, a restore test
+and a proof that backups with files restore. Nothing writes that proof yet. In the development setup
+adding is always on. The limits are in "Files" in [docs/domain.md](docs/domain.md).
+
+Each start removes what unfinished uploads and deletions left behind. You can also run it by hand:
+
+```sh
+docker compose exec api python -m app.cli clean-files
+```
+
+It never removes a file that the database names. With more than 25 files without a row it removes none
+of them, because the database could be the wrong one, and says how many there are. If the numbers it
+shows are right, run it again with `--remove` and exactly that number.
 
 ### Useful commands
 
@@ -92,7 +110,8 @@ docker compose logs -f                     # follow logs
 docker compose down                        # stop, keeping the data
 ```
 
-`docker compose down -v` also deletes the database volume and everything in it.
+`docker compose down -v` also deletes the volumes with the database and the files, and everything in
+them.
 
 ## Develop
 
@@ -139,7 +158,7 @@ scripts/test-backup.sh            # the same, on Linux only
 ```
 
 `scripts/test-stack.sh` deploys your last commit with `scripts/deploy.sh` as a separate production
-stack, logs in and out through the web port, checks that an update without a proven backup is refused
+stack, logs in and out and adds photos through the web port, checks that an update without a proven backup is refused
 and changes nothing, and removes everything it made.
 
 `scripts/test-backup.sh` does the same with a local S3 server in place of the backup storage. It backs

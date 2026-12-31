@@ -1,13 +1,18 @@
-"""Account commands: python -m app.cli create-user EMAIL, python -m app.cli reset-password EMAIL"""
+"""Commands for the server:
+
+python -m app.cli create-user EMAIL
+python -m app.cli reset-password EMAIL
+python -m app.cli clean-files [--remove COUNT]
+"""
 
 import argparse
 import getpass
 import warnings
 from collections.abc import Sequence
 
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
-from app import auth
+from app import auth, files
 from app.db import get_sessionmaker
 
 
@@ -28,6 +33,18 @@ def prompt_for_password() -> str:
     return password
 
 
+def clean_files(remove: int | None) -> None:
+    try:
+        with get_sessionmaker()() as db:
+            print(files.clean_files(db, remove))
+    except files.NotCleaned as exc:
+        raise SystemExit(str(exc)) from None
+    except SQLAlchemyError:
+        raise SystemExit("Error: could not read the table of the files.") from None
+    except OSError as exc:
+        raise SystemExit(f"Error: could not clean the files: {exc.strerror}.") from None
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -37,7 +54,18 @@ def main(argv: Sequence[str] | None = None) -> None:
     ):
         command = commands.add_parser(name, help=summary, description=summary)
         command.add_argument("email")
+    summary = "remove files that uploads and deletions left behind"
+    command = commands.add_parser("clean-files", help=summary, description=summary)
+    command.add_argument(
+        "--remove",
+        type=int,
+        metavar="COUNT",
+        help="the exact number of files without a row to remove, when there are many",
+    )
     args = parser.parse_args(argv)
+    if args.command == "clean-files":
+        clean_files(args.remove)
+        return
 
     try:
         email = auth.normalize_email(args.email)

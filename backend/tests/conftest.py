@@ -35,7 +35,7 @@ require_test_database(test_database)
 os.environ["POSTGRES_DB"] = test_database
 get_settings.cache_clear()
 
-from app import auth  # noqa: E402
+from app import auth, backup_status, files  # noqa: E402
 from app.db import Base, get_engine, get_sessionmaker  # noqa: E402
 from app.main import app, create_app  # noqa: E402
 from app.models import User  # noqa: E402
@@ -70,6 +70,24 @@ def _empty_tables(_database: None) -> Iterator[None]:
         require_test_database(connection.execute(text("SELECT current_database()")).scalar_one())
         for table in reversed(Base.metadata.sorted_tables):
             connection.execute(table.delete())
+
+
+@pytest.fixture(autouse=True)
+def files_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """An empty folder in the place of the volume with photos and PDFs, for every test."""
+    folder = tmp_path / "files"
+    folder.mkdir()
+    monkeypatch.setattr(files, "FILES_DIR", folder)
+    return folder
+
+
+@pytest.fixture(autouse=True)
+def status_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """No backup was ever made. open_gate() in tests/pictures.py changes that."""
+    folder = tmp_path / "backup-status"
+    folder.mkdir()
+    monkeypatch.setattr(backup_status, "STATUS_DIR", folder)
+    return folder
 
 
 @pytest.fixture

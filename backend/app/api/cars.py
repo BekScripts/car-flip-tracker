@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app import cars, dates
 from app.api.fields import Cents, OptionalText, RecordDate
+from app.api.files import count_files, of_car, remove_after_commit, stored_names
 from app.api.ownership import first_or_404, get_owned_or_404, lock_owned_or_404
 from app.api.security import CurrentSession
 from app.db import get_db
@@ -205,6 +206,8 @@ class DeletionResponse(BaseModel):
     paperwork_items: int
     # Its offers, in any stage.
     offers: int
+    # Its photos, and the files of its expenses.
+    files: int
     # Why the car cannot be deleted, as deleting it would say. Empty when it can be.
     refusal: str | None
 
@@ -417,20 +420,22 @@ def preview_deletion(car_id: int, session: CurrentSession, db: Db) -> DeletionRe
             select(func.count()).where(PaperworkItem.car_id == car.id)
         ).scalar_one(),
         offers=db.execute(select(func.count()).where(Offer.car_id == car.id)).scalar_one(),
+        files=count_files(db, of_car(car.id)),
         refusal=deletion_refusal(db, car),
     )
 
 
 @router.delete("/{car_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_car(car_id: int, session: CurrentSession, db: Db) -> None:
-    """Delete the car with its expenses, stage history, paperwork and offers. Not while it is in a
-    loan."""
+    """Delete the car with its expenses, stage history, paperwork, offers and files. Not while it is
+    in a loan."""
     car = lock_owned_or_404(db, Car, car_id, session.user_id)
     refusal = deletion_refusal(db, car)
     if refusal:
         raise HTTPException(status.HTTP_409_CONFLICT, refusal)
+    names = stored_names(db, of_car(car.id))
     db.delete(car)
-    db.commit()
+    remove_after_commit(db, names)
 
 
 def deletion_refusal(db: Session, car: Car) -> str | None:

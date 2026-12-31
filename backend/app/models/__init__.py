@@ -8,6 +8,7 @@ from app.models.bids import BidDefaults, BidEstimate
 from app.models.cars import PURCHASED_STAGES, VIN_PATTERN, Car, Stage, StageChange, TitleType
 from app.models.dealer import DealerLicense
 from app.models.expenses import Expense, ExpenseCategory
+from app.models.files import MediaType, StoredFile
 from app.models.loans import Loan, LoanPayment, LoanShare
 from app.models.offers import Offer
 from app.models.overhead import Overhead, OverheadAmountChange, OverheadCategory, Repeat
@@ -30,6 +31,7 @@ __all__ = [
     "LoanPayment",
     "LoanShare",
     "LoginFailure",
+    "MediaType",
     "Offer",
     "Overhead",
     "OverheadAmountChange",
@@ -38,6 +40,7 @@ __all__ = [
     "Repeat",
     "Stage",
     "StageChange",
+    "StoredFile",
     "TitleType",
     "User",
     "UserSession",

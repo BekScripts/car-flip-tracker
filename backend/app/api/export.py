@@ -36,6 +36,7 @@ from app.models import (
     PaperworkItem,
     Stage,
     StageChange,
+    StoredFile,
     User,
 )
 from app.results import CarResults, CostGroup, results_of_cars
@@ -97,8 +98,11 @@ EXPORTED: tuple[Any, ...] = (
     PaperworkItem,
     Offer,
     AlertSnooze,
+    StoredFile,
 )
 NOT_EXPORTED = ("users", "sessions", "login_failures")
+# The user is the owner of the file. How a file is stored only means something inside the app.
+LEFT_OUT = {"user_id", "stored_name", "key"}
 
 
 def download(content: str, media_type: str, filename: str) -> Response:
@@ -342,9 +346,9 @@ def export_transactions(session: CurrentSession, db: Db, year: Year = None) -> R
 
 
 def rows_of(db: Session, model: Any, user_id: int) -> list[dict[str, Any]]:
-    """Every column of the user's rows, oldest first, without user_id: the user is the owner."""
+    """Every column of the user's rows but LEFT_OUT, oldest first."""
     mapper = inspect(model)
-    keys = [column.key for column in mapper.column_attrs if column.key != "user_id"]
+    keys = [column.key for column in mapper.column_attrs if column.key not in LEFT_OUT]
     return [
         {key: getattr(row, key) for key in keys}
         for row in db.scalars(
