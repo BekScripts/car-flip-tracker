@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { describeError } from '../api/client.ts'
-import { save, useLoad, type Loaded } from '../api/data.ts'
+import { save, useFormStart, useLoad, type Loaded } from '../api/data.ts'
 import {
   deleteDealerLicense,
   fetchDealerCount,
@@ -20,8 +20,9 @@ import { Form, SubmitButton } from '../components/Form.tsx'
 import { Ledger, LedgerRow } from '../components/Ledger.tsx'
 import { List, ListRow } from '../components/List.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
+import { useOwnClose } from '../components/own-sheet.ts'
 import { Sheet } from '../components/Sheet.tsx'
-import { EmptyState, ErrorState, LoadingState } from '../components/States.tsx'
+import { EmptyState, ErrorState, LoadingState, SheetWaiting } from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
 import { formatDate } from '../format/date.ts'
 import './business.css'
@@ -42,13 +43,13 @@ interface License {
 export default function CarCountPage() {
   const count = useLoad('dealer count', fetchDealerCount)
   const license = useLoad('dealer license', fetchDealerLicense)
-  const [open, setOpen] = useState<License | 'new' | null>(null)
+  const [open, setOpen] = useState(false)
   const actionId = useId()
-  const opener = useReturnFocus(open !== null, license.loading, actionId)
+  const opener = useReturnFocus(open, license.loading, actionId)
 
-  const openSheet = (shown: License | 'new') => {
+  const openSheet = () => {
     opener.remember()
-    setOpen(shown)
+    setOpen(true)
   }
 
   return (
@@ -66,9 +67,9 @@ export default function CarCountPage() {
       <LicenseSection license={license} actionId={actionId} onOpen={openSheet} />
       {open && (
         <LicenseSheet
-          license={open === 'new' ? undefined : open}
+          loaded={license}
           onClose={() => {
-            setOpen(null)
+            setOpen(false)
           }}
         />
       )}
@@ -202,7 +203,7 @@ function LicenseSection({
 }: {
   license: Loaded<DealerLicense>
   actionId: string
-  onOpen: (license: License | 'new') => void
+  onOpen: () => void
 }) {
   const { data, error, reload } = license
   const saved = data && savedLicense(data)
@@ -224,9 +225,7 @@ function LicenseSection({
             id={actionId}
             variant="secondary"
             icon="edit"
-            onClick={() => {
-              onOpen(saved)
-            }}
+            onClick={onOpen}
           >
             Edit
           </Button>
@@ -238,9 +237,7 @@ function LicenseSection({
           id={actionId}
           variant="secondary"
           icon="plus"
-          onClick={() => {
-            onOpen('new')
-          }}
+          onClick={onOpen}
         >
           Add a dealer license
         </Button>
@@ -253,21 +250,43 @@ function savedLicense({ number, expiry_date }: DealerLicense): License | null {
   return number === null || expiry_date === null ? null : { number, expiry_date }
 }
 
-/** Add the license, or change or remove it. */
-function LicenseSheet({ license, onClose }: { license?: License; onClose: () => void }) {
+/** Add the license, or change or remove it. There is only one, so adding waits for it too. */
+function LicenseSheet({
+  loaded,
+  onClose,
+}: {
+  loaded: Loaded<DealerLicense>
+  onClose: () => void
+}) {
+  const start = useFormStart(loaded)
+  const known = start ?? loaded.data
+  const adding = !known || savedLicense(known) === null
+  return (
+    <Sheet title={adding ? 'Add a dealer license' : 'Edit dealer license'} onClose={onClose}>
+      {start ? (
+        <LicenseForm license={savedLicense(start)} onClose={onClose} />
+      ) : (
+        <SheetWaiting result={loaded} />
+      )}
+    </Sheet>
+  )
+}
+
+function LicenseForm({ license, onClose }: { license: License | null; onClose: () => void }) {
   const showToast = useToast()
+  const close = useOwnClose(onClose)
   const [draft, setDraft] = useState<DealerLicenseInput>(
     license ?? { number: '', expiry_date: null },
   )
 
   async function submit() {
     await save(() => saveDealerLicense(draft))
-    onClose()
+    close()
     showToast('Saved the dealer license')
   }
 
   return (
-    <Sheet title={license ? 'Edit dealer license' : 'Add a dealer license'} onClose={onClose}>
+    <>
       <Form onSubmit={submit}>
         <TextField
           label="Number"
@@ -291,8 +310,8 @@ function LicenseSheet({ license, onClose }: { license?: License; onClose: () => 
         />
         <SubmitButton>Save</SubmitButton>
       </Form>
-      {license && <RemoveLicense license={license} onRemoved={onClose} />}
-    </Sheet>
+      {license && <RemoveLicense license={license} onRemoved={close} />}
+    </>
   )
 }
 

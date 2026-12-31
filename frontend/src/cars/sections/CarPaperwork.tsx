@@ -18,8 +18,9 @@ import { FieldNotes } from '../../components/Field.tsx'
 import { DateField, TextAreaField, TextField } from '../../components/fields.tsx'
 import { Form } from '../../components/Form.tsx'
 import { FormContext, useField } from '../../components/form-context.ts'
+import { useOwnClose } from '../../components/own-sheet.ts'
 import { Sheet } from '../../components/Sheet.tsx'
-import { ErrorState, LoadingState } from '../../components/States.tsx'
+import { ErrorState, LoadingState, SheetForm } from '../../components/States.tsx'
 import { useToast } from '../../components/toast.ts'
 import {
   CHECKED_NOTE,
@@ -161,6 +162,18 @@ function Checklist({ carId }: { carId: number }) {
     if (focus !== undefined) document.getElementById(focus)?.focus()
   }
 
+  const openKey = open === null || open.entry === NEW ? NEW : keyOf(open.entry)
+  const formProps = {
+    carId,
+    run,
+    onClose: () => {
+      close()
+    },
+    onDeleted: () => {
+      close(addId)
+    },
+  }
+
   async function tickOff(entry: PaperworkEntry) {
     const key = keyOf(entry)
     const name = nameOf(entry)
@@ -230,18 +243,28 @@ function Checklist({ carId }: { carId: number }) {
         {busy.size > 0 ? 'Saving…' : ''}
       </span>
       {open && (
-        <ItemSheet
-          carId={carId}
-          entry={open.entry === NEW ? null : open.entry}
-          busy={busy.has(open.entry === NEW ? NEW : keyOf(open.entry))}
-          run={run}
+        <Sheet
+          title={open.entry === NEW ? 'Add an item' : nameOf(open.entry)}
           onClose={() => {
             close()
           }}
-          onDeleted={() => {
-            close(addId)
-          }}
-        />
+        >
+          {open.entry === NEW ? (
+            <ItemForm entry={null} busy={busy.has(NEW)} {...formProps} />
+          ) : (
+            <SheetForm
+              result={paperwork}
+              find={({ items }) => items.find((entry) => keyOf(entry) === openKey)}
+              gone="This item is not there any more."
+              // An item waits for its own save above, and not for the save of another one.
+              duringSaves
+            >
+              {(entry) => (
+                <ItemForm entry={entry} busy={busy.has(keyOf(entry))} {...formProps} />
+              )}
+            </SheetForm>
+          )}
+        </Sheet>
       )}
     </section>
   )
@@ -301,7 +324,7 @@ const STATES: readonly { value: PaperworkState; label: string }[] = [
 ]
 
 /** Change an item, or add or delete an own one. */
-function ItemSheet({
+function ItemForm({
   carId,
   entry,
   busy,
@@ -318,6 +341,8 @@ function ItemSheet({
   onDeleted: () => void
 }) {
   const showToast = useToast()
+  const close = useOwnClose(onClose)
+  const deleted = useOwnClose(onDeleted)
   const own = entry === null || entry.item === null
   const [draft, setDraft] = useState<Draft>({
     name: entry?.name ?? '',
@@ -341,13 +366,13 @@ function ItemSheet({
         : saveEntry(carId, entry, input, draft.name),
     )
     if (!sent) return
-    onClose()
+    close()
     const name = own ? draft.name.trim() : nameOf(entry)
     showToast(entry === null ? `Added “${name}”` : `Saved “${name}”`)
   }
 
   return (
-    <Sheet title={entry === null ? 'Add an item' : nameOf(entry)} onClose={onClose}>
+    <>
       {entry !== null && !entry.belongs && <p>{NOT_BELONGING}.</p>}
       {entry?.item && <Why item={entry.item} />}
       <Form onSubmit={submit}>
@@ -395,10 +420,10 @@ function ItemSheet({
           carId={carId}
           busy={busy}
           run={run}
-          onDeleted={onDeleted}
+          onDeleted={deleted}
         />
       )}
-    </Sheet>
+    </>
   )
 }
 

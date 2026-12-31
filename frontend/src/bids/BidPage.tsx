@@ -6,7 +6,7 @@ import { save, useLoad } from '../api/data.ts'
 import { TextField } from '../components/fields.tsx'
 import { Form, SubmitButton } from '../components/Form.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
-import { LoadedState } from '../components/States.tsx'
+import { LoadedForm } from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
 import { carName, wholeNumber } from '../domain/cars.ts'
 import { formatDollars } from '../format/money.ts'
@@ -21,7 +21,7 @@ export default function BidPage() {
   return (
     <>
       <PageHeader title="Bid calculator" back={{ to: '/cars', label: 'Cars' }} />
-      <LoadedState result={defaults}>{(data) => <Calculator defaults={data} />}</LoadedState>
+      <LoadedForm result={defaults}>{(start) => <Calculator defaults={start} />}</LoadedForm>
     </>
   )
 }

@@ -4,6 +4,7 @@ import { Button } from './components/Button.tsx'
 import { Icon } from './components/Icon.tsx'
 import { Ledger, LedgerRow } from './components/Ledger.tsx'
 import { ErrorState, LoadingState } from './components/States.tsx'
+import { useSteadyRoom } from './useSteadyRoom.ts'
 
 function HealthCard({ health }: { health: Health }) {
   const healthy = health.status === 'ok'
@@ -24,17 +25,21 @@ function HealthCard({ health }: { health: Health }) {
 
 export default function HealthStatus() {
   const { data, error, loading, reload } = useLoad('health', fetchHealth)
+  // At the end of the More screen, so a shorter page while it checks would move.
+  const room = useSteadyRoom<HTMLDivElement>(loading)
 
   // Unlike other screens, an old answer is not worth showing here.
   return (
     <>
-      {loading ? (
-        <LoadingState label="Checking system status…" />
-      ) : error !== null ? (
-        <ErrorState title="API unreachable" message={error} />
-      ) : (
-        data && <HealthCard health={data} />
-      )}
+      <div ref={room}>
+        {loading ? (
+          <LoadingState label="Checking system status…" />
+        ) : error !== null ? (
+          <ErrorState title="API unreachable" message={error} />
+        ) : (
+          data && <HealthCard health={data} />
+        )}
+      </div>
       {/* Never disabled, so it keeps the focus while checking. Pressed again, it sends nothing. */}
       <Button
         variant="secondary"

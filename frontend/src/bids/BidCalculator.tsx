@@ -1,7 +1,5 @@
 import {
   useId,
-  useLayoutEffect,
-  useRef,
   useState,
   type Dispatch,
   type ReactNode,
@@ -19,6 +17,7 @@ import { ErrorState } from '../components/States.tsx'
 import { formatDollars, formatMoney } from '../format/money.ts'
 import { formatPercent } from '../format/percent.ts'
 import { useDebounced } from '../useDebounced.ts'
+import { useSteadyRoom } from '../useSteadyRoom.ts'
 import { estimatesOf, problemsOf, type BidDraft, type TargetKind } from './draft.ts'
 import './bids.css'
 
@@ -305,26 +304,6 @@ function repairsHintOf({
   const [more, over] = average > 0 ? ['more', 'over'] : ['less', 'under']
   const ratio = share === null || share === 0 ? '' : ` (${formatPercent(Math.abs(share))} ${over})`
   return `${start} ${formatMoney(Math.abs(average))} ${more} per car than estimated${ratio}.`
-}
-
-/**
- * While a new answer is worked out, keeps the room the last one took, so the fields under it do
- * not jump as an estimate is typed. Only its height is kept, never the old answer.
- */
-function useSteadyRoom<T extends HTMLElement>(working: boolean) {
-  const ref = useRef<T>(null)
-  const room = useRef(0)
-  useLayoutEffect(() => {
-    const element = ref.current
-    if (element === null) return
-    if (working) {
-      element.style.minHeight = room.current > 0 ? `${String(room.current)}px` : ''
-    } else {
-      element.style.minHeight = ''
-      room.current = element.offsetHeight
-    }
-  })
-  return ref
 }
 
 /**

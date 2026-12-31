@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { undoWin, type CarDetail } from '../../api/cars.ts'
-import { save } from '../../api/data.ts'
+import { save, type Loaded } from '../../api/data.ts'
 import { Button } from '../../components/Button.tsx'
 import { ConfirmDialog } from '../../components/ConfirmDialog.tsx'
 import { Day } from '../../components/Details.tsx'
@@ -18,10 +18,11 @@ import { formatMoney } from '../../format/money.ts'
 import { MoveSheet } from '../MoveSheet.tsx'
 import { SaleSheet } from '../SaleSheet.tsx'
 
-type Open = { to: Stage; title: string } | { to?: never; title: string } | null
+/** A move to a stage, or to one still to choose, from the stage the car was in when pressed. */
+type Open = { from: Stage; to?: Stage; title: string } | null
 
 /** One main button for the next step, and the other moves under it as quiet buttons that wrap. */
-export function NextStep({ car }: { car: CarDetail }) {
+export function NextStep({ car, loaded }: { car: CarDetail; loaded: Loaded<CarDetail> }) {
   const [open, setOpen] = useState<Open>(null)
   const [selling, setSelling] = useState(false)
   const [undoing, setUndoing] = useState(false)
@@ -50,7 +51,7 @@ export function NextStep({ car }: { car: CarDetail }) {
         <Button
           ref={main}
           onClick={() => {
-            setOpen({ to: next.to, title: next.label })
+            setOpen({ from: car.stage, to: next.to, title: next.label })
           }}
         >
           {next.label}
@@ -65,7 +66,7 @@ export function NextStep({ car }: { car: CarDetail }) {
         <Button
           variant="secondary"
           onClick={() => {
-            setOpen({ to: 'lost', title: 'Didn’t get it' })
+            setOpen({ from: car.stage, to: 'lost', title: 'Didn’t get it' })
           }}
         >
           Didn’t get it
@@ -77,7 +78,7 @@ export function NextStep({ car }: { car: CarDetail }) {
             <Button
               variant="quiet"
               onClick={() => {
-                setOpen({ title: 'Move to another stage' })
+                setOpen({ from: car.stage, title: 'Move to another stage' })
               }}
             >
               Move to another stage
@@ -103,7 +104,8 @@ export function NextStep({ car }: { car: CarDetail }) {
       )}
       {open && (
         <MoveSheet
-          car={car}
+          loaded={loaded}
+          from={open.from}
           title={open.title}
           submitLabel="Save"
           to={open.to}
@@ -114,7 +116,7 @@ export function NextStep({ car }: { car: CarDetail }) {
       )}
       {selling && (
         <SaleSheet
-          car={car}
+          loaded={loaded}
           onClose={() => {
             setSelling(false)
           }}

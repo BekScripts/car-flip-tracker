@@ -139,3 +139,92 @@ function stopRetry() {
   watch.disconnect()
   document.removeEventListener('focusin', focusMoved)
 }
+
+/** What can hold the page in its place: what is read or pressed on every screen. */
+const LANDMARKS = 'h1, h2, h3, a, button, input, select, textarea, li, tr, p, dt'
+
+/**
+ * While everything loads again because the app came back, nobody pressed anything, so the page stays
+ * where it is. Called before that starts. Returns a function that stops it.
+ *
+ * - When the control that has the focus goes, such as an alert that is another one today, the focus
+ *   goes to the heading of its part, or else to the title of the screen.
+ * - When something above the window gets taller or shorter, the page scrolls along, so that what is
+ *   in the window stays there. Not every browser does this by itself, or for every change. At the
+ *   very top it does nothing, so that what is new there shows.
+ */
+export function keepPlace(): () => void {
+  let held = placeOf(document.activeElement)
+  const follow = (event: FocusEvent) => {
+    held = placeOf(event.target)
+  }
+  const checkFocus = () => {
+    if (held === null || held.element.isConnected || !focusLost()) return
+    const { part } = held
+    held = null
+    if (part?.isConnected !== true || !focusOn(heading(part))) focusTitle()
+  }
+
+  // Where everything is on the page, so that scrolling meanwhile makes no difference.
+  const measure = () =>
+    [...document.querySelectorAll<HTMLElement>(`main :is(${LANDMARKS})`)].map((element) => ({
+      element,
+      top: element.getBoundingClientRect().top + window.scrollY,
+    }))
+  let places = measure()
+  // Where the page was scrolled to. A page that gets shorter can be scrolled back by the browser
+  // before this looks, so it is not read then.
+  let from = window.scrollY
+  const scrolled = () => {
+    from = window.scrollY
+  }
+  const checkScroll = () => {
+    const first = places.find(
+      ({ element, top }) => element.isConnected && top >= from && top < from + window.innerHeight,
+    )
+    if (from > 0 && first !== undefined) {
+      const moved = first.element.getBoundingClientRect().top + window.scrollY - first.top
+      const to = from + moved
+      if (Math.abs(to - window.scrollY) >= 1) window.scrollTo({ top: to, behavior: 'instant' })
+    }
+    places = measure()
+    scrolled()
+  }
+
+  const check = () => {
+    checkScroll()
+    checkFocus()
+  }
+  // The browser would do its part of the scrolling on top of this.
+  document.documentElement.style.setProperty('overflow-anchor', 'none')
+  const changes = new MutationObserver(check)
+  changes.observe(document.body, { childList: true, subtree: true, characterData: true })
+  document.addEventListener('focusin', follow)
+  window.addEventListener('scroll', scrolled)
+  return () => {
+    check()
+    window.removeEventListener('scroll', scrolled)
+    document.documentElement.style.removeProperty('overflow-anchor')
+    changes.disconnect()
+    document.removeEventListener('focusin', follow)
+  }
+}
+
+function placeOf(element: EventTarget | null) {
+  if (!(element instanceof HTMLElement) || element === document.body) return null
+  return { element, part: element.closest<HTMLElement>('section, dialog') }
+}
+
+/**
+ * For a sheet, called while it closes. The browser gives the focus back to what opened it. When
+ * that went meanwhile, such as with a list that failed to load again, the focus goes to the
+ * heading of the part the sheet belongs to.
+ */
+export function returnFocus(sheet: HTMLElement, opener: Element | null) {
+  const part = sheet.parentElement?.closest<HTMLElement>('section')
+  if (!part || opener === null || opener === document.body) return
+  queueMicrotask(() => {
+    if (opener.isConnected || !part.isConnected || !focusLost()) return
+    if (!focusOn(heading(part))) focusTitle()
+  })
+}

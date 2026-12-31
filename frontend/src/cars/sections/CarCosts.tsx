@@ -26,8 +26,8 @@ function Costs({ carId }: { carId: number }) {
   const expenses = useLoad(`expenses of car ${String(carId)}`, (signal) =>
     fetchExpenses(carId, signal),
   )
-  // The expense being edited, or 'new'.
-  const [open, setOpen] = useState<Expense | 'new' | null>(null)
+  // The id of the expense being edited, or 'new'.
+  const [open, setOpen] = useState<number | 'new' | null>(null)
   const close = () => {
     setOpen(null)
   }
@@ -79,7 +79,7 @@ function Costs({ carId }: { carId: number }) {
                     key={expense.id}
                     expense={expense}
                     onClick={() => {
-                      setOpen(expense)
+                      setOpen(expense.id)
                     }}
                   />
                 ))}
@@ -88,10 +88,10 @@ function Costs({ carId }: { carId: number }) {
           </>
         )}
       </LoadedState>
-      {open && (
+      {open !== null && (
         <ExpenseSheet
           carId={carId}
-          expense={open === 'new' ? undefined : open}
+          edit={open === 'new' ? undefined : { id: open, expenses }}
           onClose={close}
           onDeleted={() => {
             close()

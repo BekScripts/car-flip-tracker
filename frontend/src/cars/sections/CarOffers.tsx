@@ -21,9 +21,9 @@ import './CarOffers.css'
  * What a sale would bring at any price, and what buyers offered, for a car from bought to listed.
  * Every figure is from the API. See "Offers" in docs/domain.md.
  */
-export function CarOffers({ car }: { car: CarDetail }) {
+export function CarOffers({ car, loaded }: { car: CarDetail; loaded: Loaded<CarDetail> }) {
   if (!(WORKING_STAGES as readonly Stage[]).includes(car.stage)) return null
-  return <OpenOffers car={car} />
+  return <OpenOffers car={car} loaded={loaded} />
 }
 
 /** The offers a sold car had, to read, correct and delete. Left out when it had none. */
@@ -42,7 +42,7 @@ function useOffers(carId: number) {
   return { offers, changing: offers.loading ? changed : null, setChanged }
 }
 
-function OpenOffers({ car }: { car: CarDetail }) {
+function OpenOffers({ car, loaded }: { car: CarDetail; loaded: Loaded<CarDetail> }) {
   const { offers, changing, setChanged } = useOffers(car.id)
   const [open, setOpen] = useState<Offer | 'new' | null>(null)
   // The offer the sale form starts from.
@@ -86,7 +86,7 @@ function OpenOffers({ car }: { car: CarDetail }) {
       {open !== null && (
         <OfferSheet
           carId={car.id}
-          offer={open === 'new' ? null : open}
+          edit={open === 'new' ? null : { id: open.id, offers }}
           sold={false}
           onSending={() => {
             setChanged(open === 'new' ? null : open.id)
@@ -100,8 +100,8 @@ function OpenOffers({ car }: { car: CarDetail }) {
       )}
       {accepted && (
         <SaleSheet
-          car={car}
-          offer={accepted}
+          loaded={loaded}
+          accept={{ id: accepted.id, offers }}
           onClose={() => {
             setAccepted(null)
           }}
@@ -128,7 +128,7 @@ function PastOffers({ carId }: { carId: number }) {
       {open && (
         <OfferSheet
           carId={carId}
-          offer={open}
+          edit={{ id: open.id, offers }}
           sold
           onSending={() => {
             setChanged(open.id)

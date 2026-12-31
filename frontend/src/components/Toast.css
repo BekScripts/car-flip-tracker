@@ -3,7 +3,9 @@
   inset: auto 0 calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 0.75rem);
   z-index: 20;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
   padding: 0 1rem;
   /* Only the toast itself may catch taps. */
   pointer-events: none;
@@ -20,6 +22,19 @@
   background: var(--text);
   color: var(--surface);
   pointer-events: auto;
+}
+
+/* Nothing to press, so a tap goes to what is under it. A quick answer does not show it at all. */
+.toast--loading {
+  margin: 0;
+  pointer-events: none;
+  animation: toast-wait 0.3s step-end;
+}
+
+@keyframes toast-wait {
+  from {
+    visibility: hidden;
+  }
 }
 
 .toast__message {

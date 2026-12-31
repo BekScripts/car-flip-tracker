@@ -26,6 +26,8 @@ import './cars.css'
 /** What a part of the page gets: the car, and its loans for a bought car. */
 export interface SectionProps {
   car: CarDetail
+  /** The same car as it loads, for a form that starts from it. */
+  loaded: Loaded<CarDetail>
   loans: Loaded<LoanDetail[]>
 }
 
@@ -74,12 +76,12 @@ function CarScreen({ id }: { id: string }) {
           )
         }
       />
-      <LoadedState result={car}>{(data) => <CarSections car={data} />}</LoadedState>
+      <LoadedState result={car}>{(data) => <CarSections car={data} loaded={car} />}</LoadedState>
     </div>
   )
 }
 
-function CarSections({ car }: { car: CarDetail }) {
+function CarSections({ car, loaded }: Omit<SectionProps, 'loans'>) {
   // Only a bought car can be in a loan. For the others nothing is asked, but the hook stays in its
   // place, so the page keeps its state when the stage changes.
   const bought = PURCHASED_STAGES.includes(car.stage)
@@ -93,7 +95,7 @@ function CarSections({ car }: { car: CarDetail }) {
   const waiting = bought && checked === null
   // Once the loans have answered they show at once, even when that answer came first.
   const asked = useDeferredValue(true, !waiting) || !waiting
-  const props = { car, loans }
+  const props = { car, loaded, loans }
   return (
     <>
       {waiting ? <LoadingState /> : <CarSummary car={car} />}

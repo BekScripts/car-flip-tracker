@@ -3,8 +3,9 @@ import { fetchCar, updateCar, type CarDetail, type TitleType } from '../api/cars
 import { save, useLoad } from '../api/data.ts'
 import { MoneyField, SelectField, TextAreaField, TextField } from '../components/fields.tsx'
 import { Form, SubmitButton } from '../components/Form.tsx'
+import { useStillShown } from '../components/own-sheet.ts'
 import { PageHeader } from '../components/PageHeader.tsx'
-import { LoadedState } from '../components/States.tsx'
+import { LoadedForm } from '../components/States.tsx'
 import { carName, TITLE_TYPES } from '../domain/cars.ts'
 import { PURCHASED_STAGES } from '../domain/stages.ts'
 import {
@@ -51,7 +52,9 @@ export default function EditCarPage({ params }: { params: Record<string, string 
     <>
       <PageHeader title="Edit car" back={{ to: `/cars/${id}`, label: 'Car' }} />
       <div className="car-form">
-        <LoadedState result={car}>{(data) => <EditCarForm key={data.id} car={data} />}</LoadedState>
+        <LoadedForm key={id} result={car}>
+          {(start) => <EditCarForm car={start} />}
+        </LoadedForm>
       </div>
     </>
   )
@@ -59,6 +62,7 @@ export default function EditCarPage({ params }: { params: Record<string, string 
 
 function EditCarForm({ car }: { car: CarDetail }) {
   const [, navigate] = useLocation()
+  const stillShown = useStillShown()
   // Starts from the car as it loaded. Reloads after saving do not replace what is being typed.
   const [draft, set] = useDraft(() => draftOf(car))
   const bought = PURCHASED_STAGES.includes(car.stage)
@@ -85,7 +89,8 @@ function EditCarForm({ car }: { car: CarDetail }) {
       ...(car.stage === 'lost' ? (['lost_sold_for_cents'] as const) : []),
     ]
     await save(() => updateCar(car.id, inputOf(draft, fields)))
-    navigate(`/cars/${String(car.id)}`, { replace: true })
+    // Left while it saves, wherever the owner went by now stays.
+    if (stillShown()) navigate(`/cars/${String(car.id)}`, { replace: true })
   }
 
   return (

@@ -136,6 +136,8 @@ When the control that has the focus goes away, the browser puts the focus back a
 | A car changes stage and the button that did it goes, such as Undo sale or Undo the win | the main button of the next step, or the title of the screen for a sold car |
 | Undo or Close in a toast | the title of the screen |
 | A sheet closes otherwise | the control that opened it, by the browser |
+| A sheet closes and what opened it went meanwhile, such as with a list that failed to load again | the heading of the part the sheet belongs to |
+| Everything loads again because the app came back, and the control that had the focus goes | the heading of its part, or the title of the screen |
 
 While Try again loads, its place says so ("Loading…" or "Working it out…", marked `data-loading`), so the focus waits for the answer. Only such a loading status holds it back, not another status such as the answer itself.
 
@@ -161,6 +163,8 @@ Each signal has a non-color carrier, so it reads the same in grayscale or for co
 ## States
 
 - **Loading:** a short text ("Loading…") with a spinner in place of the content. The spinner stands still when the system asks for less motion. Never last time's figures labelled as today's. A screen that loads in parts asks for all of them at once.
+- **Coming back:** the phone keeps the app open for days. Back in view after 5 minutes or more, or on another day, everything on screen loads again, once (`frontend/src/api/data.ts`). The figures from before stay in their place meanwhile, and "Loading the latest figures…" at the bottom says what they are. When it fails, the part says so in its place, and the bottom says "Could not load the latest figures." with "Try again", because that part can be out of the window. What is in the window stays there when something above it changes size (`keepPlace` in `focus.ts`). There is no timer, and nothing loads in the background. What is typed, open, chosen or focused stays.
+- **A form that waits:** a form that changes something saved never starts from values that are loading again or that a save on its way is about to change. Opened then, it says "Loading the latest values…" in its place and starts once they are there. When they cannot be loaded, it says so with "Try again". `SheetForm` does this in a sheet and `LoadedForm` on a page. Once a form has started, loading again never changes it. A sheet for something new opens at once, unless it starts from something saved, such as what is due on a loan.
 - **Empty:** what will show here, and the button to start.
 - **Failed:** what happened in plain words ("Could not reach the server"), what to do, and "Try again". No figures. While it tries again, "Loading…" is in its place.
 - **Saving:** the button says "Saving…" and is `aria-disabled`, so it keeps the focus. What was typed stays when saving fails.

@@ -2,8 +2,9 @@ import { useLocation } from 'wouter'
 import { fetchCars } from '../api/cars.ts'
 import { save, useLoad } from '../api/data.ts'
 import { fetchLoan, updateLoan } from '../api/loans.ts'
+import { useStillShown } from '../components/own-sheet.ts'
 import { PageHeader } from '../components/PageHeader.tsx'
-import { LoadedState } from '../components/States.tsx'
+import { LoadedForm } from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
 import { PURCHASED_STAGES } from '../domain/stages.ts'
 import { loanFormOf } from './draft.ts'
@@ -14,6 +15,7 @@ import './loans.css'
 export default function EditLoanPage({ params }: { params: Record<string, string | undefined> }) {
   const id = params.id ?? ''
   const [, navigate] = useLocation()
+  const stillShown = useStillShown()
   const showToast = useToast()
   const loaded = useLoad(`edit loan ${id}`, async (signal) => {
     const [loan, cars] = await Promise.all([fetchLoan(id, signal), fetchCars('', signal)])
@@ -24,22 +26,22 @@ export default function EditLoanPage({ params }: { params: Record<string, string
   return (
     <>
       <PageHeader title="Edit loan" back={back} />
-      <LoadedState result={loaded}>
+      {/* Filled in again only when another loan is opened, not after every save. */}
+      <LoadedForm key={id} result={loaded}>
         {({ loan, cars }) => (
           <LoanForm
-            // Filled in again only when another loan is opened, not after every save.
-            key={loan.id}
             cars={cars}
             start={loanFormOf(loan)}
             editing
             onSubmit={async (input) => {
               await save(() => updateLoan(loan.id, input))
-              navigate(`/loans/${String(loan.id)}`, { replace: true })
+              // Left while it saves, wherever the owner went by now stays.
+              if (stillShown()) navigate(`/loans/${String(loan.id)}`, { replace: true })
               showToast('Saved the loan')
             }}
           />
         )}
-      </LoadedState>
+      </LoadedForm>
     </>
   )
 }
