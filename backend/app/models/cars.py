@@ -109,6 +109,8 @@ class Car(Base):
     max_bid_cents: Mapped[int | None]
     purchase_price_cents: Mapped[int | None]
     purchase_date: Mapped[dt.date | None] = mapped_column(Date)
+    # The last day to pick it up from the auction or seller.
+    pickup_deadline: Mapped[dt.date | None] = mapped_column(Date)
     asking_price_cents: Mapped[int | None]
     listed_date: Mapped[dt.date | None] = mapped_column(Date)
     listed_where: Mapped[str | None] = mapped_column(Text)

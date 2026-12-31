@@ -113,6 +113,8 @@ CASES: dict[str, tuple[Prepare, str]] = {
         adding_car("sale_date", stage=Stage.SOLD, sale_price_cents=1_250_000, **BOUGHT),
         "sale_date",
     ),
+    "add car, pickup deadline": (adding_car("pickup_deadline"), "pickup_deadline"),
+    "edit car, pickup deadline": (editing_car("pickup_deadline"), "pickup_deadline"),
     "edit car, auction date": (editing_car("auction_date"), "auction_date"),
     "edit car, purchase date": (editing_car("purchase_date"), "purchase_date"),
     "edit car, listed date": (editing_car("listed_date"), "listed_date"),

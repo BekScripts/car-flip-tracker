@@ -22,8 +22,8 @@ with this file, stop and ask. If a rule changes, change this file in the same PR
 - `bought` and later need a purchase price and purchase date.
 - Between `bought` and `listed`, a car can move forward, backward or skip stages.
 - A car in `bought`, `shipping`, `repair` or `listed` can go back to `bidding` to undo a mistaken
-  win. This clears the purchase price and purchase date. It is refused while the car has expenses
-  or is in a loan, because a car in bidding has neither.
+  win. This clears the purchase price, the purchase date and the pickup deadline. It is refused
+  while the car has expenses or is in a loan, because a car in bidding has neither.
 - `sold` needs a sale price and sale date. Undoing a sale returns the car to `listed`.
 - Every stage change is kept with its date.
 
@@ -235,6 +235,38 @@ It informs only. It never says whether a license is needed.
 - The **years** to choose from run from the first year with a sale, an overhead payment or a bid
   result to this year, or to a later year with a sale or bid result dated in it, so that all time
   adds up.
+
+## Alerts
+
+An alert points out what needs attention before it costs money. "Unsold" is from `bought` to
+`listed`. The order is the order of the list, and within a kind the earliest date first, then the id.
+
+| Kind | When | About, and its date |
+| --- | --- | --- |
+| `loan_overdue` | the loan's overdue amount is above 0 | loan, no date |
+| `auction_soon` | in `bidding`, auction today or tomorrow | car, the auction date |
+| `pickup` | in `bought`, the pickup deadline is at most 3 days away, today, or past | car, the deadline |
+| `loan_due` | the next payment is due from today to 7 days from now, and nothing is overdue on the loan | loan, the due date |
+| `auction_passed` | in `bidding`, the auction date is before today | car, the auction date |
+| `sold_loan_open` | sold, and its share of a loan is not paid off | car and loan, the sale date |
+| `backup` | the last good backup is more than 48 hours old, or there is none | nothing, no date |
+| `title` | unsold, bought 30 days ago or more, and "Title received" is missing on its paperwork | car, the purchase date |
+| `repairs_over` | unsold, saved repair estimate above 0, and the repairs are above it | car, no date |
+| `listed_long` | `listed` for more than 45 days | car, the listed date |
+
+- **Facts only, as in "Paperwork".** Nothing says that something is illegal, required or late by law.
+  The 30 and 45 days are reminders of the app, not rules of the state.
+- The **pickup deadline** is an optional date on a car, in any stage. Undoing a win clears it.
+- A date that is not filled in gives no alert, such as a listed car without a listed date.
+- The amount is what is overdue, due, still owed on the car's share, or how far the repairs are over
+  their estimate, the same as on the screens of the loan and the car. The other kinds have none.
+- An alert can be **snoozed** until a date from tomorrow to one year after today. It comes back on
+  that date.
+- **A snooze belongs to the alert's date.** When the date changes, such as a new auction date or the
+  next loan payment, the alert is back at once. An alert without a date stays snoozed until its day.
+- `loan_overdue` cannot be snoozed, because it costs money every day.
+- There is at most one snooze per alert. Deleting the car, the loan or the user deletes it.
+- Snoozes are in "All data", and in none of the files for a year.
 
 ## Paperwork
 

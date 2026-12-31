@@ -41,6 +41,23 @@ def listed_ids(client: TestClient, **params: Any) -> list[int]:
 # Adding
 
 
+@pytest.mark.parametrize("stage", Stage)
+def test_a_car_in_any_stage_can_have_a_pickup_deadline(
+    client: TestClient, owner: User, db: Session, stage: Stage
+) -> None:
+    car = make_car(db, owner, stage)
+    path = f"/api/cars/{car.id}"
+    assert client.get(path).json()["pickup_deadline"] is None
+
+    for deadline in ["2026-03-06", None]:
+        changed = client.patch(path, json={"pickup_deadline": deadline})
+        assert changed.status_code == 200
+        assert changed.json()["pickup_deadline"] == deadline
+        assert client.get(path).json() == changed.json()
+        assert client.get("/api/cars").json()[0]["pickup_deadline"] == deadline
+    assert add(client, pickup_deadline="2026-03-07")["pickup_deadline"] == "2026-03-07"
+
+
 def test_add_a_car_in_bidding(client: TestClient, owner: User) -> None:
     car = add(client, auction_date="2026-03-02", max_bid_cents=600_000, lot_number=" 4512 ")
 
@@ -673,6 +690,7 @@ def test_undo_a_win(client: TestClient, owner: User, db: Session, stage: Stage) 
         stage,
         max_bid_cents=900_000,
         asking_price_cents=1_300_000,
+        pickup_deadline=PURCHASE_DATE,
         listed_date=PURCHASE_DATE if stage == Stage.LISTED else None,
         listed_where="Facebook",
         notes="Clean interior",
@@ -687,8 +705,9 @@ def test_undo_a_win(client: TestClient, owner: User, db: Session, stage: Stage) 
     assert (
         undone["purchase_price_cents"],
         undone["purchase_date"],
+        undone["pickup_deadline"],
         undone["listed_date"],
-    ) == (None, None, None)
+    ) == (None, None, None, None)
     # The rest of the details stay.
     assert (
         undone["max_bid_cents"],

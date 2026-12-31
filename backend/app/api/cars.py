@@ -88,6 +88,7 @@ class CarDetails(BaseModel):
     notes: OptionalText = None
     auction_date: RecordDate | None = None
     max_bid_cents: Cents | None = None
+    pickup_deadline: RecordDate | None = None
     asking_price_cents: Cents | None = None
     listed_date: RecordDate | None = None
     listed_where: OptionalText = None
@@ -178,6 +179,7 @@ class CarResponse(BaseModel):
     max_bid_cents: int | None
     purchase_price_cents: int | None
     purchase_date: dt.date | None
+    pickup_deadline: dt.date | None
     asking_price_cents: int | None
     listed_date: dt.date | None
     listed_where: str | None
@@ -362,7 +364,8 @@ def move_car(car_id: int, body: StageMove, session: CurrentSession, db: Db) -> C
 
 @router.delete("/{car_id}/purchase")
 def undo_win(car_id: int, session: CurrentSession, db: Db) -> CarDetailResponse:
-    """Move a car won by mistake back to bidding, and clear its purchase and listed date.
+    """Move a car won by mistake back to bidding, and clear its purchase, pickup deadline and
+    listed date.
 
     The rest of its details stay, including the maximum bid. Refused while the car has expenses
     or is in a loan, because a car in bidding has neither.
@@ -386,7 +389,8 @@ def undo_win(car_id: int, session: CurrentSession, db: Db) -> CarDetailResponse:
 
     car.stage_changes.append(StageChange(stage=Stage.BIDDING, date=dates.today()))
     car.stage = Stage.BIDDING
-    car.purchase_price_cents = car.purchase_date = car.listed_date = None
+    car.purchase_price_cents = car.purchase_date = None
+    car.pickup_deadline = car.listed_date = None
     refuse(cars.field_problems(car))
     return save_car(db, car)
 
