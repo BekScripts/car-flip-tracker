@@ -27,6 +27,7 @@ import { StageBadge } from '../components/StageBadge.tsx'
 import { Figure, Stat, StatGroup } from '../components/Stat.tsx'
 import { EmptyState, ErrorState, LoadedState, LoadingState } from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
+import { ZeroBars } from '../components/ZeroBars.tsx'
 import { STAGES, type Stage } from '../domain/stages.ts'
 import { formatDate } from '../format/date.ts'
 import { formatMoney } from '../format/money.ts'
@@ -171,6 +172,22 @@ export default function ComponentsPage() {
             { label: 'Parts', value: 124550, text: formatMoney(124550) },
             { label: 'Detailing', value: 15000, text: formatMoney(15000) },
             { label: 'Other, with more refunded than spent', value: -2500, text: formatMoney(-2500) },
+          ]}
+        />
+      </Example>
+
+      <Example title="Bars from a zero line">
+        <ZeroBars
+          bars={[
+            {
+              label: 'Jan',
+              value: 283500,
+              text: <Profit cents={283500} word />,
+              details: 'What it is made up of goes under the bar',
+            },
+            { label: 'Feb', value: -65000, text: <Profit cents={-65000} word /> },
+            { label: 'Mar', value: 0, text: <Profit cents={0} /> },
+            { label: 'Apr', value: 100, text: <Profit cents={100} word /> },
           ]}
         />
       </Example>
