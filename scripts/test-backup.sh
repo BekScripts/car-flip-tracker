@@ -20,9 +20,11 @@ server="$tmp/server"
 old_server="$tmp/old-server"
 old_project="cft-backup-test-$(openssl rand -hex 4)"
 units=()
+older=""
 
 cleanup() {
   local status=$?
+  [ -z "$older" ] || kill -KILL -- "-$older" 2>/dev/null || true
   if [ "${#units[@]}" -gt 0 ]; then
     sudo systemctl disable --now "${units[@]/%/.timer}" >/dev/null 2>&1 || true
     for unit in "${units[@]}"; do
@@ -33,12 +35,12 @@ cleanup() {
   if [ -f "$server/.env" ]; then
     cd "$server"
     [ "$status" -eq 0 ] || docker compose -p "$project" logs --no-color api || true
-    # What the release check could not remove itself. All of it is made up.
-    [ "$status" -eq 0 ] || [ ! -f .files-proof.log ] || tail -n 60 .files-proof.log
     docker compose -p "$project" down --volumes --rmi local >/dev/null 2>&1 || true
   fi
   if [ -f "$old_server/.env" ]; then
     cd "$old_server"
+    # All of it is made up.
+    [ "$status" -eq 0 ] || [ ! -f .files-proof.log ] || tail -n 60 .files-proof.log
     docker compose -p "$old_project" down --volumes --rmi local >/dev/null 2>&1 || true
   fi
   docker rm --force "$s3_container" >/dev/null 2>&1 || true
@@ -74,21 +76,23 @@ fails_with() {
 # The real scripts need no switch for the tests this way.
 real_docker="$(command -v docker)"
 pause="$tmp/pause"
-mkdir "$tmp/fake-docker" "$pause"
-cat >"$tmp/fake-docker/docker" <<FAKE
+fake_docker="$tmp/fake-docker"
+mkdir "$fake_docker"
+cat >"$fake_docker/docker" <<FAKE
 #!/usr/bin/env bash
-at="\$(cat "$pause/at" 2>/dev/null)"
+pause="\$PAUSE_FOLDER"
+at="\$(cat "\$pause/at" 2>/dev/null)"
 if [ -n "\$at" ] && [[ "\$*" == *"\$at"* ]]; then
-  echo >>"$pause/seen"
-  if [ "\$(wc -l <"$pause/seen")" -eq "\$(cat "$pause/nth")" ]; then
-    rm "$pause/at"
-    touch "$pause/reached"
-    until [ -e "$pause/go" ]; do sleep 0.1; done
+  echo >>"\$pause/seen"
+  if [ "\$(wc -l <"\$pause/seen")" -eq "\$(cat "\$pause/nth")" ]; then
+    rm "\$pause/at"
+    touch "\$pause/reached"
+    until [ -e "\$pause/go" ]; do sleep 0.1; done
   fi
 fi
 exec "$real_docker" "\$@"
 FAKE
-chmod +x "$tmp/fake-docker/docker"
+chmod +x "$fake_docker/docker"
 
 # pause_at <n> <docker arguments> <command...>: starts the command, and returns when it is about to
 # run docker with these arguments for the nth time. Then use go_on or kill_it.
@@ -100,7 +104,7 @@ pause_at() {
   echo "$at" >"$pause/at"
   shift 2
   # In a process group of its own, so that all of it can be killed at once, as by a power cut.
-  PATH="$tmp/fake-docker:$PATH" setsid "$@" >"$tmp/output" 2>&1 <<<"replace carflip" &
+  PAUSE_FOLDER="$pause" PATH="$fake_docker:$PATH" setsid "$@" >"$tmp/output" 2>&1 <<<"replace carflip" &
   paused=$!
   until [ -e "$pause/reached" ]; do
     kill -0 "$paused" 2>/dev/null || fail "it never ran docker $at: $(cat "$tmp/output")"
@@ -145,6 +149,12 @@ stored_name() {
   sql carflip <<<"SELECT stored_name FROM files WHERE id = $1"
 }
 
+# remember_all: the live rows, photos and PDFs, to compare with later.
+remember_all() {
+  data carflip >"$tmp/rows.before"
+  stored_files >"$tmp/files.before"
+}
+
 s3() {
   docker exec "$s3_container" sh -c "$1"
 }
@@ -183,6 +193,60 @@ with_wrong_password() {
   sed -i 's/^RESTIC_PASSWORD=.*/RESTIC_PASSWORD=wrong/' backup.env
   "$@"
   cp "$tmp/backup.env" backup.env
+}
+
+# adding_is_off: the app refuses a photo.
+adding_is_off() {
+  [ ! -e backup-status/files-restore-proof ] || fail "there is a proof"
+  request 409 PUT "/api/cars/$car/photos/$(cat /proc/sys/kernel/random/uuid)" --data-binary "@$tmp/photo.jpg"
+  pass "the app takes no photos"
+}
+
+# not_touched: the app, its rows, files and backups are as before the release check.
+not_touched() {
+  [ "$(state)" = "$state_before" ] || fail "the release check changed the app"
+  data carflip | cmp -s - "$tmp/rows.before" || fail "the release check changed the rows"
+  stored_files | cmp -s - "$tmp/files.before" || fail "the release check changed the files"
+  [ "$(snapshots)" = "$snapshots_before" ] || fail "the release check changed the backups"
+  [ "$(cat backup-status/last-backup backup-status/last-restore-test)" = "$status_files" ] ||
+    fail "the release check changed the status of the backups"
+  pass "the app, its data and its backups were not touched"
+}
+
+# proof_leftovers: whatever the release check still has in Docker or in the checkout.
+proof_leftovers() {
+  docker ps --all --format '{{.Names}} {{.Label "car-flip-tracker.restic"}}' | grep cft-files-proof || true
+  docker volume ls --quiet | grep cft-files-proof || true
+  docker network ls --format '{{.Name}}' | grep cft-files-proof || true
+  docker image ls --format '{{.Repository}}' | grep cft-files-proof || true
+  ls -d .files-proof 2>/dev/null || true
+}
+
+# fit_to_paste: nothing about the storage or the server was printed.
+fit_to_paste() {
+  local word
+  for word in "$tmp" "$server" "$s3_port" s3: backups/ test-key "$s3_secret" "$project" "$proof_file_name"; do
+    ! grep -qF -- "$word" "$tmp/output" || fail "the release check printed '$word'"
+  done
+  said "It is not for GitHub"
+}
+
+# stale_lock <env file> <folder in the bucket>: what a restic that was killed leaves in the storage.
+stale_lock() {
+  local id
+  id="$(
+    # shellcheck source=scripts/backup-lib.sh
+    source "$repo/scripts/backup-lib.sh"
+    cd "$server"
+    docker run --detach --interactive --rm --network host --env-file "$1" "$restic_image" \
+      --no-cache backup --stdin
+  )"
+  for _ in $(seq 100); do
+    [ -z "$(s3 "ls /tmp/backups/$2/locks 2>/dev/null")" ] || break
+    sleep 0.2
+  done
+  docker kill "$id" >/dev/null
+  [ -n "$(s3 "ls /tmp/backups/$2/locks")" ] || fail "there is no lock in $2"
 }
 
 # push <message>: commits everything in the laptop's checkout and pushes it.
@@ -225,6 +289,124 @@ scripts/backup.sh init
 pass "the backup storage is set up"
 fails_with "the database is not running" scripts/backup.sh
 fails_with "FAILED: backup" scripts/backup.sh
+
+# older_install: what an install from before the photos and PDFs goes through, with the release check. In
+# a stack and storage folder of its own, and beside the tests below, because it does not need them.
+older_install() {
+  set +m
+  project="$old_project" server="$old_server" tmp="$tmp/older" pause="$tmp/older/pause"
+
+  echo "== An install from before the photos and PDFs"
+  files_commit="$(git -C "$repo" log --diff-filter=A --format=%H -- backend/app/files.py | tail -n 1)"
+  git init --quiet --bare --initial-branch=main "$tmp/old-origin.git"
+  git -C "$repo" push --quiet "$tmp/old-origin.git" "$files_commit^:refs/heads/main"
+  git clone --quiet "$tmp/old-origin.git" "$server"
+  cp "$tmp/backup.env" "$server/backup.env"
+  cd "$server"
+  write_env .env "$project" "$(free_port)"
+  scripts/deploy.sh
+  add_user from-before@example.com
+  old_volume() { docker volume ls --quiet | grep -x "${project}_files" || true; }
+  [ -z "$(old_volume)" ] || fail "the old version already has a volume for files"
+  # The new scripts, while the old version still runs.
+  git -C "$repo" push --quiet "$tmp/old-origin.git" HEAD:refs/heads/main
+  git pull --quiet --ff-only
+  scripts/backup.sh init
+  scripts/backup.sh | tee "$tmp/output"
+  from_before="$(sed -n 's/^Backup done: snapshot \([0-9a-f]*\)$/\1/p' "$tmp/output")"
+  [ -z "$(old_volume)" ] || fail "the backup made an empty volume"
+  pass "it is backed up, and no volume was made"
+  scripts/restore-test.sh | tee "$tmp/output"
+  said "Photos and PDFs checked: 0"
+  [ -n "$(old_volume)" ] || fail "the restore test made no volume, so this no longer tests anything"
+  scripts/deploy.sh
+  printf '%s %s 4\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(git rev-parse HEAD)" >backup-status/files-restore-proof
+  add_made_up_data
+  pass "after the update, the app takes photos"
+  echo "== The release check"
+  # Real ones from the scripts above, but no proof yet.
+  rm -f backup-status/files-restore-proof
+  status_files="$(cat backup-status/last-backup backup-status/last-restore-test)"
+  log_in
+  adding_is_off
+  remember_all
+  state_before="$(state)"
+  snapshots_before="$(snapshots)"
+
+  cp backup.env "$tmp/backup.env"
+  sed -i 's|/backups/old-install$|/backups|' backup.env
+  fails_with "have a folder behind the bucket" scripts/files-release-check.sh
+  cp "$tmp/backup.env" backup.env
+  echo change >>README.md
+  fails_with "local changes" scripts/files-release-check.sh
+  git checkout --quiet README.md
+  mkdir "$tmp/fake-curl"
+  cat >"$tmp/fake-curl/curl" <<'CURL'
+#!/usr/bin/env bash
+while [ $# -gt 0 ]; do
+  [ "$1" != --output ] || echo '{"detail":"The server is busy with other photos. Try again in a moment."}' >"$2"
+  shift
+done
+printf 503
+CURL
+  chmod +x "$tmp/fake-curl/curl"
+  # shellcheck disable=SC2329 # used by fails_with
+  too_little_memory() {
+    PATH="$tmp/fake-curl:$PATH" add_file "/api/cars/$car/photos" "$tmp/photo.jpg" photo.jpg
+  }
+  fails_with "too little free memory" too_little_memory
+  ! grep -q '[0-9]' <<<"$output" || fail "it says how much memory there is: $output"
+
+  scripts/files-release-check.sh | tee "$tmp/output"
+  fit_to_paste
+  [[ "$(cat backup-status/files-restore-proof)" =~ ^[0-9TZ:-]{20}\ $(git rev-parse HEAD)\ 4$ ]] ||
+    fail "the proof is: $(cat backup-status/files-restore-proof)"
+  [ -z "$(proof_leftovers)" ] || fail "the release check left behind: $(proof_leftovers)"
+  pass "it removed everything it made"
+  not_touched
+  add_file "/api/cars/$car/photos" "$tmp/photo.jpg" "allowed.jpg"
+  pass "the app takes photos now"
+
+  remember_all
+  echo "-- Killed halfway"
+  pause_at 1 "compose down --volumes" scripts/files-release-check.sh
+  kill_it
+  adding_is_off
+  [ -n "$(proof_leftovers)" ] || fail "nothing was left behind, so this tests nothing"
+  not_touched
+  stale_lock .files-proof/cft-files-proof-*/backup.env old-install-files-proof
+  stale_lock backup.env old-install
+
+  echo "-- With a damaged backup, after the run that was killed"
+  pause_at 1 "compose down --volumes" scripts/files-release-check.sh
+  # shellcheck disable=SC2016 # for the sh in the container
+  s3 'for f in /tmp/backups/old-install-files-proof/data/*/*; do printf broken >"$f"; done'
+  ! go_on || fail "the release check passed with a damaged backup"
+  said "FAILED while: Restoring them into a new database and volume"
+  fit_to_paste
+  adding_is_off
+  [ -z "$(proof_leftovers)" ] || fail "the release check left behind: $(proof_leftovers)"
+  not_touched
+  [ -n "$(s3 'ls /tmp/backups/old-install/locks')" ] || fail "it removed a lock from the real backups"
+  pass "it only removed the lock in its own storage folder"
+  s3 'rm /tmp/backups/old-install/locks/*'
+
+  stored_files >"$tmp/files.before"
+  replace_with_backup "$from_before"
+  [ "$(sql carflip <<<"SELECT string_agg(email, ' ') FROM users")" = from-before@example.com ] ||
+    fail "the backup from before the photos did not come back"
+  stored_files | cmp -s - "$tmp/files.before" || fail "restoring it changed the photos and PDFs"
+  pass "a backup from before the photos restores, and touches none of them"
+}
+
+mkdir "$tmp/older"
+sed 's|/backups/car-flip-tracker$|/backups/old-install|' backup.env >"$tmp/older/backup.env"
+chmod 600 "$tmp/older/backup.env"
+# In a process group of its own, for cleanup.
+set -m
+older_install </dev/null >"$tmp/older.log" 2>&1 &
+older=$!
+set +m
 
 echo "== Start the app with some data"
 docker compose up --detach --wait --quiet-pull
@@ -406,10 +588,6 @@ cmp -s backup-status/last-backup "$tmp/last-backup" || fail "it changed last-bac
 pass "it left no snapshot"
 
 echo "== All photos and PDFs are lost"
-remember_all() {
-  data carflip >"$tmp/rows.before"
-  stored_files >"$tmp/files.before"
-}
 scripts/backup.sh >/dev/null
 good="$(snapshots | tail -n 1)"
 cp backup-status/last-backup "$tmp/last-backup"
@@ -603,123 +781,6 @@ before="$(state)"
 with_wrong_password fails_with "the backup failed" scripts/deploy.sh
 [ "$(state)" = "$before" ] || fail "a failed backup changed the stack"
 
-echo "== The release check"
-# Real ones from the scripts above, but no proof yet.
-rm -f backup-status/files-restore-proof
-status_files="$(cat backup-status/last-backup backup-status/last-restore-test)"
-# adding_is_off: the app refuses a photo.
-adding_is_off() {
-  [ ! -e backup-status/files-restore-proof ] || fail "there is a proof"
-  request 409 PUT "/api/cars/$car/photos/$(cat /proc/sys/kernel/random/uuid)" --data-binary "@$tmp/photo.jpg"
-  pass "the app takes no photos"
-}
-# not_touched: the app, its rows, files and backups are as before the release check.
-not_touched() {
-  [ "$(state)" = "$state_before" ] || fail "the release check changed the app"
-  data carflip | cmp -s - "$tmp/rows.before" || fail "the release check changed the rows"
-  stored_files | cmp -s - "$tmp/files.before" || fail "the release check changed the files"
-  [ "$(snapshots)" = "$snapshots_before" ] || fail "the release check changed the backups"
-  [ "$(cat backup-status/last-backup backup-status/last-restore-test)" = "$status_files" ] ||
-    fail "the release check changed the status of the backups"
-  pass "the app, its data and its backups were not touched"
-}
-# proof_leftovers: whatever the release check still has in Docker or in the checkout.
-proof_leftovers() {
-  docker ps --all --format '{{.Names}} {{.Label "car-flip-tracker.restic"}}' | grep cft-files-proof || true
-  docker volume ls --quiet | grep cft-files-proof || true
-  docker network ls --format '{{.Name}}' | grep cft-files-proof || true
-  docker image ls --format '{{.Repository}}' | grep cft-files-proof || true
-  ls -d .files-proof 2>/dev/null || true
-}
-# fit_to_paste: nothing about the storage or the server was printed.
-fit_to_paste() {
-  local word
-  for word in "$tmp" "$s3_port" s3: backups/ test-key "$s3_secret" "$project" "$proof_file_name"; do
-    ! grep -qF -- "$word" "$tmp/output" || fail "the release check printed '$word'"
-  done
-  said "It is not for GitHub"
-}
-# stale_lock <env file> <folder in the bucket>: what a restic that was killed leaves in the storage.
-stale_lock() {
-  local id
-  id="$(
-    # shellcheck source=scripts/backup-lib.sh
-    source "$repo/scripts/backup-lib.sh"
-    cd "$server"
-    docker run --detach --interactive --rm --network host --env-file "$1" "$restic_image" \
-      --no-cache backup --stdin
-  )"
-  for _ in $(seq 100); do
-    [ -z "$(s3 "ls /tmp/backups/$2/locks 2>/dev/null")" ] || break
-    sleep 0.2
-  done
-  docker kill "$id" >/dev/null
-  [ -n "$(s3 "ls /tmp/backups/$2/locks")" ] || fail "there is no lock in $2"
-}
-
-log_in
-adding_is_off
-remember_all
-state_before="$(state)"
-snapshots_before="$(snapshots)"
-
-cp backup.env "$tmp/backup.env"
-sed -i 's|/backups/car-flip-tracker$|/backups|' backup.env
-fails_with "have a folder behind the bucket" scripts/files-release-check.sh
-cp "$tmp/backup.env" backup.env
-echo change >>README.md
-fails_with "local changes" scripts/files-release-check.sh
-git checkout --quiet README.md
-mkdir "$tmp/fake-curl"
-cat >"$tmp/fake-curl/curl" <<'CURL'
-#!/usr/bin/env bash
-while [ $# -gt 0 ]; do
-  [ "$1" != --output ] || echo '{"detail":"The server is busy with other photos. Try again in a moment."}' >"$2"
-  shift
-done
-printf 503
-CURL
-chmod +x "$tmp/fake-curl/curl"
-too_little_memory() {
-  PATH="$tmp/fake-curl:$PATH" add_file "/api/cars/$car/photos" "$tmp/photo.jpg" photo.jpg
-}
-fails_with "too little free memory" too_little_memory
-! grep -q '[0-9]' <<<"$output" || fail "it says how much memory there is: $output"
-
-scripts/files-release-check.sh | tee "$tmp/output"
-fit_to_paste
-[[ "$(cat backup-status/files-restore-proof)" =~ ^[0-9TZ:-]{20}\ $(git rev-parse HEAD)\ 4$ ]] ||
-  fail "the proof is: $(cat backup-status/files-restore-proof)"
-[ -z "$(proof_leftovers)" ] || fail "the release check left behind: $(proof_leftovers)"
-pass "it removed everything it made"
-not_touched
-add_file "/api/cars/$car/photos" "$tmp/photo.jpg" "allowed.jpg"
-pass "the app takes photos now"
-
-remember_all
-echo "-- Killed halfway"
-pause_at 1 "compose down --volumes" scripts/files-release-check.sh
-kill_it
-adding_is_off
-[ -n "$(proof_leftovers)" ] || fail "nothing was left behind, so this tests nothing"
-not_touched
-stale_lock .files-proof/cft-files-proof-*/backup.env car-flip-tracker-files-proof
-stale_lock backup.env car-flip-tracker
-
-echo "-- With a damaged backup, after the run that was killed"
-pause_at 1 "compose down --volumes" scripts/files-release-check.sh
-# shellcheck disable=SC2016 # for the sh in the container
-s3 'for f in /tmp/backups/car-flip-tracker-files-proof/data/*/*; do printf broken >"$f"; done'
-! go_on || fail "the release check passed with a damaged backup"
-said "FAILED while: Restoring them into a new database and volume"
-fit_to_paste
-adding_is_off
-[ -z "$(proof_leftovers)" ] || fail "the release check left behind: $(proof_leftovers)"
-not_touched
-[ -n "$(s3 'ls /tmp/backups/car-flip-tracker/locks')" ] || fail "it removed a lock from the real backups"
-pass "it only removed the lock in its own storage folder"
-s3 'rm /tmp/backups/car-flip-tracker/locks/*'
-
 echo "== A build that fails, after the backup"
 old_migration="$(migration)"
 new_migration="cf0000000140"
@@ -788,42 +849,13 @@ grep -qx "migration.$old_migration" <<<"$manifest" ||
   fail "the backup was not taken before the migrations: $manifest"
 pass "the backup is from before the new migration"
 
-echo "== An install from before the photos and PDFs"
-files_commit="$(git -C "$repo" log --diff-filter=A --format=%H -- backend/app/files.py | tail -n 1)"
-git init --quiet --bare --initial-branch=main "$tmp/old-origin.git"
-git -C "$repo" push --quiet "$tmp/old-origin.git" "$files_commit^:refs/heads/main"
-git clone --quiet "$tmp/old-origin.git" "$old_server"
-sed 's|/backups/car-flip-tracker$|/backups/old-install|' backup.env >"$old_server/backup.env"
-chmod 600 "$old_server/backup.env"
-cd "$old_server"
-write_env .env "$old_project" "$(free_port)"
-scripts/deploy.sh
-add_user from-before@example.com
-old_volume() { docker volume ls --quiet | grep -x "${old_project}_files" || true; }
-[ -z "$(old_volume)" ] || fail "the old version already has a volume for files"
-# The new scripts, while the old version still runs.
-git -C "$repo" push --quiet "$tmp/old-origin.git" HEAD:refs/heads/main
-git pull --quiet --ff-only
-scripts/backup.sh init
-scripts/backup.sh | tee "$tmp/output"
-from_before="$(sed -n 's/^Backup done: snapshot \([0-9a-f]*\)$/\1/p' "$tmp/output")"
-[ -z "$(old_volume)" ] || fail "the backup made an empty volume"
-pass "it is backed up, and no volume was made"
-scripts/restore-test.sh | tee "$tmp/output"
-said "Photos and PDFs checked: 0"
-[ -n "$(old_volume)" ] || fail "the restore test made no volume, so this no longer tests anything"
-scripts/deploy.sh
-printf '%s %s 4\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(git rev-parse HEAD)" >backup-status/files-restore-proof
-add_made_up_data
-pass "after the update, the app takes photos"
-stored_files >"$tmp/files.before"
-replace_with_backup "$from_before"
-[ "$(sql carflip <<<"SELECT string_agg(email, ' ') FROM users")" = from-before@example.com ] ||
-  fail "the backup from before the photos did not come back"
-stored_files | cmp -s - "$tmp/files.before" || fail "restoring it changed the photos and PDFs"
-pass "a backup from before the photos restores, and touches none of them"
-docker compose down --volumes --rmi local
-cd "$server"
+echo "== An install from before the photos and PDFs, and the release check"
+if ! wait "$older"; then
+  cat "$tmp/older.log"
+  fail "these tests failed, see above"
+fi
+older=""
+cat "$tmp/older.log"
 
 echo "== Damage is found"
 docker exec "$s3_container" sh -c \
