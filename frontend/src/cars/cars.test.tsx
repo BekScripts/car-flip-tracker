@@ -295,6 +295,23 @@ describe('the car page', () => {
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true)
   })
 
+  it.each([
+    [1, 0, 'This also deletes 1 offer and its stage history (3 changes).'],
+    [2, 4, 'This also deletes 4 paperwork items, 2 offers and its stage history (3 changes).'],
+  ])('counts %i of its offers before deleting it', async (offers, paperwork_items, words) => {
+    stubApi({
+      'GET /api/auth/me': loggedIn,
+      'GET /api/cars/1': () => jsonResponse(200, makeCar()),
+      'GET /api/cars/1/deletion': () =>
+        jsonResponse(200, { expenses: 0, paperwork_items, offers, stage_changes: 3, refusal: null }),
+    })
+    open('/cars/1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete car' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Delete this car?' })
+    expect(dialog.textContent).toContain(words)
+  })
+
   it('says why a car in a loan cannot be deleted, without offering to delete it', async () => {
     const refusal = 'This car is in a loan with Westlake Floor Plan. Remove it from the loan first.'
     const fetchMock = stubApi({
@@ -1514,6 +1531,7 @@ function openCar(car = repairCar, loans: LoanDetail[] = [], results = makeResult
     'GET /api/cars/1/expenses': () => jsonResponse(200, noExpenses),
     // Without saved estimates, so Plan vs. actual is not there. plan.test.tsx covers it.
     'GET /api/cars/1/comparison': () => jsonResponse(200, { saved_estimates: false, groups: [] }),
+    'GET /api/cars/1/offers': () => jsonResponse(200, { break_even_cents: null, offers: [] }),
     'GET /api/loans': () => jsonResponse(200, loanList(...loans)),
   }
   for (const loan of loans) {
@@ -1566,7 +1584,7 @@ describe('the parts of the car page', () => {
     expect(await screen.findByRole('button', { name: 'List it' })).toBeDefined()
     expect(layout()).toEqual({
       above: ['Needs attention'],
-      left: ['Next step', 'Cost so far', 'Expenses'],
+      left: ['Next step', 'Offers', 'Cost so far', 'Expenses'],
       right: ['Loan', 'Paperwork', 'Progress', 'Details', 'Delete car'],
     })
   })
@@ -1913,7 +1931,7 @@ describe('the loans of a car', () => {
     expect(band.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('asks for the results, the plan and the expenses at the same time as the loans', async () => {
+  it('asks for the results, the plan, the expenses and the offers at the same time as the loans', async () => {
     const { replies, fetchMock } = openCar(repairCar, [makeLoan()])
     let answer: (response: Response) => void = () => undefined
     replies['GET /api/loans'] = () =>
@@ -1928,6 +1946,7 @@ describe('the loans of a car', () => {
     })
     expect(asked('/api/cars/1/comparison')).toBe(true)
     expect(asked('/api/cars/1/expenses')).toBe(true)
+    expect(asked('/api/cars/1/offers')).toBe(true)
     // Nothing of them shows yet, so the main button never moves under a finger.
     expect(screen.queryByRole('button', { name: 'List it' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Expenses' })).toBeNull()

@@ -109,6 +109,7 @@ function openPlan(car: CarDetail = repairCar, comparison: Reply = reply(makeComp
         interest_paid_this_year_cents: 0,
       }),
     'GET /api/cars/1/comparison': comparison,
+    'GET /api/cars/1/offers': () => jsonResponse(200, { break_even_cents: null, offers: [] }),
   }
   const fetchMock = stubApi(replies)
   window.history.replaceState(null, '', '/cars/1')
@@ -186,7 +187,7 @@ describe('plan vs. actual on the car page', () => {
 
     await findPlan()
     expect(columns()).toEqual({
-      left: ['Next step', 'Cost so far', 'Plan vs. actual', 'Expenses'],
+      left: ['Next step', 'Offers', 'Cost so far', 'Plan vs. actual', 'Expenses'],
       right: ['Loan', 'Paperwork', 'Progress', 'Details', 'Delete car'],
     })
   })

@@ -74,6 +74,8 @@ export interface Deletion {
   stage_changes: number
   /** The paperwork items that were touched or added. */
   paperwork_items: number
+  /** Its offers, in any stage. */
+  offers: number
   /** Why the car cannot be deleted, such as being in a loan, or null when it can. */
   refusal: string | null
 }
