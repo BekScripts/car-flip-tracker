@@ -13,10 +13,19 @@ from sqlalchemy.orm import Session
 from app import cars, dates
 from app.api.cars import CarDetailResponse, Db, refuse, save_car
 from app.api.fields import Cents, OptionalText, RecordDate
-from app.api.ownership import get_owned_or_404, lock_owned_or_404
+from app.api.ownership import get_owned_or_404, lock_owned, lock_owned_or_404
 from app.api.security import CurrentSession
 from app.loans import CarPayoff, car_payoffs, loans_of_cars
-from app.models import Car, Expense, ExpenseCategory, Loan, LoanPayment, Stage, StageChange
+from app.models import (
+    Car,
+    Expense,
+    ExpenseCategory,
+    Loan,
+    LoanPayment,
+    LoanShare,
+    Stage,
+    StageChange,
+)
 
 router = APIRouter(prefix="/cars")
 
@@ -148,10 +157,19 @@ def sale_change(car: Car) -> StageChange:
     return max(car.stage_changes, key=lambda change: change.id)
 
 
+def lock_loans(db: Session, car: Car) -> None:
+    """Hold the loans of a locked car, for a route that adds, moves or deletes its payoffs. While
+    the car is locked, it gets into no other loan."""
+    loan_ids = db.scalars(select(LoanShare.loan_id).where(LoanShare.car_id == car.id)).all()
+    lock_owned(db, Loan, loan_ids, car.user_id)
+
+
 def sold_car(db: Session, car_id: int, user_id: int) -> Car:
+    """A sold car to change the sale of, locked with its loans."""
     car = lock_owned_or_404(db, Car, car_id, user_id)
     if car.stage != Stage.SOLD:
         raise HTTPException(status.HTTP_409_CONFLICT, "The car is not sold.")
+    lock_loans(db, car)
     return car
 
 
@@ -194,6 +212,8 @@ def record_sale(
             f"A car in {car.stage} cannot be sold, because it was not bought.",
         )
 
+    if body.pay_off_loans:
+        lock_loans(db, car)
     sale_date = body.sale_date or dates.today()
     change = StageChange(stage=Stage.SOLD, date=sale_date)
     car.stage_changes.append(change)

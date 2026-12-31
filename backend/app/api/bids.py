@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app import bids
 from app.api.cars import Db
 from app.api.fields import MAX_INTEGER, Cents
-from app.api.ownership import get_owned_or_404
+from app.api.ownership import get_owned_or_404, lock_owned_or_404
 from app.api.security import CurrentSession
 from app.models import BidDefaults, BidEstimate, Car
 
@@ -190,7 +190,7 @@ def get_estimates(car_id: int, session: CurrentSession, db: Db) -> EstimatesResp
 def set_estimates(
     car_id: int, body: EstimatesBody, session: CurrentSession, db: Db
 ) -> EstimatesResponse:
-    car = get_owned_or_404(db, Car, car_id, session.user_id)
+    car = lock_owned_or_404(db, Car, car_id, session.user_id)
     row = estimate_of(db, car) or BidEstimate(car_id=car.id)
     for field, value in body.model_dump().items():
         setattr(row, field, value)

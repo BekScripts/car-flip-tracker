@@ -18,7 +18,12 @@ from sqlalchemy.orm import Session, selectinload
 from app import dates, loans
 from app.api.cars import Db, RequiredText, refuse
 from app.api.fields import MAX_INTEGER, Cents, OptionalText
-from app.api.ownership import get_owned_or_404
+from app.api.ownership import (
+    get_owned_or_404,
+    lock_child_or_404,
+    lock_owned,
+    lock_owned_or_404,
+)
 from app.api.security import CurrentSession
 from app.models import PURCHASED_STAGES, Car, Loan, LoanPayment, LoanShare, Stage
 from app.money import round_cents, split_cents
@@ -384,9 +389,20 @@ def detail_of(loan: Loan) -> LoanDetail:
     )
 
 
-def saved_payment(payment: LoanPayment) -> SavedPayment:
+def saved_loan(db: Session, loan: Loan) -> LoanDetail:
+    """Save, with the answer built before the commit lets the loan go, as in save_car()."""
+    db.flush()
+    answer = detail_of(loan)
+    db.commit()
+    return answer
+
+
+def saved_payment(db: Session, payment: LoanPayment) -> SavedPayment:
+    """The same for a payment."""
+    db.flush()
     figures = figures_of(payment.loan, dates.today())
     response = payment_response(payment, figures)
+    db.commit()
     return SavedPayment(**response, warning=OVERPAID if response["overpaid_cents"] else None)
 
 
@@ -499,17 +515,16 @@ TERMS = (
 
 
 def load_loans(db: Session, user_id: int) -> list[Loan]:
-    return list(
-        db.scalars(
-            select(Loan)
-            .where(Loan.owned_by(user_id))
-            .order_by(Loan.start_date.desc(), Loan.id.desc())
-            .options(
-                selectinload(Loan.shares).selectinload(LoanShare.car),
-                selectinload(Loan.payments),
-            )
+    query = (
+        select(Loan)
+        .where(Loan.owned_by(user_id))
+        .order_by(Loan.start_date.desc(), Loan.id.desc())
+        .options(
+            selectinload(Loan.shares).selectinload(LoanShare.car),
+            selectinload(Loan.payments),
         )
     )
+    return loans.with_shares(db.scalars(query))
 
 
 # Loans
@@ -552,11 +567,11 @@ def create_loan(body: LoanCreate, session: CurrentSession, db: Db) -> LoanDetail
     """Add a loan for one or more bought cars. The APR or the monthly payment can be left out."""
     loan = Loan(user_id=session.user_id)
     values = body.model_dump(exclude={"shares"})
+    lock_owned(db, Car, [share.car_id for share in body.shares], session.user_id)
     check_loan(db, loan, values, body.shares, session.user_id)
     set_loan(loan, values, body.shares)
     db.add(loan)
-    db.commit()
-    return detail_of(loan)
+    return saved_loan(db, loan)
 
 
 @router.get("/loans/{loan_id}")
@@ -568,8 +583,12 @@ def get_loan(loan_id: int, session: CurrentSession, db: Db) -> LoanDetail:
 @router.patch("/loans/{loan_id}")
 def update_loan(loan_id: int, body: LoanUpdate, session: CurrentSession, db: Db) -> LoanDetail:
     """Change the terms or the shares. Payments stay, and every figure is worked out again."""
-    loan = get_owned_or_404(db, Loan, loan_id, session.user_id)
     shares = body.shares
+    # Without new shares the cars need no lock: a car in the loan cannot be deleted, and the loan
+    # keeps its cars while it is locked.
+    if shares is not None:
+        lock_owned(db, Car, [share.car_id for share in shares], session.user_id)
+    loan = lock_owned_or_404(db, Loan, loan_id, session.user_id)
     if shares is None:
         shares = [
             ShareInput(car_id=s.car_id, principal_cents=s.principal_cents) for s in loan.shares
@@ -579,18 +598,22 @@ def update_loan(loan_id: int, body: LoanUpdate, session: CurrentSession, db: Db)
     )
     check_loan(db, loan, values, shares, session.user_id)
     set_loan(loan, values, shares)
-    db.commit()
-    return detail_of(loan)
+    return saved_loan(db, loan)
 
 
 @router.delete("/loans/{loan_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_loan(loan_id: int, session: CurrentSession, db: Db) -> None:
     """Delete the loan with its shares and payments."""
-    db.delete(get_owned_or_404(db, Loan, loan_id, session.user_id))
+    db.delete(lock_owned_or_404(db, Loan, loan_id, session.user_id))
     db.commit()
 
 
 # Payments
+
+
+def owned_payment(db: Session, payment_id: int, user_id: int) -> LoanPayment:
+    """A payment to change or delete, with its loan locked."""
+    return lock_child_or_404(db, LoanPayment, payment_id, Loan, LoanPayment.loan_id, user_id)
 
 
 @router.post("/loans/{loan_id}/payments", status_code=status.HTTP_201_CREATED)
@@ -598,13 +621,12 @@ def create_payment(
     loan_id: int, body: PaymentCreate, session: CurrentSession, db: Db
 ) -> SavedPayment:
     """Record a payment for the whole loan, or for one car. Above the payoff amount it warns."""
-    loan = get_owned_or_404(db, Loan, loan_id, session.user_id)
+    loan = lock_owned_or_404(db, Loan, loan_id, session.user_id)
     date = body.date or dates.today()
     check_payment(loan, date, body.car_id)
     payment = LoanPayment(**body.model_dump() | {"date": date})
     loan.payments.append(payment)
-    db.commit()
-    return saved_payment(payment)
+    return saved_payment(db, payment)
 
 
 @router.patch("/loan-payments/{payment_id}")
@@ -612,7 +634,7 @@ def update_payment(
     payment_id: int, body: PaymentUpdate, session: CurrentSession, db: Db
 ) -> SavedPayment:
     """Change a payment, also an old one. Every later payment is split again."""
-    payment = get_owned_or_404(db, LoanPayment, payment_id, session.user_id)
+    payment = owned_payment(db, payment_id, session.user_id)
     changes = body.model_dump(exclude_unset=True)
     check_payment(
         payment.loan, changes.get("date", payment.date), changes.get("car_id", payment.car_id)
@@ -629,11 +651,10 @@ def update_payment(
         payment.changed_by_owner = True
     for field, value in changes.items():
         setattr(payment, field, value)
-    db.commit()
-    return saved_payment(payment)
+    return saved_payment(db, payment)
 
 
 @router.delete("/loan-payments/{payment_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_payment(payment_id: int, session: CurrentSession, db: Db) -> None:
-    db.delete(get_owned_or_404(db, LoanPayment, payment_id, session.user_id))
+    db.delete(owned_payment(db, payment_id, session.user_id))
     db.commit()

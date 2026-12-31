@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app import dates
 from app.api.fields import Cents, OptionalText, RecordDate
-from app.api.ownership import get_owned_or_404
+from app.api.ownership import get_owned_or_404, lock_child_or_404, lock_owned_or_404
 from app.api.security import CurrentSession
 from app.db import get_db
 from app.models import Car, Expense, ExpenseCategory, Stage
@@ -133,6 +133,19 @@ def check_car_takes_expenses(car: Car) -> None:
         )
 
 
+def owned_expense(db: Session, expense_id: int, user_id: int) -> Expense:
+    """An expense to change or delete, with its car locked."""
+    return lock_child_or_404(db, Expense, expense_id, Car, Expense.car_id, user_id)
+
+
+def save(db: Session, expense: Expense) -> ExpenseResponse:
+    """The answer is built before the commit lets the car go, as in save_car()."""
+    db.flush()
+    answer = ExpenseResponse.model_validate(expense)
+    db.commit()
+    return answer
+
+
 @router.get("/cars/{car_id}/expenses")
 def list_expenses(car_id: int, session: CurrentSession, db: Db) -> ExpenseList:
     """A car's expenses and refunds, with totals per category and overall."""
@@ -144,12 +157,11 @@ def create_expense(
     car_id: int, body: ExpenseCreate, session: CurrentSession, db: Db
 ) -> ExpenseResponse:
     """Add an expense or refund. Sold cars take them too, because late bills happen."""
-    car = get_owned_or_404(db, Car, car_id, session.user_id)
+    car = lock_owned_or_404(db, Car, car_id, session.user_id)
     check_car_takes_expenses(car)
     expense = Expense(car_id=car.id, **body.model_dump() | {"date": body.date or dates.today()})
     db.add(expense)
-    db.commit()
-    return ExpenseResponse.model_validate(expense)
+    return save(db, expense)
 
 
 @router.get("/expenses/suggestions")
@@ -176,15 +188,14 @@ def suggestions(session: CurrentSession, db: Db) -> Suggestions:
 def update_expense(
     expense_id: int, body: ExpenseUpdate, session: CurrentSession, db: Db
 ) -> ExpenseResponse:
-    expense = get_owned_or_404(db, Expense, expense_id, session.user_id)
+    expense = owned_expense(db, expense_id, session.user_id)
     check_car_takes_expenses(expense.car)
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(expense, field, value)
-    db.commit()
-    return ExpenseResponse.model_validate(expense)
+    return save(db, expense)
 
 
 @router.delete("/expenses/{expense_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_expense(expense_id: int, session: CurrentSession, db: Db) -> None:
-    db.delete(get_owned_or_404(db, Expense, expense_id, session.user_id))
+    db.delete(owned_expense(db, expense_id, session.user_id))
     db.commit()
