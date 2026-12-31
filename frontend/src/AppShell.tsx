@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useLayoutEffect } from 'react'
 import { Link, Route, Switch, useLocation } from 'wouter'
 import { ButtonLink } from './components/Button.tsx'
 import { Icon } from './components/Icon.tsx'
@@ -12,7 +12,7 @@ const ComponentsPage = import.meta.env.DEV ? lazy(() => import('./dev/Components
 
 /** The tabs around every screen: at the bottom on a phone, at the top on a wide screen. */
 export default function AppShell() {
-  useScrollToTop()
+  useScrollPositions()
   return (
     <>
       <TabBar />
@@ -57,25 +57,128 @@ function TabBar() {
   )
 }
 
-/** Start a newly opened screen at its top. Going back keeps the position the browser restores. */
-function useScrollToTop() {
-  useEffect(() => {
+/**
+ * Start a screen opened with a link at its top. Going back or forward to a screen returns to where
+ * it was left. Every entry of the browser's history has a name for that, in its state.
+ */
+function useScrollPositions() {
+  // A layout effect, so these listeners come before wouter's own. On popstate those draw the next
+  // screen: the page gets another height, and the screen may replace its address. By then this must
+  // know where the last one was left, and which entry this is.
+  useLayoutEffect(() => {
     let path = window.location.pathname
-    const remember = () => {
-      path = window.location.pathname
+    let entry = entryName() ?? newName()
+    nameEntry(entry)
+    let returning: Returning | null = null
+
+    const leave = () => {
+      // Left again before it was back at its place: that is still where it was left.
+      const place = returning?.signal.aborted === false ? returning.place : window.scrollY
+      sessionStorage.setItem(storageKey(entry), String(place))
+      returning?.stop()
+      returning = null
     }
     const handlePush = () => {
+      leave()
+      // A filter in the address is still the same screen.
       if (window.location.pathname !== path) window.scrollTo(0, 0)
-      remember()
+      path = window.location.pathname
+      // After scrolling: Chrome returns to the position the page has when the state is replaced.
+      entry = newName()
+      nameEntry(entry)
     }
-    // wouter sends this event for every history.pushState.
+    const handleReplace = () => {
+      if (window.location.pathname !== path) returning?.stop()
+      path = window.location.pathname
+      // The same entry, but its state was replaced too.
+      nameEntry(entry)
+    }
+    const handlePop = () => {
+      leave()
+      path = window.location.pathname
+      entry = entryName() ?? newName()
+      nameEntry(entry)
+      const place = Number(sessionStorage.getItem(storageKey(entry)))
+      if (place > 0) returning = returnTo(place)
+    }
+    // wouter sends these two events for every history.pushState and history.replaceState.
     window.addEventListener('pushState', handlePush)
-    window.addEventListener('replaceState', remember)
-    window.addEventListener('popstate', remember)
+    window.addEventListener('replaceState', handleReplace)
+    window.addEventListener('popstate', handlePop)
     return () => {
+      returning?.stop()
       window.removeEventListener('pushState', handlePush)
-      window.removeEventListener('replaceState', remember)
-      window.removeEventListener('popstate', remember)
+      window.removeEventListener('replaceState', handleReplace)
+      window.removeEventListener('popstate', handlePop)
     }
   }, [])
+}
+
+const storageKey = (entry: string) => `scroll position ${entry}`
+
+function entryName(): string | undefined {
+  return (window.history.state as { entry?: string } | null)?.entry
+}
+
+const newName = () => Math.random().toString(36).slice(2)
+
+/** Names the current entry of the history, unless it has that name. Its address stays the same. */
+function nameEntry(entry: string) {
+  if (entryName() === entry) return
+  window.history.replaceState({ ...(window.history.state as object | null), entry }, '')
+}
+
+interface Returning {
+  place: number
+  /** Aborted once it is over: back at the place, or given up. */
+  signal: AbortSignal
+  stop: () => void
+}
+
+/**
+ * Scroll to where the screen was left, as soon as it is tall enough again. Until it has loaded, it
+ * stays there while parts above it grow. It is over once the person does something on the screen,
+ * and a screen that stays shorter is left as it is.
+ */
+function returnTo(place: number): Returning {
+  const over = new AbortController()
+  const { signal } = over
+  const stop = () => {
+    over.abort()
+  }
+  const root = document.documentElement
+  const end = () => root.scrollHeight - root.clientHeight
+  const width = window.innerWidth
+  let seen: { position: number; end: number } | null = null
+
+  // Called once at the start, and then before the page is drawn at another height.
+  const observer = new ResizeObserver(() => {
+    if (signal.aborted) return
+    // Turned on its side, the same position is another place.
+    if (window.innerWidth !== width) {
+      stop()
+      return
+    }
+    // The end is a whole number, and the position may not be.
+    if (end() >= place - 1) {
+      window.scrollTo(0, place)
+      if (document.querySelector('main [data-loading]') === null) stop()
+    }
+    seen = { position: window.scrollY, end: end() }
+  })
+  observer.observe(document.body)
+  signal.addEventListener('abort', () => {
+    observer.disconnect()
+  })
+
+  for (const action of ['pointerdown', 'wheel', 'keydown', 'click']) {
+    window.addEventListener(action, stop, { capture: true, passive: true, signal })
+  }
+  // Scrolled in another way, such as with the scrollbar. When the page has another height, the
+  // browser moved it.
+  const handleScroll = () => {
+    if (seen?.end === end() && Math.abs(window.scrollY - seen.position) > 1) stop()
+  }
+  window.addEventListener('scroll', handleScroll, { passive: true, signal })
+  return { place, signal, stop }
 }
