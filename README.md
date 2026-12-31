@@ -133,6 +133,7 @@ docker compose build web          # type check and production build
 
 # Scripts
 docker run --rm -v "$PWD:/mnt:ro" koalaman/shellcheck:v0.11.0 scripts/*
+scripts/test-issue.sh             # needs jq, but no Docker and no GitHub login
 scripts/test-stack.sh             # needs python3 and curl, but not the development stack
 scripts/test-backup.sh            # the same, on Linux only
 ```
@@ -148,7 +149,13 @@ checks that failures are reported. In CI it also installs the backup timers and 
 The backend tests use their own database, named after `POSTGRES_DB` with `_test` added. They delete
 and recreate it on every run, and refuse to run on a database whose name does not end in `_test`.
 
-GitHub Actions runs the same checks on every pull request, plus `docker compose build`.
+`scripts/test-issue.sh` checks with a fake `gh` that agents only get work from the owner of this
+repository.
+
+GitHub Actions runs the same checks, plus `docker compose build`, in seven jobs: on every push to a
+pull request, and on `main` after a merge. That is free, so on your own machine only run the checks of
+the part you changed, once before the pull request. Leave the stack and backup tests to GitHub, unless
+you need them to find out what is wrong.
 
 ## Design
 
