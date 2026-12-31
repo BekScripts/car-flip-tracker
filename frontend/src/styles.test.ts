@@ -46,4 +46,16 @@ describe('stylesheets', () => {
     expect(new Set(colors)).toEqual(new Set(COLOR_TOKENS))
     expect(new Set(sizes)).toEqual(new Set(TYPE_SIZES.map(({ token }) => `--${token}`)))
   })
+
+  it('leave room for the focus ring above and below what scrolls into view, at every width', () => {
+    const css = stylesheets['./AppShell.css'] ?? ''
+    const rules = [...css.matchAll(/html:has\(\.tab-bar\) \{([^}]*)\}/g)].map((match) => match[1])
+    const besideTheBar = 'calc\\(var\\(--tab-bar-height\\) .*\\+ 1rem\\)'
+    // On a phone the tab bar is at the bottom, and from 48rem on at the top.
+    expect(rules).toHaveLength(2)
+    expect(rules[0]).toMatch(/scroll-padding-top: 1rem;/)
+    expect(rules[0]).toMatch(new RegExp(`scroll-padding-bottom: ${besideTheBar};`))
+    expect(rules[1]).toMatch(new RegExp(`scroll-padding-top: ${besideTheBar};`))
+    expect(rules[1]).toMatch(/scroll-padding-bottom: 1rem;/)
+  })
 })
