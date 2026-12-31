@@ -276,6 +276,20 @@
   overflow-wrap: anywhere;
 }
 
+/*
+ * The car's link: in the accent text color, and at least 44px tall, the whole height of its row.
+ * It takes over the padding of its row, so a long link that wraps keeps the same room to its lines.
+ */
+a.link-text {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 2.75rem;
+  margin-block: -0.625rem;
+  padding-block: 0.625rem;
+  color: var(--accent-text);
+}
+
 .vin {
   font-family: ui-monospace, 'SF Mono', Menlo, monospace;
 }
@@ -297,6 +311,11 @@
   flex-direction: column;
   gap: 1.5rem;
   min-width: 0;
+}
+
+/* While the overdue check loads, the parts below load too, out of sight. */
+.car__columns[hidden] {
+  display: none;
 }
 
 /* The stage, and the price that goes with it, read as part of the title above. */
@@ -349,12 +368,6 @@
     grid-template-columns: minmax(0, 1.55fr) minmax(20rem, 1fr);
     align-items: start;
   }
-}
-
-/* Busy, but still holding the focus. */
-.car .button[aria-disabled='true'] {
-  opacity: 0.6;
-  cursor: progress;
 }
 
 /* The other moves, out of the way of the main button. They wrap, and a long one wraps inside. */

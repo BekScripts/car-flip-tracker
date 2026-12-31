@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { fetchEstimates, saveEstimates, type SavedEstimates } from '../../api/bids.ts'
 import { updateCar, type CarDetail } from '../../api/cars.ts'
 import { describeError } from '../../api/client.ts'
@@ -35,8 +35,12 @@ function CarBidCalculator({ car, saved }: { car: CarDetail; saved: SavedEstimate
   const showToast = useToast()
   const [draft, setDraft] = useState(() => draftOf(saved))
   const [busy, setBusy] = useState(false)
+  // Set at once, so a second press in the same moment sends nothing either.
+  const sending = useRef(false)
 
   async function run(change: () => Promise<unknown>, done: string) {
+    if (sending.current) return
+    sending.current = true
     setBusy(true)
     try {
       await save(change)
@@ -44,6 +48,7 @@ function CarBidCalculator({ car, saved }: { car: CarDetail; saved: SavedEstimate
     } catch (error) {
       showToast(`Not saved. ${describeError(error)}`)
     } finally {
+      sending.current = false
       setBusy(false)
     }
   }
@@ -61,10 +66,14 @@ function CarBidCalculator({ car, saved }: { car: CarDetail; saved: SavedEstimate
             {figures.unreadable && (
               <p className="note">Some amounts cannot be read. Fix them to save.</p>
             )}
-            {/* "I won it" is the main button of the car page. */}
+            {/*
+              "I won it" is the main button of the car page. Busy, these are never disabled, so
+              they keep the focus when saving fails.
+            */}
             <Button
               variant="secondary"
-              disabled={busy || figures.unreadable}
+              disabled={figures.unreadable}
+              aria-disabled={busy}
               onClick={() =>
                 void run(() => saveEstimates(car.id, estimatesOf(draft)), 'Saved the estimates')
               }
@@ -80,7 +89,7 @@ function CarBidCalculator({ car, saved }: { car: CarDetail; saved: SavedEstimate
                 )}
                 <Button
                   variant="secondary"
-                  disabled={busy}
+                  aria-disabled={busy}
                   onClick={() =>
                     void run(
                       () => updateCar(car.id, { max_bid_cents: max }),

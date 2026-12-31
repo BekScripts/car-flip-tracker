@@ -1,6 +1,6 @@
 # The rules of the Ledger look
 
-One page for building every screen. The mockups in [mockups/ledger.css](mockups/ledger.css) follow these rules exactly. When the app is rebuilt, the values move into `frontend/src/index.css` as the same custom properties ([plan.md](plan.md), PR 1).
+One page for building every screen. It says what the app does: the values live in `frontend/src/index.css` as custom properties, and every shared part, in each of its states, is on the component page (`/dev/components` in the development build). The mockups in [mockups/ledger.css](mockups/ledger.css) were the first draft of these rules. What was built is in [result.md](result.md).
 
 ## Color
 
@@ -78,6 +78,7 @@ Section headings are short sentences in sentence case ("In progress", "Cost so f
 
 - Every amount uses tabular figures (`font-variant-numeric: tabular-nums`), so digits line up.
 - In lists and ledgers, amounts are right-aligned in their own column, with the label on the left.
+- An amount or a date is never broken over two lines. Amounts have no spaces to break at, and a date in running text sits in a `Day` (`components/Details.tsx`), which keeps it whole.
 - Amounts always show their cents. The large figure of a screen shows the cents smaller, but never drops them.
 - A result always has a sign and a word: "Profit +$2,835.00", "Loss −$650.00". The minus is the true minus sign (−, U+2212), which screen readers say as "minus". Zero shows "$0.00" without a sign.
 - The label of an amount says what it is ("Paid", "Asking", "Max bid", "Sold for"), above the amount in rows and to the left in ledgers.
@@ -94,7 +95,8 @@ Section headings are short sentences in sentence case ("In progress", "Cost so f
 - A 4px grid: 4, 8, 12, 16, 24 and 32px. 16px is the side margin on a phone, and 24px between sections.
 - Panels have a 1px hairline border and 8px corners. Controls have 6px corners. No pills.
 - Rows are at least 60px tall, with 16px on each side. On a phone a row is about 65px, and about 89px when a long name takes its second line. A name never takes a third. Rows are separated by hairlines inside one panel, not boxed one by one.
-- Cells that sit side by side, such as the stage counts on Home, wrap onto a second line on a narrow phone rather than squeeze a word into the next cell. The stage track runs down the screen on a phone and across from 600px.
+- Cells that sit side by side, such as the stage counts on Home, wrap onto a second line on a narrow phone rather than squeeze a word into the next cell. The stage track runs down its panel, and across once the panel is at least 544px wide. So it runs down in the right column at a desk too.
+- Two short amounts or facts under a row title, such as "Estimate $500.00 · So far $620.00", wrap between them, and the dot between them goes with the wrap: no line ends with a dot.
 - Two columns from 900px on: about 60% for the work and 40% for the money. The page is at most 1,200px wide.
 
 ## Icons
@@ -113,10 +115,33 @@ Section headings are short sentences in sentence case ("In progress", "Cost so f
 | Danger | outline and label in the loss color | "Delete car". It always asks or offers Undo, as now |
 | Danger, confirming | loss fill, white label | only the button that deletes in a confirmation, so it never looks like Cancel beside it |
 
-- All are at least 44px tall, with the label in 15px, weight 600. An icon goes before the label.
+- All are at least 44px tall, with the label in 15px, weight 600. An icon goes before the label. The main, secondary and danger kinds are 48px.
+- A link inside a ledger, such as the car's link in Details, is in the accent text color and at least 44px tall, the height of its row. A long one that wraps keeps the room of the row above and below its text, level with its label.
+- **Off or busy.** A button that is off until something is ready, such as "Mark as sold" before the car's loans are checked, is `disabled`. Pressing Enter in a field of its form sends nothing either. A button that is busy, such as "Saving…", is `aria-disabled="true"` instead, never `disabled`: it keeps the focus while it waits and when it fails, and a second press sends nothing. Both are drawn faded.
 - Filters (the stage toggles on Cars) are controls too: 44px tall, with an edge in the border color, the same focus ring, and the accent fill when selected. A hairline is never the only edge of something that can be pressed.
 - Fields are 48px tall with 16px text, the label above and help or error below. An error is in the loss color with the word of the problem, and the field gets a 2px border. Fields keep what was typed when saving fails, as now.
-- Focus: a 2px accent ring, 2px outside the control, on everything that can be reached with the keyboard.
+- Focus: a 2px accent ring, 2px outside the control, on everything that can be reached with the keyboard. Chrome's calendar button in a date field gets the same ring instead of its own. Where a panel cuts off what is outside it, the ring goes inside the control, or around the whole panel when the panel is what is pressed, as a loan on Loans.
+
+## Focus
+
+When the control that has the focus goes away, the browser puts the focus back at the top of the page. Someone on a keyboard or a screen reader then has to find their place again. So the focus never goes away with its control: it stays, or moves to a place nearby. `frontend/src/components/focus.ts` has the helpers.
+
+| What happens | The focus goes to |
+| --- | --- |
+| Saving fails, with a field to fix | that field, as before |
+| Saving fails without a field to fix, or a question's button fails, such as Delete car | stays on the button, which is `aria-disabled` while it waits |
+| Try again fails again | the new Try again |
+| Try again loads | the heading of the part that loaded, or the title of the screen when that part is gone |
+| A sheet closes after its row was deleted, such as Delete expense or Delete payment | the button that adds one: Add expense, Record payment |
+| A car changes stage and the button that did it goes, such as Undo sale or Undo the win | the main button of the next step, or the title of the screen for a sold car |
+| Undo or Close in a toast | the title of the screen |
+| A sheet closes otherwise | the control that opened it, by the browser |
+
+While Try again loads, its place says so ("Loading…" or "Working it out…", marked `data-loading`), so the focus waits for the answer. Only such a loading status holds it back, not another status such as the answer itself.
+
+A focus that moves never moves the page by itself after a tap or a click: what was tapped stays where it was. Only when the focus shows, as after a key (`:focus-visible`), does the page scroll, as little as it takes to bring it into view (`focusOn` in `focus.ts`).
+
+Moving the focus when another screen opens is not done yet.
 
 ## Status, profit and loss without color
 
@@ -135,8 +160,8 @@ Each signal has a non-color carrier, so it reads the same in grayscale or for co
 
 ## States
 
-- **Loading:** a short text ("Loading…") in place of the content. Never last time's figures labelled as today's.
+- **Loading:** a short text ("Loading…") with a spinner in place of the content. The spinner stands still when the system asks for less motion. Never last time's figures labelled as today's. A screen that loads in parts asks for all of them at once.
 - **Empty:** what will show here, and the button to start.
-- **Failed:** what happened in plain words ("Could not reach the server"), what to do, and "Try again". No figures.
-- **Saving:** the button says "Saving…" and is disabled, as now.
+- **Failed:** what happened in plain words ("Could not reach the server"), what to do, and "Try again". No figures. While it tries again, "Loading…" is in its place.
+- **Saving:** the button says "Saving…" and is `aria-disabled`, so it keeps the focus. What was typed stays when saving fails.
 - **Motion:** only to show a change of state, such as a sheet sliding in, and none when the system asks for reduced motion.

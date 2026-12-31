@@ -667,6 +667,28 @@ describe('the loans list', () => {
     )
   })
 
+  it('gives the focus to Record payment once a payment is deleted', async () => {
+    const replies = {
+      'GET /api/auth/me': loggedIn,
+      'GET /api/loans/5': () => jsonResponse(200, makeLoan({ payments: [payment] })),
+      'DELETE /api/loan-payments/9': () => new Response(null, { status: 204 }),
+    }
+    stubApi(replies)
+    open('/loans/5')
+    fireEvent.click(await screen.findByRole('button', { name: /^Dec 1, 2026/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete payment' }))
+    const dialog = screen.getByRole('dialog', { name: 'Delete this payment?' })
+    const confirm = within(dialog).getByRole('button', { name: 'Delete payment' })
+    confirm.focus()
+
+    replies['GET /api/loans/5'] = () => jsonResponse(200, makeLoan())
+    fireEvent.click(confirm)
+
+    expect(await screen.findByText('No payments yet')).toBeDefined()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Record payment' }))
+  })
+
   it('leaves out what is empty, and shows a payment above the payoff as a paid part', async () => {
     stubApi({
       'GET /api/auth/me': loggedIn,

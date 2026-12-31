@@ -1,4 +1,4 @@
-import { useContext, useState, type ReactNode, type SubmitEvent } from 'react'
+import { useContext, useRef, useState, type ReactNode, type SubmitEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { ApiError, describeError } from '../api/client.ts'
 import { Button } from './Button.tsx'
@@ -18,6 +18,8 @@ interface FormProps {
  */
 export function Form({ onSubmit, children }: FormProps) {
   const [saving, setSaving] = useState(false)
+  // Set at once, so a second press or Enter in the same moment sends nothing either.
+  const sending = useRef(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -41,6 +43,7 @@ export function Form({ onSubmit, children }: FormProps) {
     showErrors(form, Object.fromEntries(invalid.map((c) => [c.name, c.validationMessage])))
     if (invalid.length > 0) return
 
+    sending.current = true
     setSaving(true)
     try {
       await onSubmit()
@@ -52,6 +55,7 @@ export function Form({ onSubmit, children }: FormProps) {
       else if (elsewhere.length > 0) setFormError(elsewhere.map(describeFieldError).join(' '))
       showErrors(form, Object.fromEntries(all))
     } finally {
+      sending.current = false
       setSaving(false)
     }
   }
@@ -60,7 +64,7 @@ export function Form({ onSubmit, children }: FormProps) {
     event.preventDefault()
     // A form in a sheet can sit inside another form as far as React is concerned.
     event.stopPropagation()
-    if (!saving) void submit(event.currentTarget)
+    if (!sending.current) void submit(event.currentTarget)
   }
 
   return (
@@ -87,6 +91,8 @@ export function Form({ onSubmit, children }: FormProps) {
 /**
  * A form can have more than one, such as "Save" and "Save and add another". The first one is used
  * when Enter is pressed. onClick runs just before the form is submitted, so it can tell which one.
+ * While saving it is never disabled, so it keeps the focus when saving fails, and a second press
+ * sends nothing.
  */
 export function SubmitButton({
   children,
@@ -102,7 +108,16 @@ export function SubmitButton({
 }) {
   const { saving } = useContext(FormContext)
   return (
-    <Button type="submit" variant={variant} disabled={saving || disabled} onClick={onClick}>
+    <Button
+      type="submit"
+      variant={variant}
+      disabled={disabled}
+      aria-disabled={saving}
+      onClick={(event) => {
+        if (saving) event.preventDefault()
+        else onClick?.()
+      }}
+    >
       {saving ? 'Saving…' : children}
     </Button>
   )

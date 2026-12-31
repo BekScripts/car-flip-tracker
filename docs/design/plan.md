@@ -1,5 +1,7 @@
 # Plan: build it in small PRs
 
+**All eight steps are done.** The last one, PR 8, is #105. The screens as built are in [result.md](result.md).
+
 Each PR leaves the whole app in one consistent look. The first two change the shared parts, so every screen takes the new colors, type and controls at once. The rest change one area each.
 
 Rules for every PR:
@@ -96,5 +98,8 @@ The parts every screen is built from. Each keeps its props where it can, so scre
 
 ## PR 8: Final check
 
-- Every screen and sheet at 320, 360, 390, 768 and 1280px, light and dark, with large and negative amounts, errors, retries and empty states. Fix what is found.
-- Screenshots of the result in `docs/design/`, and the design guidance in `README.md` and the component page brought up to date.
+- Every screen and sheet at 320, 360, 390, 768, 900 and 1280px, and a phone on its side (844 by 390px), light and dark, with large and negative amounts, errors, retries and empty states. Fix what is found.
+- The focus never goes away with its control: the rules are in [system.md](system.md), under "Focus".
+- Screenshots of the result in [result.md](result.md), and the design guidance in `README.md` and the component page brought up to date.
+
+The same check is the one for every new screen: no sideways scroll, no cut or broken amount or date, targets at least 44px, whole focus rings, enough contrast, no text under 12px, no meaning by color alone, no motion when the system asks for less, and the focus kept when a control goes away.

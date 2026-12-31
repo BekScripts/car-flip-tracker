@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import buttonCss from './Button.css?raw'
@@ -128,6 +128,94 @@ describe('toast', () => {
   })
 })
 
+/** A screen with its title, and a toast to press with the keyboard. */
+function ToastScreen(options: ToastOptions) {
+  return (
+    <ToastProvider>
+      <main>
+        <h1>Car</h1>
+        <ToastButton options={options} />
+      </main>
+    </ToastProvider>
+  )
+}
+
+describe('the focus after a toast', () => {
+  it('goes to the title of the screen after Undo', async () => {
+    const onUndo = vi.fn(() => Promise.resolve())
+    render(<ToastScreen onUndo={onUndo} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    const undo = screen.getByRole('button', { name: 'Undo' })
+    undo.focus()
+
+    fireEvent.click(undo)
+
+    await waitFor(() => {
+      expect(onUndo).toHaveBeenCalledOnce()
+    })
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Car' }))
+  })
+
+  it('goes to the title of the screen after Close', () => {
+    render(<ToastScreen stays />)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    const close = screen.getByRole('button', { name: 'Close' })
+    close.focus()
+
+    fireEvent.click(close)
+
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Car' }))
+  })
+})
+
+describe('a focus that moves', () => {
+  /** Closes a toast, and says how the focus came to the title and whether the page scrolled. */
+  function closeToast() {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    render(<ToastScreen stays />)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    const title = screen.getByRole('heading', { level: 1, name: 'Car' })
+    expect(document.activeElement).toBe(title)
+    expect(focus.mock.contexts.at(-1)).toBe(title)
+    expect(focus.mock.calls.at(-1)).toEqual([{ preventScroll: true }])
+    return { title, scroll }
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('leaves the page where it is after a tap, as the focus does not show', () => {
+    const matches = Object.getOwnPropertyDescriptor(Element.prototype, 'matches')?.value as (
+      this: Element,
+      selector: string,
+    ) => boolean
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector: string,
+    ) {
+      // After a tap or a click, the browser shows no ring on the new place.
+      return selector === ':focus-visible' ? false : matches.call(this, selector)
+    })
+
+    const { scroll } = closeToast()
+
+    expect(scroll).not.toHaveBeenCalled()
+  })
+
+  it('scrolls just enough to show it after a key, as the focus shows', () => {
+    const { title, scroll } = closeToast()
+
+    expect(scroll).toHaveBeenCalledOnce()
+    expect(scroll.mock.contexts[0]).toBe(title)
+    expect(scroll.mock.calls[0]).toEqual([{ block: 'nearest' }])
+  })
+})
+
 function DeleteCar({ onConfirm }: { onConfirm: () => Promise<void> }) {
   const [open, setOpen] = useState(true)
   if (!open) return <p>Closed</p>
@@ -171,6 +259,32 @@ describe('ConfirmDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete car' }))
     expect(await screen.findByText('Closed')).toBeDefined()
+  })
+
+  it('keeps the focus on its button while it waits and when it fails, and sends once', async () => {
+    let fail: (error: Error) => void = () => undefined
+    const onConfirm = vi.fn(
+      () =>
+        new Promise<void>((_, reject) => {
+          fail = reject
+        }),
+    )
+    render(<DeleteCar onConfirm={onConfirm} />)
+    const button = screen.getByRole('button', { name: 'Delete car' })
+    button.focus()
+
+    fireEvent.click(button)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(button).toHaveProperty('disabled', false)
+    fireEvent.click(button)
+    expect(onConfirm).toHaveBeenCalledOnce()
+
+    act(() => {
+      fail(new Error('This car has a loan'))
+    })
+    expect((await screen.findByRole('alert')).textContent).toContain('This car has a loan')
+    expect(document.activeElement).toBe(button)
+    expect(button.getAttribute('aria-disabled')).toBe('false')
   })
 
   it('fills the button that deletes, so it never looks like Cancel beside it', () => {

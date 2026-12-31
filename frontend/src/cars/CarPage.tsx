@@ -1,9 +1,10 @@
-import { useState, type ComponentType } from 'react'
+import { useDeferredValue, useState, type ComponentType } from 'react'
 import { fetchCar, type CarDetail } from '../api/cars.ts'
 import { useLoad, type Loaded } from '../api/data.ts'
 import { fetchCarLoans, type LoanDetail } from '../api/loans.ts'
 import { ButtonLink } from '../components/Button.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
+import { OutOfSight } from '../components/out-of-sight.ts'
 import { LoadedState, LoadingState } from '../components/States.tsx'
 import { carName } from '../domain/cars.ts'
 import { PURCHASED_STAGES } from '../domain/stages.ts'
@@ -83,25 +84,32 @@ function CarSections({ car }: { car: CarDetail }) {
   )
   const checked = useLastAnswer(loans)
   // The overdue check stands above the next step. Waiting for its first answer keeps the main
-  // button from moving under a finger when it comes.
-  if (bought && checked === null) return <LoadingState />
+  // button from moving under a finger when it comes. The parts are there but hidden meanwhile, so
+  // they ask for their own data at the same time: in the render right after the loans are asked.
+  const waiting = bought && checked === null
+  // Once the loans have answered they show at once, even when that answer came first.
+  const asked = useDeferredValue(true, !waiting) || !waiting
   const props = { car, loans }
   return (
     <>
-      <CarSummary car={car} />
+      {waiting ? <LoadingState /> : <CarSummary car={car} />}
       {bought && checked && <NeedsAttention loans={checked} />}
-      <div className="car__columns">
-        <div className="car__column">
-          {LEFT.map((Section, i) => (
-            <Section key={i} {...props} />
-          ))}
-        </div>
-        <div className="car__column">
-          {RIGHT.map((Section, i) => (
-            <Section key={i} {...props} />
-          ))}
-        </div>
-      </div>
+      {asked && (
+        <OutOfSight value={waiting}>
+          <div className="car__columns" hidden={waiting}>
+            <div className="car__column">
+              {LEFT.map((Section, i) => (
+                <Section key={i} {...props} />
+              ))}
+            </div>
+            <div className="car__column">
+              {RIGHT.map((Section, i) => (
+                <Section key={i} {...props} />
+              ))}
+            </div>
+          </div>
+        </OutOfSight>
+      )}
     </>
   )
 }

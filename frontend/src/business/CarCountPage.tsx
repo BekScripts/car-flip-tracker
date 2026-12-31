@@ -13,6 +13,7 @@ import {
   type DealerLicenseInput,
 } from '../api/dealer.ts'
 import { Button } from '../components/Button.tsx'
+import { Day, Details } from '../components/Details.tsx'
 import { DateField, TextField } from '../components/fields.tsx'
 import { Form, SubmitButton } from '../components/Form.tsx'
 import { Ledger, LedgerRow } from '../components/Ledger.tsx'
@@ -22,7 +23,6 @@ import { Sheet } from '../components/Sheet.tsx'
 import { EmptyState, ErrorState, LoadingState } from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
 import { formatDate } from '../format/date.ts'
-import { Day, Details } from './Details.tsx'
 import './business.css'
 
 const STATUTE_URL = 'https://m.flsenate.gov/Statutes/320.27'

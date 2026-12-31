@@ -4,6 +4,7 @@ import type { CarDetail } from '../api/cars.ts'
 import type { Comparison, GroupComparison } from '../api/comparison.ts'
 import App from '../App.tsx'
 import { jsonResponse, makeCar, makeResults, stubApi } from '../testing.ts'
+import planCss from './sections/CarPlan.css?raw'
 
 afterEach(() => {
   cleanup()
@@ -198,6 +199,27 @@ describe('plan vs. actual on the car page', () => {
       left: ['Result', 'Plan vs. actual', 'Expenses'],
       right: ['Loan', 'Paperwork', 'Progress', 'Details', 'Delete car'],
     })
+  })
+
+  it('leaves no dot at the end of a line when the two amounts wrap on a phone', async () => {
+    openPlan()
+
+    await findPlan()
+    for (const row of within(plan()).getAllByRole('listitem')) {
+      const [first, second] = row.querySelectorAll('.plan-row__amount')
+      // The dot starts the second amount, so it goes to the next line with it, and is cut off there.
+      expect(first?.textContent).not.toContain('·')
+      expect(second?.firstElementChild?.className).toBe('plan-row__dot')
+      expect(second?.firstElementChild?.textContent).toBe(' · ')
+    }
+    const rule = (selector: string) => {
+      const start = planCss.indexOf(`${selector} {`)
+      expect(start).not.toBe(-1)
+      return planCss.slice(start, planCss.indexOf('}', start))
+    }
+    expect(rule('.plan-row__details')).toContain('overflow: hidden;')
+    expect(rule('.plan-row__amounts')).toContain('margin-inline-start: -1.25em;')
+    expect(rule('.plan-row__dot')).toContain('margin-inline-start: -1.25em;')
   })
 
   it('shows the profit first, then how far off each cost is while unsold', async () => {
@@ -444,6 +466,24 @@ describe('plan vs. actual on the car page', () => {
       expect(rows()).toHaveLength(3)
     })
     expect(screen.queryByText('Could not compare with the plan')).toBeNull()
+  })
+
+  it('says it loads while it tries again, then gives the focus to the new Try again or the plan', async () => {
+    const { replies } = openPlan(repairCar, () => jsonResponse(500, {}))
+    const first = await within(await findPlan()).findByRole('button', { name: 'Try again' })
+    first.focus()
+
+    fireEvent.click(first)
+    expect(within(plan()).getByRole('status').textContent).toContain('Loading…')
+    const again = await within(plan()).findByRole('button', { name: 'Try again' })
+    expect(document.activeElement).toBe(again)
+
+    replies['GET /api/cars/1/comparison'] = reply(makeComparison())
+    fireEvent.click(again)
+    await waitFor(() => {
+      expect(rows()).toHaveLength(3)
+    })
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Plan vs. actual' }))
   })
 
   it('keeps working when another part could not load', async () => {

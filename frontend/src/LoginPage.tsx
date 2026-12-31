@@ -1,4 +1,4 @@
-import { useEffect, useState, type SubmitEvent } from 'react'
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { logIn, type User } from './api/auth.ts'
 import { ApiError, describeError } from './api/client.ts'
 import { Button } from './components/Button.tsx'
@@ -30,24 +30,28 @@ export default function LoginPage({ onLogin }: { onLogin: (user: User) => void }
   }, [])
 
   const [submitting, setSubmitting] = useState(false)
+  // Set at once, so a second press or Enter in the same moment sends nothing either.
+  const sending = useRef(false)
   const [error, setError] = useState<string | null>(null)
 
   async function submit(form: HTMLFormElement) {
     // Read the fields directly: password managers do not always trigger change events.
     const data = new FormData(form)
+    sending.current = true
     setSubmitting(true)
     setError(null)
     try {
       onLogin(await logIn(data.get('email') as string, data.get('password') as string))
     } catch (caught) {
       setError(describeLoginError(caught))
+      sending.current = false
       setSubmitting(false)
     }
   }
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!submitting) void submit(event.currentTarget)
+    if (!sending.current) void submit(event.currentTarget)
   }
 
   return (
@@ -79,7 +83,8 @@ export default function LoginPage({ onLogin }: { onLogin: (user: User) => void }
             />
           </div>
           {error !== null && <ErrorState message={error} />}
-          <Button type="submit" disabled={submitting}>
+          {/* Never disabled, so it keeps the focus when logging in fails. */}
+          <Button type="submit" aria-disabled={submitting}>
             {submitting ? 'Logging in…' : 'Log in'}
           </Button>
         </form>

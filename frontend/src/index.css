@@ -178,6 +178,11 @@ h2 {
   }
 }
 
+/* A date is never broken over two lines. */
+.day {
+  white-space: nowrap;
+}
+
 /* Read by screen readers, but not shown. */
 .visually-hidden {
   position: absolute;

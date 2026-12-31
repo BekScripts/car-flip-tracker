@@ -4,6 +4,8 @@ import { save, useLoad } from '../api/data.ts'
 import { deleteLoan, fetchLoan, type LoanDetail, type Payment } from '../api/loans.ts'
 import { Button, ButtonLink } from '../components/Button.tsx'
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
+import { Day } from '../components/Details.tsx'
+import { useFocusLater } from '../components/focus.ts'
 import { List, ListRow } from '../components/List.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { Ledger, LedgerRow } from '../components/Ledger.tsx'
@@ -52,6 +54,8 @@ function Loan({ loan }: { loan: LoanDetail }) {
   const close = () => {
     setOpen(null)
   }
+  // A deleted payment's row goes, so the focus goes to Record payment.
+  const [recordRef, focusRecord] = useFocusLater<HTMLButtonElement>()
   const money = (cents: number) => formatMoney(cents)
   return (
     <div className="loan__columns">
@@ -68,16 +72,20 @@ function Loan({ loan }: { loan: LoanDetail }) {
           <h2 id="due-title">Due</h2>
           {loan.overdue_cents > 0 && <OverdueBand cents={loan.overdue_cents} announce />}
           <p className="loan-due">
-            {loan.next_due
-              ? `Next payment: ${money(loan.next_due.amount_cents)} on ${formatDate(
-                  loan.next_due.date,
-                )}`
-              : loan.payoff_cents === 0
-                ? 'Paid off. Nothing more is due.'
-                : 'The last due date has passed.'}
+            {loan.next_due ? (
+              <>
+                Next payment: {money(loan.next_due.amount_cents)} on{' '}
+                <Day>{formatDate(loan.next_due.date)}</Day>
+              </>
+            ) : loan.payoff_cents === 0 ? (
+              'Paid off. Nothing more is due.'
+            ) : (
+              'The last due date has passed.'
+            )}
           </p>
           <p className="loan-note">{EXTRA_PAYMENTS_NOTE}</p>
           <Button
+            ref={recordRef}
             onClick={() => {
               setOpen('new')
             }}
@@ -156,7 +164,15 @@ function Loan({ loan }: { loan: LoanDetail }) {
         <DeleteLoan loan={loan} />
       </div>
       {open && (
-        <PaymentSheet loan={loan} payment={open === 'new' ? undefined : open} onClose={close} />
+        <PaymentSheet
+          loan={loan}
+          payment={open === 'new' ? undefined : open}
+          onClose={close}
+          onDeleted={() => {
+            close()
+            focusRecord()
+          }}
+        />
       )}
     </div>
   )

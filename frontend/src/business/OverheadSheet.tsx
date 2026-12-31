@@ -13,6 +13,7 @@ import {
   type OverheadInput,
 } from '../api/overhead.ts'
 import { Button } from '../components/Button.tsx'
+import { Day } from '../components/Details.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { DateField, MoneyField, SelectField, TextField } from '../components/fields.tsx'
 import { Form, SubmitButton } from '../components/Form.tsx'
@@ -29,7 +30,6 @@ import {
 } from '../domain/overhead.ts'
 import { formatDate, today } from '../format/date.ts'
 import { formatMoney } from '../format/money.ts'
-import { Day } from './Details.tsx'
 
 const categoryOptions = (Object.keys(OVERHEAD_CATEGORIES) as OverheadCategory[]).map((value) => ({
   value,

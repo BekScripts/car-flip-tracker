@@ -1,14 +1,19 @@
-# Design proposal for the redesign (#64, part of #63)
+# The design guide
 
-What the app looks like now, two directions for the new look, and a plan to build the chosen one. **Aziz chose A, Ledger** ([decision.md](decision.md)). Nothing in the app changes in this step.
+**For a new screen:** follow [system.md](system.md), build it from the shared parts on the component page (`/dev/components` in the development build), and check it as in [plan.md](plan.md), PR 8. [result.md](result.md) shows the screens as built.
+
+## The redesign (#63)
+
+The proposal of #64: what the app looked like, two directions for the new look, and a plan to build the chosen one. **Aziz chose A, Ledger** ([decision.md](decision.md)), and **it is built**: all eight steps of [plan.md](plan.md) are done. The pages below the result are kept as the record of how it was decided.
 
 | Page | What is in it |
 | --- | --- |
+| [result.md](result.md) | The screens as built, at 390 and 1280px |
 | [audit.md](audit.md) | 21 problems in the current app, with screenshots, and what must stay |
 | [references.md](references.md) | What the products named in #63 do well that fits here |
 | [directions.md](directions.md) | Home in two directions, and the recommendation: A, Ledger |
 | [mockups.md](mockups.md) | Before and after for Home, Cars and the car page at 390 and 1280px, light and dark, plus a loss, a long name, an overdue loan, no cars yet and a failed load, and what is kept though not drawn |
-| [system.md](system.md) | The rules: colors with contrast, type, money, spacing, icons, buttons and fields, status without color |
+| [system.md](system.md) | The rules: colors with contrast, type, money, spacing, icons, buttons and fields, focus, status without color |
 | [plan.md](plan.md) | Eight small PRs to build it, with the files each one touches |
 | [decision.md](decision.md) | Aziz's choice: A, Ledger |
 
@@ -16,7 +21,7 @@ What the app looks like now, two directions for the new look, and a plan to buil
 
 The "after" screens are static HTML in [mockups/](mockups/), with one stylesheet per direction: [ledger.css](mockups/ledger.css) for A and [board.css](mockups/board.css) for B. Open them in a browser at any width. They follow the system's light or dark setting. They use only made-up data, the same as the screenshots, and only figures the API already gives.
 
-They are not used by the app. When a direction is chosen, its values move into the app's own CSS as described in [plan.md](plan.md).
+They are not used by the app. The values of A moved into the app's own CSS, `frontend/src/index.css`, as described in [plan.md](plan.md).
 
 ## How the images were made
 

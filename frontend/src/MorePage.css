@@ -7,12 +7,6 @@
   min-width: 0;
 }
 
-/* Busy, but still holding the focus. */
-.more .button[aria-disabled='true'] {
-  opacity: 0.6;
-  cursor: progress;
-}
-
 .health {
   display: flex;
   flex-direction: column;

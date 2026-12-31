@@ -56,10 +56,12 @@ interface ExpenseSheetProps {
   /** The expense to edit. Without it, the sheet adds one. */
   expense?: Expense
   onClose: () => void
+  /** Closes the sheet once the expense is deleted. Its row goes, so the focus needs a new place. */
+  onDeleted: () => void
 }
 
 /** Add an expense or refund, or edit or delete one. */
-export function ExpenseSheet({ carId, expense, onClose }: ExpenseSheetProps) {
+export function ExpenseSheet({ carId, expense, onClose, onDeleted }: ExpenseSheetProps) {
   const showToast = useToast()
   // "Save and add another" starts a new form, which keeps the date and vendor.
   const [round, setRound] = useState({
@@ -100,7 +102,7 @@ export function ExpenseSheet({ carId, expense, onClose }: ExpenseSheetProps) {
         adding={!expense}
         onSubmit={submit}
       />
-      {expense && <DeleteExpense carId={carId} expense={expense} onDeleted={onClose} />}
+      {expense && <DeleteExpense carId={carId} expense={expense} onDeleted={onDeleted} />}
     </Sheet>
   )
 }
@@ -214,15 +216,20 @@ function DeleteExpense({
 }) {
   const showToast = useToast()
   const [busy, setBusy] = useState(false)
+  // Set at once, so a second press in the same moment sends nothing either.
+  const sending = useRef(false)
   const [error, setError] = useState<string | null>(null)
 
   async function remove() {
+    if (sending.current) return
+    sending.current = true
     setBusy(true)
     setError(null)
     try {
       await save(() => deleteExpense(expense.id))
     } catch (caught) {
       setError(describeError(caught))
+      sending.current = false
       setBusy(false)
       return
     }
@@ -237,7 +244,8 @@ function DeleteExpense({
   return (
     <>
       {error !== null && <ErrorState title="Not deleted" message={error} />}
-      <Button variant="danger" disabled={busy} onClick={() => void remove()}>
+      {/* Never disabled, so it keeps the focus when deleting fails. */}
+      <Button variant="danger" aria-disabled={busy} onClick={() => void remove()}>
         Delete expense
       </Button>
     </>

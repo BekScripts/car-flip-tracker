@@ -11,6 +11,7 @@ import { calculateBid, type AtBid, type Estimates, type MaxBid } from '../api/bi
 import { fetchRepairsFigure, type RepairsFigure } from '../api/comparison.ts'
 import { useLoad } from '../api/data.ts'
 import { MoneyField, PercentField, SelectField } from '../components/fields.tsx'
+import { useTryingAgain } from '../components/focus.ts'
 import { FormContext } from '../components/form-context.ts'
 import { Icon } from '../components/Icon.tsx'
 import { Profit } from '../components/Profit.tsx'
@@ -43,6 +44,8 @@ export interface BidFigures {
   /** Why the last try to work it out failed. */
   error: string | null
   retry: () => void
+  /** After Try again, until the answer is there. */
+  tryingAgain: boolean
   /** Some amounts cannot be read, so nothing is worked out or saved. */
   unreadable: boolean
 }
@@ -359,6 +362,7 @@ function useBidFigures(draft: BidDraft, bidCents: number | null, bidProblem: str
     atBid,
     error: current ? result.error : null,
     retry: result.reload,
+    tryingAgain: useTryingAgain(result),
     unreadable,
   }
 }
@@ -416,14 +420,16 @@ function MaxBidPanel({ figures }: { figures: BidFigures }) {
 function Verdict({ figures, bidEntered }: { figures: BidFigures; bidEntered: boolean }) {
   const { atBid, maxBid, error } = figures
   const shown = error === null && bidEntered && !figures.unreadable
-  const working = shown && (!atBid || maxBid === undefined)
+  // Without the expected sale price the answer has no figures for the bid: nothing shows then, and
+  // the maximum above says what is missing. After Try again it says it is working, bid or not.
+  const working = (shown && (atBid === undefined || maxBid === undefined)) || figures.tryingAgain
   const ref = useSteadyRoom<HTMLDivElement>(working)
   let answer: ReactNode = null
   if (error !== null) {
     answer = <ErrorState title="Could not work it out" message={error} onRetry={figures.retry} />
   } else if (working) {
     answer = (
-      <p className="bid-verdict bid-verdict--working" role="status">
+      <p className="bid-verdict bid-verdict--working" role="status" data-loading>
         Working it out…
       </p>
     )

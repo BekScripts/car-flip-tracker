@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { describeError } from '../api/client.ts'
 import { Button } from './Button.tsx'
 import { Sheet } from './Sheet.tsx'
@@ -25,9 +25,13 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const [busy, setBusy] = useState(false)
+  // Set at once, so a second press in the same moment sends nothing either.
+  const sending = useRef(false)
   const [error, setError] = useState<string | null>(null)
 
   async function confirm() {
+    if (sending.current) return
+    sending.current = true
     setBusy(true)
     setError(null)
     try {
@@ -35,6 +39,7 @@ export function ConfirmDialog({
     } catch (caught) {
       setError(describeError(caught))
     } finally {
+      sending.current = false
       setBusy(false)
     }
   }
@@ -43,9 +48,10 @@ export function ConfirmDialog({
     <Sheet title={title} onClose={onCancel}>
       <div>{children}</div>
       {error !== null && <ErrorState message={error} />}
+      {/* Never disabled, so it keeps the focus when it fails. */}
       <Button
         variant={danger ? 'danger-filled' : 'primary'}
-        disabled={busy}
+        aria-disabled={busy}
         onClick={() => void confirm()}
       >
         {confirmLabel}
