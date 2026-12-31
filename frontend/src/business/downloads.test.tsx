@@ -21,6 +21,9 @@ function openBusiness(overheadYear: () => Response = () => jsonResponse(200, YEA
   stubApi({
     'GET /api/auth/me': () => jsonResponse(200, { email: 'owner@example.com' }),
     'GET /api/overhead/year': overheadYear,
+    'GET /api/dealer-count': () =>
+      jsonResponse(200, { today: '2026-12-30', first_day: '2025-12-30', count: 0, cars: [] }),
+    'GET /api/dealer-license': () => jsonResponse(200, { number: null, expiry_date: null }),
   })
   window.history.replaceState(null, '', '/business')
   render(<App />)

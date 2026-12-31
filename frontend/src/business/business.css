@@ -174,3 +174,57 @@
     align-items: start;
   }
 }
+
+/* The car count and the dealer license: one column, as wide as Business. */
+.car-count {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+/* Busy, but still holding the focus. */
+.car-count .button[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* A car bought again: its VIN once, then its records, in the same panel as the other cars. */
+.car-count__vin {
+  margin: 0;
+  padding: 0.5rem 1rem 0;
+  color: var(--muted);
+  font-size: var(--font-size-detail);
+  overflow-wrap: anywhere;
+}
+
+.car-count__vin-number {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+.car-count__records {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.car-count__records > li + li {
+  border-top: 1px solid var(--hairline);
+}
+
+/* The statute on a line of its own, as easy to press as a button. */
+.car-count__link {
+  display: inline-flex;
+  align-items: center;
+  align-self: start;
+  min-height: 2.75rem;
+  color: var(--accent-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 48rem) {
+  .car-count {
+    max-width: 40rem;
+  }
+}
