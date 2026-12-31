@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useLoad } from '../api/data.ts'
+import { fetchDealerCount, fetchDealerLicense } from '../api/dealer.ts'
 import { ALL_DATA_URL, yearFileUrl, type YearFile } from '../api/export.ts'
 import { fetchOverheadYear } from '../api/overhead.ts'
 import { List, ListRow } from '../components/List.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { ErrorState } from '../components/States.tsx'
+import { formatDate } from '../format/date.ts'
 import { formatMoney } from '../format/money.ts'
 import { YearPicker } from './YearPicker.tsx'
 import './business.css'
@@ -12,6 +14,9 @@ import './business.css'
 /** The business as a whole, beyond single cars. */
 export default function BusinessPage() {
   const overhead = useLoad('overhead year null', (signal) => fetchOverheadYear(null, signal))
+  const count = useLoad('dealer count', fetchDealerCount)
+  const license = useLoad('dealer license', fetchDealerLicense)
+  const expiry = license.data?.expiry_date ?? null
   return (
     <div className="business">
       <PageHeader title="Business" />
@@ -23,6 +28,19 @@ export default function BusinessPage() {
           value={overhead.data && formatMoney(overhead.data.total_cents)}
           note={overhead.data && String(overhead.data.year)}
         />
+        {/* Facts only: the same row whatever the count, and the expiry date only as a date. */}
+        <ListRow
+          to="/business/car-count"
+          title={expiry === null ? 'Car count' : 'Dealer license'}
+          subtitle={
+            expiry === null ? 'Different cars bought or sold in the last 12 months' : 'Expiry date'
+          }
+          value={
+            count.data &&
+            license.data &&
+            (expiry === null ? String(count.data.count) : formatDate(expiry))
+          }
+        />
       </List>
       {/* The row still opens the overhead, which tries again by itself. */}
       {overhead.error !== null && (
@@ -32,9 +50,25 @@ export default function BusinessPage() {
           onRetry={overhead.reload}
         />
       )}
+      {/* The same: the row still opens the car count, which loads both again. */}
+      {(count.error !== null || license.error !== null) && (
+        <ErrorState
+          title={dealerErrorTitle(count.error !== null, license.error !== null)}
+          message={count.error ?? license.error ?? ''}
+          onRetry={() => {
+            if (count.error !== null) count.reload()
+            if (license.error !== null) license.reload()
+          }}
+        />
+      )}
       <Downloads thisYear={overhead.data?.year ?? null} />
     </div>
   )
+}
+
+function dealerErrorTitle(countFailed: boolean, licenseFailed: boolean): string {
+  if (countFailed && licenseFailed) return 'Could not load the car count or the dealer license'
+  return countFailed ? 'Could not load the car count' : 'Could not load the dealer license'
 }
 
 const YEAR_FILES: readonly { file: YearFile; name: string; says: string }[] = [
