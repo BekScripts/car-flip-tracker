@@ -84,9 +84,14 @@ export function DeleteCar({ car }: { car: CarDetail }) {
   )
 }
 
-function whatGoes({ expenses, stage_changes: changes }: Deletion): string {
+/** "This also deletes 2 expenses, 3 paperwork items and its stage history (2 changes)." */
+function whatGoes({ expenses, paperwork_items: paperwork, stage_changes: changes }: Deletion) {
   const count = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`
+  const parts = [
+    expenses > 0 && count(expenses, 'expense', 'expenses'),
+    paperwork > 0 && count(paperwork, 'paperwork item', 'paperwork items'),
+  ].filter(Boolean)
   const history = `its stage history (${count(changes, 'change', 'changes')})`
-  if (expenses === 0) return `This also deletes ${history}.`
-  return `This also deletes ${count(expenses, 'expense', 'expenses')} and ${history}.`
+  if (parts.length === 0) return `This also deletes ${history}.`
+  return `This also deletes ${parts.join(', ')} and ${history}.`
 }
