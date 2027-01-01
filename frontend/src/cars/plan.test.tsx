@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CarDetail } from '../api/cars.ts'
 import type { Comparison, GroupComparison } from '../api/comparison.ts'
@@ -137,7 +137,28 @@ function held(comparison: Comparison) {
 }
 
 const plan = () => screen.getByRole('region', { name: 'Plan vs. actual' })
-const findPlan = () => screen.findByRole('region', { name: 'Plan vs. actual' })
+
+const there = (selector: string) =>
+  waitFor(() => {
+    expect(document.querySelector(selector)).not.toBeNull()
+  })
+
+/**
+ * Waits for what the page waits for, one answer at a time: the login, the car, then its loans. The
+ * parts of the page are in it but hidden until the loans have answered.
+ */
+const carShown = async () => {
+  await there('nav[aria-label="Main"]')
+  await there('.car__columns')
+  await there('.car__columns:not([hidden])')
+}
+
+/** Searches by role only once the plan is there, as that search goes through the whole page. */
+const findPlan = async () => {
+  await carShown()
+  await there('#plan-title')
+  return screen.findByRole('region', { name: 'Plan vs. actual' })
+}
 
 /** Each ledger row of the section as "label: amount". */
 const ledger = () =>
@@ -178,7 +199,22 @@ function columns() {
 
 /** Waits until every other part of the page has its answer. */
 const settled = async () => {
+  await carShown()
   expect(await screen.findByText('No expenses yet')).toBeDefined()
+}
+
+/** Waits until the comparison was asked, answered and drawn, to see that it shows nothing. */
+const compared = async (fetchMock: ReturnType<typeof stubApi>) => {
+  const answer = (): unknown => {
+    const { calls, results } = fetchMock.mock
+    return results[calls.findIndex(([path]) => path === '/api/cars/1/comparison')]?.value
+  }
+  await waitFor(() => {
+    expect(answer()).toBeDefined()
+  })
+  await act(async () => {
+    await answer()
+  })
 }
 
 describe('plan vs. actual on the car page', () => {
@@ -409,9 +445,10 @@ describe('plan vs. actual on the car page', () => {
       planned_profit_cents: null,
       expected_profit_cents: null,
     })
-    openPlan(repairCar, reply(noEstimates))
+    const { fetchMock } = openPlan(repairCar, reply(noEstimates))
 
     await settled()
+    await compared(fetchMock)
     expect(screen.queryByRole('heading', { name: 'Plan vs. actual' })).toBeNull()
   })
 
@@ -423,9 +460,10 @@ describe('plan vs. actual on the car page', () => {
       planned_profit_cents: null,
       expected_profit_cents: null,
     })
-    openPlan(repairCar, reply(nothing))
+    const { fetchMock } = openPlan(repairCar, reply(nothing))
 
     await settled()
+    await compared(fetchMock)
     expect(screen.queryByRole('heading', { name: 'Plan vs. actual' })).toBeNull()
   })
 
@@ -435,6 +473,7 @@ describe('plan vs. actual on the car page', () => {
   ] as const)('is not asked for a car in %s', async (stage, button) => {
     const { fetchMock } = openPlan(makeCar({ stage }))
 
+    await carShown()
     expect(await screen.findByRole('button', { name: button })).toBeDefined()
     expect(screen.queryByRole('heading', { name: 'Plan vs. actual' })).toBeNull()
     const paths = fetchMock.mock.calls.map(([path]) => path)
@@ -456,6 +495,7 @@ describe('plan vs. actual on the car page', () => {
       jsonResponse(500, { detail: 'Internal Server Error' }),
     )
 
+    await findPlan()
     expect(await screen.findByText('Could not compare with the plan')).toBeDefined()
     expect(plan().textContent).toContain('The server had a problem (HTTP 500).')
     expect(rows()).toEqual([])
