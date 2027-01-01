@@ -26,6 +26,21 @@ The frame around every page (#159). Each picture shows `main` at `9afc267` on th
 
 Made-up data in the development stack, and production builds of both. Captured like the images below, except that the window was made as high as the page. So the tab bar is at the bottom and the side menu goes all the way down, without moving anything.
 
+The bid calculator, More, log in and "Page not found" (#173). Each picture shows `main` at `598d950` on the left and the new page on the right:
+
+| | Phone, 390px | Desk, 1,280px |
+| --- | --- | --- |
+| Bid calculator, over the max | [light](img/cockpit/bid-390-light.webp) and [dark](img/cockpit/bid-390-dark.webp) | [light](img/cockpit/bid-1280-light.webp) and [dark](img/cockpit/bid-1280-dark.webp) |
+| Bid calculator, when it could not be worked out | [light](img/cockpit/bid-failed-390-light.webp) and [dark](img/cockpit/bid-failed-390-dark.webp) | [light](img/cockpit/bid-failed-1280-light.webp) and [dark](img/cockpit/bid-failed-1280-dark.webp) |
+| The part "Bid" on a car's page, which did not change | [light](img/cockpit/car-bid-390-light.webp) and [dark](img/cockpit/car-bid-390-dark.webp) | [light](img/cockpit/car-bid-1280-light.webp) and [dark](img/cockpit/car-bid-1280-dark.webp) |
+| More | [light](img/cockpit/more-390-light.webp) and [dark](img/cockpit/more-390-dark.webp) | [light](img/cockpit/more-1280-light.webp) and [dark](img/cockpit/more-1280-dark.webp) |
+| Log in | [light](img/cockpit/login-390-light.webp) and [dark](img/cockpit/login-390-dark.webp) | [light](img/cockpit/login-1280-light.webp) and [dark](img/cockpit/login-1280-dark.webp) |
+| Page not found | [light](img/cockpit/not-found-390-light.webp) and [dark](img/cockpit/not-found-390-dark.webp) | [light](img/cockpit/not-found-1280-light.webp) and [dark](img/cockpit/not-found-1280-dark.webp) |
+
+The answer that stays in view, in a window of 1,024 by 640px scrolled down by 500px: [light](img/cockpit/bid-stays-1024-light.webp) and [dark](img/cockpit/bid-stays-1024-dark.webp).
+
+Made-up data, and production builds of both. Captured in Chromium on a Mac with its own font, San Francisco, with the window as high as the page.
+
 ## The redesign (#63)
 
 The proposal of #64: what the app looked like, two directions for the new look, and a plan to build the chosen one. **Aziz chose A, Ledger** ([decision.md](decision.md)), and **it is built**: all eight steps of [plan.md](plan.md) are done. The pages below the result are kept as the record of how it was decided.
