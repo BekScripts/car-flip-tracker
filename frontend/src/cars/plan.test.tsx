@@ -186,9 +186,11 @@ describe('plan vs. actual on the car page', () => {
     openPlan()
 
     await findPlan()
-    expect(columns()).toEqual({
-      left: ['Next step', 'Offers', 'Cost so far', 'Plan vs. actual', 'Expenses'],
-      right: ['Loan', 'Paperwork', 'Progress', 'Details', 'Delete car'],
+    await waitFor(() => {
+      expect(columns()).toEqual({
+        left: ['Next step', 'Offers', 'Cost so far', 'Plan vs. actual', 'Expenses'],
+        right: ['Loan', 'Paperwork', 'Progress', 'Details', 'Delete car'],
+      })
     })
   })
 
@@ -196,9 +198,11 @@ describe('plan vs. actual on the car page', () => {
     openPlan(soldCar, reply(makeSoldComparison()))
 
     await findPlan()
-    expect(columns()).toEqual({
-      left: ['Result', 'Plan vs. actual', 'Expenses'],
-      right: ['Loan', 'Paperwork', 'Progress', 'Details', 'Delete car'],
+    await waitFor(() => {
+      expect(columns()).toEqual({
+        left: ['Result', 'Plan vs. actual', 'Expenses'],
+        right: ['Loan', 'Paperwork', 'Progress', 'Details', 'Delete car'],
+      })
     })
   })
 

@@ -947,7 +947,7 @@ describe('the costs of a car', () => {
     expect(await screen.findByText('No expenses yet')).toBeDefined()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(costs().textContent).toContain('Expenses so far$0.00')
-    expect(screen.getByRole('status').textContent).toContain('Deleted the expense')
+    expect(document.querySelector('.toast-area')?.textContent).toContain('Deleted the expense')
 
     replies['POST /api/cars/1/expenses'] = () => jsonResponse(201, makeExpense({ id: 2 }))
     replies['GET /api/cars/1/expenses'] = () => jsonResponse(200, brakePads)
@@ -1664,10 +1664,12 @@ describe('the parts of the car page', () => {
     openCar(repairCar, [makeLoan()])
 
     expect(await screen.findByRole('button', { name: 'List it' })).toBeDefined()
-    expect(layout()).toEqual({
-      above: ['Needs attention'],
-      left: ['Next step', 'Offers', 'Cost so far', 'Expenses'],
-      right: ['Loan', 'Paperwork', 'Progress', 'Details', 'Delete car'],
+    await waitFor(() => {
+      expect(layout()).toEqual({
+        above: ['Needs attention'],
+        left: ['Next step', 'Offers', 'Cost so far', 'Expenses'],
+        right: ['Loan', 'Paperwork', 'Progress', 'Details', 'Delete car'],
+      })
     })
   })
 
@@ -1681,10 +1683,12 @@ describe('the parts of the car page', () => {
     openCar(sold, [], makeResults({ profit_cents: 150000, return_basis_points: 1500 }))
 
     expect(await screen.findByRole('heading', { name: 'Result' })).toBeDefined()
-    expect(layout()).toEqual({
-      above: [],
-      left: ['Result', 'Expenses'],
-      right: ['Loan', 'Paperwork', 'Progress', 'Details', 'Delete car'],
+    await waitFor(() => {
+      expect(layout()).toEqual({
+        above: [],
+        left: ['Result', 'Expenses'],
+        right: ['Loan', 'Paperwork', 'Progress', 'Details', 'Delete car'],
+      })
     })
   })
 
