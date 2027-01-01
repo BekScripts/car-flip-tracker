@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { CarDetail } from '../../api/cars.ts'
-import { useLoad } from '../../api/data.ts'
+import { useLoad, type Loaded } from '../../api/data.ts'
 import { fetchSaleToday } from '../../api/offers.ts'
 import type { SaleAt, SaleFigures } from '../../api/sales.ts'
 import { MoneyField } from '../../components/fields.tsx'
@@ -20,17 +20,31 @@ const FIGURES_DELAY_MS = 250
 /**
  * Type a price and see what a sale at it would bring today, worked out by the API. Only ever the
  * answer for the price on screen: while it is worked out, or when that fails, there are no figures.
+ * The answer for the asking price is the one the page loads, so it is the one at the top too. Any
+ * other price asks for its own.
  */
-export function SalePrice({ car }: { car: CarDetail }) {
+export function SalePrice({
+  car,
+  atAsking,
+}: {
+  car: CarDetail
+  atAsking: Loaded<SaleAt | { refusal: string }>
+}) {
   // Null until something is typed. Until then it is the asking price, also when that changes.
   const [typed, setTyped] = useState<{ cents: number | null; problem: string } | null>(null)
   const { cents: price, problem } = typed ?? { cents: car.asking_price_cents, problem: '' }
-  const asked = useDebounced(price, FIGURES_DELAY_MS)
-  const sale = useLoad(`sale of car ${String(car.id)} today at ${String(asked)}`, (signal) =>
-    asked === null ? Promise.resolve(null) : fetchSaleToday(car.id, asked, signal),
+  const isAsking = price !== null && price === car.asking_price_cents
+  const resting = useDebounced(price, FIGURES_DELAY_MS)
+  // Nothing while it is being typed, and never for the asking price.
+  const asked = isAsking || resting !== price ? null : price
+  const typedSale = useLoad(
+    asked === null ? 'no sale' : `sale of car ${String(car.id)} today at ${String(asked)}`,
+    (signal) =>
+      asked === null ? Promise.resolve(null) : fetchSaleToday(car.id, asked, signal),
   )
+  const sale = isAsking ? atAsking : typedSale
   const tryingAgain = useTryingAgain(sale)
-  const settled = asked === price && !tryingAgain
+  const settled = (isAsking || asked === price) && !tryingAgain
   const failed = price !== null && settled && sale.error !== null
   const answer = settled && !failed ? sale.data : undefined
   const box = useKeptHeight(price !== null, Boolean(answer))

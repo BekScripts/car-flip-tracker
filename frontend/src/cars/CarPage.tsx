@@ -1,7 +1,6 @@
 import { useDeferredValue, useState, type ComponentType } from 'react'
 import { fetchCar, type CarDetail } from '../api/cars.ts'
 import { useLoad, type Loaded } from '../api/data.ts'
-import { fetchCarLoans, type LoanDetail } from '../api/loans.ts'
 import { ButtonLink } from '../components/Button.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { OutOfSight } from '../components/out-of-sight.ts'
@@ -23,14 +22,14 @@ import { DeleteCar } from './sections/DeleteCar.tsx'
 import { NeedsAttention } from './sections/NeedsAttention.tsx'
 import { NextStep } from './sections/NextStep.tsx'
 import { StageTracker } from './sections/StageTracker.tsx'
+import { useCarData, type CarData } from './useCarData.ts'
 import './cars.css'
 
-/** What a part of the page gets: the car, and its loans for a bought car. */
-export interface SectionProps {
+/** What a part of the page gets: the car, and what the page loads about it. */
+export interface SectionProps extends CarData {
   car: CarDetail
   /** The same car as it loads, for a form that starts from it. */
   loaded: Loaded<CarDetail>
-  loans: Loaded<LoanDetail[]>
 }
 
 /**
@@ -73,6 +72,7 @@ export default function CarPage({ params }: { params: Record<string, string | un
 
 function CarScreen({ id }: { id: string }) {
   const car = useLoad(`car ${id}`, (signal) => fetchCar(id, signal))
+  const about = useCarData(car.data)
   return (
     <div className="car">
       <PageHeader
@@ -86,18 +86,14 @@ function CarScreen({ id }: { id: string }) {
           )
         }
       />
-      <LoadedState result={car}>{(data) => <CarSections car={data} loaded={car} />}</LoadedState>
+      <LoadedState result={car}>{(data) => <CarSections car={data} loaded={car} {...about} />}</LoadedState>
     </div>
   )
 }
 
-function CarSections({ car, loaded }: Omit<SectionProps, 'loans'>) {
-  // Only a bought car can be in a loan. For the others nothing is asked, but the hook stays in its
-  // place, so the page keeps its state when the stage changes.
+function CarSections(props: SectionProps) {
+  const { car, loans } = props
   const bought = PURCHASED_STAGES.includes(car.stage)
-  const loans = useLoad(bought ? `loans of car ${String(car.id)}` : 'no loans', (signal) =>
-    bought ? fetchCarLoans(car.id, signal) : Promise.resolve([]),
-  )
   const checked = useLastAnswer(loans)
   // The overdue check stands above the next step. Waiting for its first answer keeps the main
   // button from moving under a finger when it comes. The parts are there but hidden meanwhile, so
@@ -105,7 +101,6 @@ function CarSections({ car, loaded }: Omit<SectionProps, 'loans'>) {
   const waiting = bought && checked === null
   // Once the loans have answered they show at once, even when that answer came first.
   const asked = useDeferredValue(true, !waiting) || !waiting
-  const props = { car, loaded, loans }
   return (
     <>
       {waiting ? <LoadingState /> : <CarSummary car={car} />}

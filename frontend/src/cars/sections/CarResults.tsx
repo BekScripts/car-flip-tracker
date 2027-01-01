@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { CarDetail } from '../../api/cars.ts'
 import { save, useLoad, type Loaded } from '../../api/data.ts'
 import { fetchCarLoans } from '../../api/loans.ts'
-import { fetchResults, type Results } from '../../api/results.ts'
+import type { Results } from '../../api/results.ts'
 import { undoSale } from '../../api/sales.ts'
 import { Button } from '../../components/Button.tsx'
 import { ConfirmDialog } from '../../components/ConfirmDialog.tsx'
@@ -18,13 +18,16 @@ import { formatPercent } from '../../format/percent.ts'
 import { SaleSheet } from '../SaleSheet.tsx'
 
 /** What a sold car earned, or what an unsold one has cost so far. Only for bought cars. */
-export function CarResults({ car, loaded }: { car: CarDetail; loaded: Loaded<CarDetail> }) {
+export function CarResults({
+  car,
+  loaded,
+  results,
+}: {
+  car: CarDetail
+  loaded: Loaded<CarDetail>
+  results: Loaded<Results>
+}) {
   if (!PURCHASED_STAGES.includes(car.stage)) return null
-  return <LoadedResults car={car} loaded={loaded} />
-}
-
-function LoadedResults({ car, loaded }: { car: CarDetail; loaded: Loaded<CarDetail> }) {
-  const results = useLoad(`results ${String(car.id)}`, (signal) => fetchResults(car.id, signal))
   const sold = car.stage === 'sold'
   return (
     <section className="section" aria-labelledby="results-title">

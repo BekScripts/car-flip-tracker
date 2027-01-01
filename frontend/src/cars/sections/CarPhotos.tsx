@@ -1,8 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CarDetail } from '../../api/cars.ts'
 import { ApiError } from '../../api/client.ts'
-import { loadAgain, save, useLoad } from '../../api/data.ts'
-import { deleteFile, fetchCarPhotos, type SavedFile } from '../../api/files.ts'
+import { loadAgain, save, type Loaded } from '../../api/data.ts'
+import { deleteFile, type PhotoList, type SavedFile } from '../../api/files.ts'
 import { Button } from '../../components/Button.tsx'
 import { focusOn, focusTitle, useKeptFocus, useTryingAgain } from '../../components/focus.ts'
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.tsx'
@@ -26,17 +26,28 @@ import { PhotoViewer } from '../PhotoViewer.tsx'
  * The photos of the car, in every stage. They are apart from its paperwork: "Photos of the damage"
  * is ticked off by hand there. See "Files" in docs/domain.md.
  */
-export function CarPhotos({ car }: { car: CarDetail }) {
+export function CarPhotos({ car, photos, canAddPhotos }: CarPhotosProps) {
   // Nothing of one car stays for the next.
-  return <Photos key={car.id} car={car} />
+  return <Photos key={car.id} car={car} result={photos} canAdd={canAddPhotos} />
 }
 
-function Photos({ car }: { car: CarDetail }) {
+interface CarPhotosProps {
+  car: CarDetail
+  photos: Loaded<PhotoList>
+  canAddPhotos: boolean
+}
+
+function Photos({
+  car,
+  result,
+  canAdd,
+}: {
+  car: CarDetail
+  result: Loaded<PhotoList>
+  canAdd: boolean
+}) {
   const place = photosOf(car)
   const { address } = place
-  const result = useLoad(`photos of car ${String(car.id)}`, (signal) =>
-    fetchCarPhotos(car.id, signal),
-  )
   const { data: loaded, error } = result
   const tryingAgain = useTryingAgain(result)
   const showToast = useToast()
@@ -101,9 +112,7 @@ function Photos({ car }: { car: CarDetail }) {
     showToast('Deleted the photo')
   }
 
-  // Only when the API said so the last time it was asked.
   const failed = error !== null || tryingAgain
-  const canAdd = !failed && loaded?.can_add === true
   if (loaded && !failed && !canAdd && photos.length === 0 && unsaved.length === 0) return null
 
   const run = runs[address]

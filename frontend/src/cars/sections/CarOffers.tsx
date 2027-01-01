@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import type { CarDetail } from '../../api/cars.ts'
-import { useLoad, type Loaded } from '../../api/data.ts'
-import { fetchOffers, type Offer, type OfferList } from '../../api/offers.ts'
+import type { Loaded } from '../../api/data.ts'
+import type { Offer, OfferList } from '../../api/offers.ts'
+import type { SaleAt } from '../../api/sales.ts'
 import { Button } from '../../components/Button.tsx'
 import { Day, Details } from '../../components/Details.tsx'
 import { focusTitle, useFocusLater, useTryingAgain } from '../../components/focus.ts'
@@ -21,29 +22,36 @@ import './CarOffers.css'
  * What a sale would bring at any price, and what buyers offered, for a car from bought to listed.
  * Every figure is from the API. See "Offers" in docs/domain.md.
  */
-export function CarOffers({ car, loaded }: { car: CarDetail; loaded: Loaded<CarDetail> }) {
+export function CarOffers({ car, loaded, offers, saleAtAsking }: CarOffersProps) {
   if (!(WORKING_STAGES as readonly Stage[]).includes(car.stage)) return null
-  return <OpenOffers car={car} loaded={loaded} />
+  return <OpenOffers car={car} loaded={loaded} offers={offers} saleAtAsking={saleAtAsking} />
+}
+
+interface CarOffersProps {
+  car: CarDetail
+  loaded: Loaded<CarDetail>
+  offers: Loaded<OfferList>
+  /** A sale today at the asking price, which the page loads. */
+  saleAtAsking: Loaded<SaleAt | { refusal: string }>
 }
 
 /** The offers a sold car had, to read, correct and delete. Left out when it had none. */
-export function SoldOffers({ car }: { car: CarDetail }) {
+export function SoldOffers({ car, offers }: { car: CarDetail; offers: Loaded<OfferList> }) {
   if (car.stage !== 'sold') return null
-  return <PastOffers carId={car.id} />
+  return <PastOffers carId={car.id} offers={offers} />
 }
 
 /**
- * The offers, and which of them is being changed: from sending the change until the list is loaded
- * again. Meanwhile its row still has the old amount, so it can neither be opened nor accepted.
+ * Which of the offers is being changed: from sending the change until the list is loaded again.
+ * Meanwhile its row still has the old amount, so it can neither be opened nor accepted.
  */
-function useOffers(carId: number) {
-  const offers = useLoad(`offers of car ${String(carId)}`, (signal) => fetchOffers(carId, signal))
+function useChanging(offers: Loaded<OfferList>) {
   const [changed, setChanged] = useState<number | null>(null)
-  return { offers, changing: offers.loading ? changed : null, setChanged }
+  return { changing: offers.loading ? changed : null, setChanged }
 }
 
-function OpenOffers({ car, loaded }: { car: CarDetail; loaded: Loaded<CarDetail> }) {
-  const { offers, changing, setChanged } = useOffers(car.id)
+function OpenOffers({ car, loaded, offers, saleAtAsking }: CarOffersProps) {
+  const { changing, setChanged } = useChanging(offers)
   const [open, setOpen] = useState<Offer | 'new' | null>(null)
   // The offer the sale form starts from.
   const [accepted, setAccepted] = useState<Offer | null>(null)
@@ -56,7 +64,7 @@ function OpenOffers({ car, loaded }: { car: CarDetail; loaded: Loaded<CarDetail>
   return (
     <OffersSection>
       <p className="offers-note">What a sale today would bring, without selling fees.</p>
-      <SalePrice car={car} />
+      <SalePrice car={car} atAsking={saleAtAsking} />
       <Button
         ref={addRef}
         variant="secondary"
@@ -111,8 +119,8 @@ function OpenOffers({ car, loaded }: { car: CarDetail; loaded: Loaded<CarDetail>
   )
 }
 
-function PastOffers({ carId }: { carId: number }) {
-  const { offers, changing, setChanged } = useOffers(carId)
+function PastOffers({ carId, offers }: { carId: number; offers: Loaded<OfferList> }) {
+  const { changing, setChanged } = useChanging(offers)
   const [open, setOpen] = useState<Offer | null>(null)
   const tryingAgain = useTryingAgain(offers)
   // Nothing while it loads for the first time, as there may be none. An open sheet stays.

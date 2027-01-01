@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CarDetail } from '../../api/cars.ts'
-import { useLoad } from '../../api/data.ts'
-import { fetchExpenses, type Expense } from '../../api/expenses.ts'
+import type { Loaded } from '../../api/data.ts'
+import type { Expense, ExpenseList } from '../../api/expenses.ts'
 import { Bars } from '../../components/Bars.tsx'
 import { Button } from '../../components/Button.tsx'
 import { Day, Details } from '../../components/Details.tsx'
@@ -18,16 +18,13 @@ import { ExpenseSheet } from '../ExpenseSheet.tsx'
 import { countReceipts, receiptsAddress } from '../receiptPlace.ts'
 
 /** What was spent on a bought car: the total, by category, and every expense and refund. */
-export function CarCosts({ car }: { car: CarDetail }) {
+export function CarCosts({ car, expenses }: { car: CarDetail; expenses: Loaded<ExpenseList> }) {
   // A car that was not bought has no expenses. Its costs are overhead.
   if (!PURCHASED_STAGES.includes(car.stage)) return null
-  return <Costs carId={car.id} />
+  return <Costs carId={car.id} expenses={expenses} />
 }
 
-function Costs({ carId }: { carId: number }) {
-  const expenses = useLoad(`expenses of car ${String(carId)}`, (signal) =>
-    fetchExpenses(carId, signal),
-  )
+function Costs({ carId, expenses }: { carId: number; expenses: Loaded<ExpenseList> }) {
   const loaded = expenses.data?.expenses
   useEffect(() => {
     if (loaded) forgetSaved(loaded.flatMap(({ files }) => files.map(({ id }) => id)))
