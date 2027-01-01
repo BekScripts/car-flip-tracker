@@ -181,7 +181,16 @@ Each is in `frontend/src/components/`, and on the component page in every state.
   - Deleting is the last entry, apart, in the loss color. Without entries there is no button.
 - **`Panel`:** a list or a table under a heading row: the heading on the left, with a count, and its one quiet button on the right. The button goes under a long heading.
 - **`EmptyLine`:** the one line of a panel without content.
-- **`DataTable`:** a plain table with a name, a heading row, the first column as the name of each row, amounts on the right, and a total row under the amounts it adds up. It stays a table at every width. Where it does not fit, only the table scrolls sideways, and then Tab reaches it and the arrow keys scroll it. A screen that wants rows on a phone builds those with `List`.
+- **`DataTable`:** a plain table with a name, a heading row, the first column as the name of each row, amounts on the right, and a total row under the amounts it adds up. It stays a table at every width. Where it does not fit, only the table scrolls sideways, and then Tab reaches it and the arrow keys scroll it. A screen that wants rows on a phone builds those with `List`. With `to`, each row opens a screen: its name is the one link, for Tab, screen readers and a new tab, and a plain click or tap elsewhere in the row does the same, unless text is selected. The ring goes around the row. With `picture`, there is one before each name.
+
+## The list of cars
+
+`CarsPage`, with `InventoryTable` and `InventoryRow`. Every figure is as `GET /api/inventory` sends it, and only the days from a date are counted on the screen.
+
+- **From 1,280px** seven columns: car, stage with the time in it, days held, cost, price, profit, next. **From 900px** six: the days held go under the cost. Both were measured with amounts over a million. Where they do not fit, only the table scrolls. **Below** each car is a row, and the whole row is one link.
+- **The profit says what it is:** "expected", "at asking" or "at max bid", from the `profit_kind` of the API. A sold car has only the sign and its color, and on a phone also the word. A car that can still bring a profit says "Not known yet" when there is none: the API does not say why, and the page of the car does.
+- **Next** is the alert of the car, in words in the warning color. Otherwise it is the next step, in normal text. An amount about a loan says "for the whole loan", or "for this car" once it is sold.
+- **The small picture** has the same room in every row: empty while it loads, "Failed", or the car icon when that car has none. No room at all while no car of the answer has one.
 
 ## Buttons and fields
 

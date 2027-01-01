@@ -79,7 +79,8 @@
   cursor: pointer;
 }
 
-.chip .stage-badge {
+.chip .stage-mark {
+  color: inherit;
   font-size: inherit;
 }
 
@@ -90,12 +91,12 @@
   color: var(--on-accent);
 }
 
-.chip[aria-pressed='true'] :is(.count, .stage-badge) {
+.chip[aria-pressed='true'] .count {
   color: inherit;
 }
 
-.chip[aria-pressed='true'] .stage-badge {
-  --stage-color: var(--on-accent);
+.chip[aria-pressed='true'] .stage-mark::before {
+  background: var(--on-accent);
 }
 
 .car-row__stage {
@@ -119,88 +120,6 @@
 
 .list-row:has(.car-row__stage) .list-row__value {
   white-space: nowrap;
-}
-
-/* At a desk: one table with both groups. */
-.cars-table {
-  width: 100%;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius);
-  border-spacing: 0;
-  background: var(--surface);
-  font-size: var(--font-size-label);
-}
-
-.cars-table :is(th, td) {
-  padding: 0.75rem 1rem;
-  border-top: 1px solid var(--hairline);
-  text-align: start;
-  vertical-align: middle;
-}
-
-.cars-table thead th {
-  padding-block: 0.625rem;
-  border-top: none;
-  color: var(--muted);
-  font-size: var(--font-size-detail);
-  font-weight: 600;
-}
-
-.cars-table__group th {
-  padding-top: 1rem;
-  background: var(--raised);
-  font-size: var(--font-size-detail);
-  font-weight: 700;
-}
-
-/* The two groups' rows are the table's last, so its corners stay round. */
-.cars-table tbody:last-child tr:last-child > :first-child {
-  border-end-start-radius: var(--radius);
-}
-
-.cars-table tbody:last-child tr:last-child > :last-child {
-  border-end-end-radius: var(--radius);
-}
-
-.cars-table .cars-table__number {
-  text-align: end;
-  white-space: nowrap;
-}
-
-.cars-table td:last-child {
-  white-space: nowrap;
-}
-
-.cars-table .stage-badge {
-  vertical-align: middle;
-}
-
-/* The name fills its cell, so the whole cell opens the car. It wraps, and is never cut. */
-.cars-table .cars-table__car {
-  padding: 0;
-  font-weight: 600;
-}
-
-.cars-table__car a {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0.75rem 1rem;
-  color: var(--accent-text);
-  overflow-wrap: anywhere;
-  text-decoration: none;
-}
-
-.cars-table__label {
-  color: var(--muted);
-  font-size: var(--font-size-small);
-  font-weight: 600;
-}
-
-@media (hover: hover) {
-  .cars-table__car a:hover {
-    text-decoration: underline;
-  }
 }
 
 @media (min-width: 56.25rem) {

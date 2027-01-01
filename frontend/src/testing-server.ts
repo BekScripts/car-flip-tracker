@@ -12,7 +12,7 @@ import type { Offer } from './api/offers.ts'
 import type { Overhead } from './api/overhead.ts'
 import type { PaperworkEntry } from './api/paperwork.ts'
 import { today } from './format/date.ts'
-import { jsonResponse, makeCar, makeResults, makeSaleAt } from './testing.ts'
+import { jsonResponse, makeCar, makeInventoryCar, makeResults, makeSaleAt } from './testing.ts'
 
 /** What the server keeps. All made up: one car, with one of everything. */
 export interface Records {
@@ -280,6 +280,8 @@ function answer(db: Records, method: string, path: string, body: Body): unknown 
     }
     case 'GET /api/cars':
       return [db.car]
+    case 'GET /api/inventory':
+      return [makeInventoryCar(db.car)]
     case 'GET /api/cars/1':
       return db.car
     case 'PATCH /api/cars/1':
