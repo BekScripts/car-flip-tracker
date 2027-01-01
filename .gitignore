@@ -8,6 +8,10 @@ backup.env
 .backup.lock
 backup-status/*
 !backup-status/.gitkeep
+.restore-work/
+.files-proof/
+.files-proof.lock
+.files-proof.log
 
 # What scripts/deploy.sh last let through
 .deployed

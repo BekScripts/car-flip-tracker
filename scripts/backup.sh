@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Back up the database to the storage set in backup.env. A timer runs this every night, and
-# deploy.sh runs it before an update. See "Backups" in docs/server-setup.md.
+# Back up the database, photos and PDFs to the storage set in backup.env. A timer runs this every
+# night, and deploy.sh runs it before an update. See "Backups" in docs/server-setup.md.
 set -euo pipefail
 
 usage() {
