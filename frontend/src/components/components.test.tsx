@@ -233,6 +233,12 @@ describe('AlertRow', () => {
     expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
     expect(rule(alertRowCss, '.alert-row__amount')).toContain('white-space: nowrap')
   })
+
+  it('lets the amount go under the words, on the right, where both do not fit', () => {
+    expect(rule(alertRowCss, '.alert-row')).toContain('flex-wrap: wrap')
+    expect(rule(alertRowCss, '.alert-row__words')).toContain('flex: 1 1 min(5.5rem')
+    expect(rule(alertRowCss, '.alert-row__amount')).toContain('margin-inline-start: auto')
+  })
 })
 
 describe('Bars', () => {
