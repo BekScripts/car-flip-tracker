@@ -2,6 +2,17 @@
 
 **For a new screen:** follow [system.md](system.md), build it from the shared parts on the component page (`/dev/components` in the development build), and check it as in [plan.md](plan.md), PR 8. [result.md](result.md) shows the screens as built.
 
+## The cockpit look (#156)
+
+Aziz chose it on January 1, 2027. The rules are in [system.md](system.md). The pages to aim for are in [mockups/cockpit/](mockups/cockpit/), with one stylesheet, and only made-up data. They show layout and order, and are not code to copy. Two of their colors were too weak and are different in the app: the line of a stage that is over, and the focus ring in the side menu.
+
+The new shared parts on the component page, before any screen uses them (#158). Captured like the images below, with Liberation Sans:
+
+| | Phone, 390px | Desk, 1,280px |
+| --- | --- | --- |
+| Light | [parts-390-light.webp](img/cockpit/parts-390-light.webp) | [parts-1280-light.webp](img/cockpit/parts-1280-light.webp) |
+| Dark | [parts-390-dark.webp](img/cockpit/parts-390-dark.webp) | [parts-1280-dark.webp](img/cockpit/parts-1280-dark.webp) |
+
 ## The redesign (#63)
 
 The proposal of #64: what the app looked like, two directions for the new look, and a plan to build the chosen one. **Aziz chose A, Ledger** ([decision.md](decision.md)), and **it is built**: all eight steps of [plan.md](plan.md) are done. The pages below the result are kept as the record of how it was decided.
