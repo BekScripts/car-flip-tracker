@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Check that the latest backup is undamaged and can be restored, without touching the live database.
+# Check that the latest backup is undamaged and can be restored with its photos and PDFs, without
+# touching the live ones.
 # A timer runs this every week. See "Backups" in docs/server-setup.md.
 set -euo pipefail
 
@@ -28,3 +29,4 @@ docker compose run --rm --no-deps -T -e POSTGRES_DB="$scratch" api alembic check
 drop_database "$scratch"
 record_status last-restore-test "$snapshot"
 echo "Restore test passed: snapshot $snapshot"
+echo "Photos and PDFs checked: $file_count"

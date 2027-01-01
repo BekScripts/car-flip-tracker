@@ -219,10 +219,10 @@ You may have to log in once more there. Tailscale must be connected whenever you
 
 ## 9. Backups
 
-Every night the server backs up the database with [restic](https://restic.readthedocs.io/), encrypts
-it before it leaves the house, and sends it to a storage bucket outside the house. Any storage that
-speaks the S3 protocol works, such as Backblaze B2, Cloudflare R2, Wasabi or Amazon S3, so you can
-switch provider later.
+Every night the server backs up the database and all photos and PDFs with
+[restic](https://restic.readthedocs.io/), encrypts them before they leave the house, and sends them to a
+storage bucket outside the house. Any storage that speaks the S3 protocol works, such as Backblaze B2,
+Cloudflare R2, Wasabi or Amazon S3, so you can switch provider later.
 
 **At the provider**, in a browser: create a private bucket, then an access key that can only use that
 bucket. Note the bucket's S3 endpoint, shown on the bucket's page.
@@ -237,7 +237,7 @@ nano backup.env
 ```
 
 In the editor, set `RESTIC_REPOSITORY` to `s3:` followed by the endpoint, the bucket and a folder name,
-and fill in the access key.
+and fill in the access key. The folder is needed: the proof below uses one of its own beside it.
 
 **Keep a copy of `backup.env` away from the server**, for example in a password manager or printed on
 paper. It holds the encryption password: without it, nobody can open the backups, not even you. If the
@@ -261,10 +261,11 @@ It asks for your `sudo` password and lists the two timers:
 
 - **Backup** every night at 03:30. It keeps every backup of the last 3 days, and before that the last
   backup of each of the last 7 days, 4 weeks and 12 months. It deletes older ones, and checks that
-  the stored backups are intact.
+  the stored backups are intact. So a photo or PDF that you delete in the app stays in old backups for
+  up to 12 months.
 - **Restore test** every Sunday at 05:00. It reads back a tenth of the stored data to find damage,
   restores the latest backup into a separate database, checks that the migrations and the data match
-  the backup, then deletes that database.
+  the backup, and that every photo and PDF is there and unchanged, then deletes all of it again.
 
 If the server was off at that time, they run as soon as it is back on. Only one backup, restore or
 restore test runs at a time; the next one waits.
@@ -284,6 +285,29 @@ journalctl -u car-flip-tracker-backup -u car-flip-tracker-restore-test -n 50
 A run that fails ends its log with a line starting with `FAILED:`, and
 `systemctl --failed` lists it.
 
+### Photos and PDFs
+
+The app takes no photos and PDFs until this server has proven that it can bring them back. Once the
+backup and the restore test above have worked, run:
+
+```sh
+scripts/files-release-check.sh
+```
+
+It takes some minutes. It never touches the app, its data or its backups: it starts a separate copy of
+the app with a made-up car, receipt and photos, backs that up to a folder of its own beside your backups
+(with `-files-proof` behind the name), deletes it, restores it and compares every byte. Then it removes
+the copy. Only when all of that worked can you add photos and PDFs in the app.
+
+- One of the photos is very large, to see that the server has enough free memory for it. If not, it
+  says so.
+- If it fails or is stopped, adding stays off. Fix what it says and run it again. That also removes
+  what a stopped run left behind.
+- What it prints can be shared. The full output in `.files-proof.log` cannot: it can name your storage
+  and your server.
+- A few small files always stay in its storage folder. If it keeps failing there, delete the folder that
+  ends with `-files-proof` at your provider, and nothing else.
+
 ## Restore a backup
 
 List the backups:
@@ -293,7 +317,8 @@ scripts/restore.sh --list
 ```
 
 Restore one into a separate database, `carflip_restore`, which the app does not use. Without an ID it
-takes the latest. The live database is not touched:
+takes the latest. It also checks every photo and PDF in the backup. The live database, photos and PDFs
+are not touched:
 
 ```sh
 scripts/restore.sh 1a2b3c4d
@@ -301,20 +326,35 @@ scripts/restore.sh 1a2b3c4d
 
 It prints how to look at that database and how to delete it.
 
-To **replace the live database** with a backup, add `--replace-live`. It asks you to type
-`replace carflip` to confirm, takes a fresh backup of the live database first, then swaps the
-databases and restarts the app. Changes made after the chosen backup are lost.
+To **replace the live database** with a backup, add `--replace-live`. Changes made after the chosen
+backup are lost:
 
 ```sh
 scripts/restore.sh 1a2b3c4d --replace-live
 ```
 
-**On a new server**, after the old one died: follow steps 1 to 6, put your copy of `backup.env` in the
-folder with `install -m 600`, then run `scripts/restore.sh --replace-live` and step 9's
-`scripts/install-backup-timers.sh`.
+It asks you to type `replace carflip` to confirm. Then it stops the app, takes a fresh backup, brings
+back the photos and PDFs of the chosen backup that are missing or damaged, swaps the databases and starts
+the app again. It needs free space on the disk for two copies of the photos and PDFs, and 2 GB more. If
+anything fails before the swap, the app starts again as it was. After the swap, the old database is only
+deleted once the app works, and the script prints how to go back to it.
 
-Only the database is backed up. To also back up a folder, such as uploaded files, add it to
-`backup_folders` in `scripts/backup-lib.sh`.
+If the power goes off meanwhile, run the same command again, **with the ID of the backup you chose**.
+Without an ID it could take the backup from just before the restore, which is now the latest. It either
+starts over, or says that the old database is still there and what to do with it.
+
+**When all photos and PDFs are gone** but the database is not, backups fail, no old backup is removed,
+and updates are refused. The database is still saved each time, with the tag `files-missing` in the list.
+Those are only used when you name them. To get everything back, run
+`scripts/restore.sh --replace-live`, which takes the latest backup that has the files.
+
+**On a new server**, after the old one died: follow steps 1 to 6, put your copy of `backup.env` in the
+folder with `install -m 600`, then run `scripts/restore.sh --replace-live`, which also brings back the
+photos and PDFs, and step 9 from `scripts/backup.sh` on. Adding photos and PDFs stays off until the proof
+of step 9 has worked on the new server too.
+
+To also back up another folder of the server, add it to `backup_folders` in `scripts/backup-lib.sh`.
+`scripts/restore.sh` does not restore that one.
 
 ## Move an existing install to its own machine
 
@@ -380,7 +420,7 @@ docker compose stop
 docker compose start
 ```
 
-Never run `docker compose down -v`. It deletes the database.
+Never run `docker compose down -v`. It deletes the database, photos and PDFs.
 
 **Take it off Tailscale** for a while, and bring it back. The app keeps running, but no device can
 reach it:
@@ -424,5 +464,7 @@ docker image prune
 | `deploy.sh` says there is no update without a backup that was proven to restore | Run what it lists for each missing part, then `scripts/deploy.sh` again. See step 9. The running version was not touched |
 | `deploy.sh` says the backup failed | Read the messages above it, fix the problem and run `scripts/deploy.sh` again. The new version was not built or started |
 | A backup or restore test failed | Run `journalctl -u car-flip-tracker-backup -u car-flip-tracker-restore-test -n 100` and read the lines above `FAILED:` |
+| A backup or an update says that none of the photos and PDFs are there | See "When all photos and PDFs are gone" in [Restore a backup](#restore-a-backup) |
+| The app says that adding files is off | Run the proof in [Photos and PDFs](#photos-and-pdfs), after a backup and a restore test |
 | A backup waits for another one | Only one runs at a time. `systemctl list-timers 'car-flip-tracker-*'` shows when the timers run |
 | Forgot the password | See "Reset the password" in the [README](../README.md#reset-the-password) |

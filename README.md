@@ -89,7 +89,8 @@ and PDFs, but the files themselves are not in it. What each file holds is in "Ex
 
 Expenses can have photos and PDFs, and cars can have photos. They are in the Docker volume `files`, and
 their rows are in the database. Adding them is off until `backup-status/` shows a backup, a restore test
-and a proof that backups with files restore. Nothing writes that proof yet. In the development setup
+and a proof that backups with files restore. On the server, `scripts/files-release-check.sh` makes that
+proof: see "Photos and PDFs" in [docs/server-setup.md](docs/server-setup.md). In the development setup
 adding is always on. The limits are in "Files" in [docs/domain.md](docs/domain.md).
 
 Each start removes what unfinished uploads and deletions left behind. You can also run it by hand:
@@ -162,8 +163,10 @@ stack, logs in and out and adds photos through the web port, checks that an upda
 and changes nothing, and removes everything it made.
 
 `scripts/test-backup.sh` does the same with a local S3 server in place of the backup storage. It backs
-up, restores, runs the restore test and replaces the live database, compares the data each time, and
-checks that failures are reported. In CI it also installs the backup timers and runs them once.
+up, restores, runs the restore test and replaces the live database, with made-up photos and PDFs, and
+compares every row and byte. It also damages backups, stops the scripts halfway, runs
+`scripts/files-release-check.sh`, and checks that failures are reported. In CI it also installs the
+backup timers and runs them once.
 
 The backend tests use their own database, named after `POSTGRES_DB` with `_test` added. They delete
 and recreate it on every run, and refuse to run on a database whose name does not end in `_test`.
