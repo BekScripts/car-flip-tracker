@@ -50,6 +50,33 @@ describe('the More screen', () => {
     expect(within(development).getByRole('link', { name: 'Every component' })).toBeDefined()
   })
 
+  it('has each of the three in a panel, under its heading', async () => {
+    openMore()
+
+    for (const name of ['Account', 'Bidding', 'System status']) {
+      const part = await region(name)
+      expect(part.className).toBe('panel')
+      expect(within(part).getByRole('heading', { level: 2 }).textContent).toBe(name)
+    }
+  })
+
+  it('gives the focus to the heading of Bidding once Try again loads the defaults', async () => {
+    const { replies } = openMore({
+      'GET /api/bid-defaults': () => jsonResponse(500, { detail: 'Internal Server Error' }),
+    })
+    const bidding = await region('Bidding')
+    const retry = await within(bidding).findByRole('button', { name: 'Try again' })
+    retry.focus()
+
+    replies['GET /api/bid-defaults'] = () => jsonResponse(200, DEFAULTS)
+    fireEvent.click(retry)
+
+    expect(await within(bidding).findByLabelText('Auction fee')).toBeDefined()
+    await waitFor(() => {
+      expect(document.activeElement).toBe(within(bidding).getByRole('heading', { level: 2 }))
+    })
+  })
+
   it('shows who is logged in in a ledger, then Log out', async () => {
     openMore()
 

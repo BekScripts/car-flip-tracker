@@ -7,7 +7,7 @@
 .login__panel {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.5rem;
   padding: 1.5rem 1rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius);
