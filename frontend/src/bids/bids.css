@@ -213,10 +213,15 @@
 
 /*
  * Beside the side menu: what to bid on the left, which stays in view, and the plan on the right.
- * Where only the text is larger there is no room for two columns, as in AppShell.css.
+ * Where only the text is larger there is no room for two columns. This measures the page of the
+ * calculator, which is as wide as what the frame leaves, with the same limit as in AppShell.css.
  */
 @media (min-width: 64rem) {
-  @container page (width >= 45rem) {
+  .bid-page {
+    container: bid-page / inline-size;
+  }
+
+  @container bid-page (width >= 45rem) {
     .bid-page .bid-calculator {
       display: grid;
       grid-template-columns: minmax(0, 1.55fr) minmax(20rem, 1fr);
