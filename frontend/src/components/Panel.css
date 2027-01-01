@@ -1,0 +1,41 @@
+.panel {
+  min-width: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+/* The action goes under a heading that leaves it no room. */
+.panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  min-height: 3rem;
+  padding: 0 0.5rem 0 1rem;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.panel__head h2 {
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem 0;
+  overflow-wrap: anywhere;
+}
+
+/* Level with the heading once it is under it. */
+.panel__head > .button--quiet {
+  margin-inline-start: -0.5rem;
+}
+
+.panel__count {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* The panel is the box already. */
+.panel > :is(.list, .ledger) {
+  border: none;
+  border-radius: 0 0 var(--radius) var(--radius);
+}

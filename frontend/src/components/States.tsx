@@ -62,7 +62,8 @@ export function ErrorState({
   )
 }
 
-function RetryButton({ onRetry }: { onRetry: () => void }) {
+/** The button of an ErrorState, for a part that says what failed in its own room. */
+export function RetryButton({ onRetry }: { onRetry: () => void }) {
   const ref = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => {
     const button = ref.current

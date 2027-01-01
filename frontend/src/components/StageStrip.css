@@ -1,0 +1,76 @@
+/*
+ * Across at every width. Each step has at least the room of its longest word, in rem, so with larger
+ * text the steps that do not fit go to a second row instead of being cut.
+ */
+.stage-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3.25rem, 1fr));
+  gap: 0.5rem 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stage-strip__step {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-top: 0.375rem;
+  border-top: 4px solid var(--hairline);
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  line-height: 1.4;
+}
+
+.stage-strip__name {
+  font-weight: 700;
+}
+
+/* Only the line of a step that is over. Its words say so too. */
+.stage-strip__step--done,
+.stage-strip__step--skipped {
+  border-top-color: var(--control);
+}
+
+.stage-strip__step--now {
+  color: var(--text);
+}
+
+.stage-strip__step--now.stage-strip__step--bought {
+  border-top-color: var(--stage-mark-bought);
+}
+
+.stage-strip__step--now.stage-strip__step--shipping {
+  border-top-color: var(--stage-mark-shipping);
+}
+
+.stage-strip__step--now.stage-strip__step--repair {
+  border-top-color: var(--stage-mark-repair);
+}
+
+.stage-strip__step--now.stage-strip__step--listed {
+  border-top-color: var(--stage-mark-listed);
+}
+
+.stage-strip__step--now.stage-strip__step--sold {
+  border-top-color: var(--stage-mark-sold);
+}
+
+/* On a phone there is only room for the days. */
+.stage-strip__date {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .stage-strip {
+    column-gap: 0.375rem;
+  }
+
+  .stage-strip__step {
+    font-size: var(--font-size-detail);
+  }
+
+  .stage-strip__date {
+    display: inline;
+  }
+}

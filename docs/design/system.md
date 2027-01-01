@@ -1,10 +1,32 @@
-# The rules of the Ledger look
+# The rules of the look
 
 One page for building every screen. It says what the app does: the values live in `frontend/src/index.css` as custom properties, and every shared part, in each of its states, is on the component page (`/dev/components` in the development build). The mockups in [mockups/ledger.css](mockups/ledger.css) were the first draft of these rules. What was built is in [result.md](result.md).
 
+**The app is moving to the cockpit look (#156).** The rules and the shared parts below are ready, and no screen uses them yet. A new or changed screen follows them. The pages to aim for are in [mockups/cockpit/](mockups/cockpit/): open them in a browser at 1,366px (desk) or 390px (phone). They show layout and order. They are not code to copy, and where their words differ from the app's, the app's win. Until its issue is done, a screen keeps the old part:
+
+| Old | New | Changes in |
+| --- | --- | --- |
+| `PageHeader` | `PageBand` | #159, for every page |
+| `StageBadge`, a bar before the name | `StageChip` at the top of a car, `StageMark` elsewhere | #160 to #163 |
+| `Figure` with smaller cents, `StatGroup` | `FigureStrip`, cents in full size | #160, #163, #164 |
+| The track under "Progress" | `StageStrip` | #160 |
+| One long car page | `SectionLinks` | #161 |
+| `EmptyState`, a dashed box | `EmptyLine` in a `Panel` | #161 to #164 |
+| Page `--bg`, stage marks `--stage-*` | `--page`, `--stage-mark-*` | with the screen |
+
+## What goes where
+
+- **Order on every page:** what it is, where it stands, the money, what is open, everything else. What can be empty never comes before what is filled.
+- **Once.** A figure or a list stands in one place on a page. Another section may sum it up in one line with a link.
+- **One main button** for a page. Other ways to add are under "Add". Changes that are rare or hard to take back are under "More".
+- **A panel is for a list or a table.** A single figure does not get its own box. A label with a value beside it is only for real details, such as the VIN.
+- **Tables at a desk** for anything with the same columns. On a phone the same content is a row of two to four lines, in the same order. Rows of a table are 40 to 56px tall, its amounts are on the right, and its heading row is 13px.
+- **Empty is one line of text**, with its button in the heading row.
+- **The side menu** is dark in both themes.
+
 ## Color
 
-One accent, petrol teal. It marks the one main action of a screen, the current tab, links, the focus ring and selected filters, and nothing else. Status colors appear only together with a word or a sign.
+One accent, petrol teal. It marks the one main action of a screen, the current tab, links, the focus ring and selected filters, and nothing else. Status colors appear only together with a word or a sign. Warning is for what is late or over, never for a normal next step. Green and red are only for profit and loss, for errors, and for deleting.
 
 Contrast is WCAG 2.2, measured for each pair by [contrast.py](contrast.py) (run `python3 docs/design/contrast.py`). It reads the colors from `frontend/src/index.css`, where they live as custom properties. AA needs 4.5:1 for text and 3:1 for borders and graphics.
 
@@ -43,7 +65,33 @@ Contrast is WCAG 2.2, measured for each pair by [contrast.py](contrast.py) (run 
 | Field and button borders | `#77818c` | surface / page | 4.4 / 4.8 |
 | Focus ring | `#137d8a` | surface | 3.6 |
 
-### Stage marks
+### The cockpit colors
+
+| Role | Light | Dark | On | Contrast, light / dark |
+| --- | --- | --- | --- | --- |
+| Page, `--page` | `#eef0f2` | `#0f1114` | | |
+| Text, secondary text, links | as above | as above | page | 15.4, 5.8, 6.0 / 16.2, 8.0, 10.5 |
+| Field and button borders | as above | as above | page | 3.2 / 4.8 |
+| Side menu, `--rail` | `#131b22` | `#0a0d10` | | |
+| Words in the menu, `--rail-text` | `#c3ccd5` | the same | menu | 10.7 / 12.0 |
+| The current entry: white words on `--rail-current` | `#22303b` | the same | | 13.5 |
+| Its mark, and the focus ring in the menu, `--rail-mark` | `#6fcfd9` | the same | menu / current entry | 9.6, 10.8 / 7.5 |
+
+The accent is not used on the menu: as a focus ring it has only 2.55:1 there in the light theme.
+
+**A stage has two colors.** A fill under white text, the same in both themes, only for the chip at the top of a car. And a mark, a 10px square before the stage's name everywhere else. In the light theme the mark is the color of the fill.
+
+| Stage | Fill, and light mark | White on it | Light mark on `#ffffff` / page | Dark mark on `#171a1e` / page |
+| --- | --- | --- | --- | --- |
+| Bidding | `#6d44a6` | 6.9 | 6.9 / 6.1 | `#b28be8` 6.4 / 7.0 |
+| Bought | `#2f64c2` | 5.6 | 5.6 / 4.9 | `#7fa7f0` 7.2 / 7.8 |
+| Shipping | `#0f6f86` | 5.8 | 5.8 / 5.1 | `#5cc3d6` 8.5 / 9.2 |
+| Repair | `#9a5806` | 5.6 | 5.6 / 4.9 | `#e9a24f` 8.1 / 8.8 |
+| Listed | `#4f6d0d` | 6.0 | 6.0 / 5.2 | `#a7c95a` 9.3 / 10.0 |
+| Sold | `#17703a` | 6.2 | 6.2 / 5.4 | `#5fd08b` 9.1 / 9.8 |
+| Lost | `#5f6973` | 5.6 | 5.6 / 4.9 | `#8b95a0` 5.7 / 6.2 |
+
+### Stage marks of the screens that have not moved
 
 A 3px bar before the stage's name. The name always says the stage, so the bar only helps the eye. Each one is at least 3:1 on the surface.
 
@@ -65,9 +113,10 @@ The system font: San Francisco on an iPhone, Roboto on Android, Segoe UI on Wind
 
 | Use | Size / line height | Weight |
 | --- | --- | --- |
-| The one large figure of a screen | 34 / 39px, cents at 62% raised | 700 |
+| The one large figure of a screen | 34 / 39px, cents at 62% raised until its screen moves | 700 |
 | Page title | 22px phone, 26px desk | 700 |
 | Figures in a group, the bid verdict | 20px | 700 |
+| Heading row of a table, the line under a cell | 13px | 600, lines 400 |
 | Body, row titles, fields | 16px (never smaller in a field, or iOS zooms in) | 400, row titles 600 |
 | Section headings, labels, row details | 14–15px | 600–700 headings, 400 details |
 | Tab labels, small labels above an amount, dates in the stage track | 12px, the smallest size anywhere | 600, dates 400 |
@@ -79,7 +128,7 @@ Section headings are short sentences in sentence case ("In progress", "Cost so f
 - Every amount uses tabular figures (`font-variant-numeric: tabular-nums`), so digits line up.
 - In lists and ledgers, amounts are right-aligned in their own column, with the label on the left.
 - An amount or a date is never broken over two lines. Amounts have no spaces to break at, and a date in running text sits in a `Day` (`components/Details.tsx`), which keeps it whole.
-- Amounts always show their cents. The large figure of a screen shows the cents smaller, but never drops them.
+- Amounts always show their cents. They are as large as the dollars. Only the old `Figure` still shows them smaller.
 - A result always has a sign and a word: "Profit +$2,835.00", "Loss −$650.00". The minus is the true minus sign (−, U+2212), which screen readers say as "minus". Zero shows "$0.00" without a sign.
 - The label of an amount says what it is ("Paid", "Asking", "Max bid", "Sold for"), above the amount in rows and to the left in ledgers.
 - A total row sits on the raised color, in bold. It is the last row of the parts it adds up.
@@ -104,6 +153,24 @@ Section headings are short sentences in sentence case ("In progress", "Cost so f
 - Line icons on a 24px grid, drawn at 20px with a 1.75px stroke, round ends. The current tab's icon is drawn at 2.25px.
 - An icon always comes with a word. The one exception is the sheet's close button, which has an accessible name.
 - One set, in the same style as the current tab icons: home, car, banknote, briefcase, menu, plus, gavel (bids), warning, back, edit, undo, retry, search, camera, file.
+
+## The parts of the cockpit look
+
+Each is in `frontend/src/components/`, and on the component page in every state. They only show what they are given: none of them loads or works out anything.
+
+- **`PageBand`:** the band across the top of a page. Back link, picture, title with what stands beside it, facts, buttons, and below them what belongs to the whole page. No picture, no empty place for one. On a phone the buttons fill a row of their own. It does not name the browser tab.
+- **`FigureStrip`:** three to five figures, each with a label, a value and one line under it. In one row at a desk, and two beside each other on a phone. An amount never breaks. What there is none of is said in words, such as "No plan yet", never as $0.00. Give it the labels while it loads, so that loading and a failed load take the same room. Try again is in the strip.
+- **`StageChip`, `StageMark`:** see Color. Always with the name.
+- **`StageStrip`:** the stages from Bought to Sold with their days, across at every width. With larger text the steps wrap to another row. On a phone it leaves out the dates, so they also have to be somewhere else. Bidding and lost have none.
+- **`SectionLinks`:** links with their own address, not tabs. The line under one says which is open. They wrap when they do not fit.
+- **`MenuButton`:** for "Add" and "More". A button with `aria-expanded`, and right after it a list of ordinary buttons and links, not a `role="menu"`.
+  - Enter and Space open and close it, and the focus stays on the button. Down opens it and goes to the first entry.
+  - Tab and Shift+Tab go through the entries. The list closes when the focus leaves it and the button, or with a press outside.
+  - Up, Down, Home and End move too. Escape closes only the list, never the sheet around it, and the focus goes to the button.
+  - Deleting is the last entry, apart, in the loss color. Without entries there is no button.
+- **`Panel`:** a list or a table under a heading row: the heading on the left, with a count, and its one quiet button on the right. The button goes under a long heading.
+- **`EmptyLine`:** the one line of a panel without content.
+- **`DataTable`:** a plain table with a name, a heading row, the first column as the name of each row, amounts on the right, and a total row under the amounts it adds up. It stays a table at every width. Where it does not fit, only the table scrolls sideways, and then Tab reaches it and the arrow keys scroll it. A screen that wants rows on a phone builds those with `List`.
 
 ## Buttons and fields
 
@@ -165,6 +232,8 @@ When the control that has the focus goes away, the browser puts the focus back a
 | The button of a file goes, because it was sent, removed or deleted | "Add photo or PDF" or "Add photos", or the heading of the part when there is no such button |
 | A photo is deleted in the viewer, and the next one shows | stays on "Delete photo", which asks again |
 | The viewer of the car's photos closes | the photo that showed last, or the heading of the part when there is none left, or the title of the screen when the part is gone too |
+| An entry of a menu is chosen | the button of the menu, before its action runs. So a sheet that it opens gives the focus back there |
+| An action takes the button of its menu away, such as Undo sale under "More" | as when a car changes stage: the main button, or the title of the screen |
 | A sheet closes otherwise | the control that opened it, by the browser |
 | A sheet closes and what opened it went meanwhile, such as with a list that failed to load again | the heading of the part the sheet belongs to |
 | Everything loads again because the app came back, and the control that had the focus goes | the heading of its part, or the title of the screen |
@@ -181,7 +250,9 @@ Each signal has a non-color carrier, so it reads the same in grayscale or for co
 
 | Signal | Carried by | Color repeats it |
 | --- | --- | --- |
-| Stage | its name ("Repair") | stage mark |
+| Stage | its name ("Repair") | stage mark or chip |
+| A stage that is over | its days, or "Skipped" | darker line |
+| The section that is open | the line under its link, and `aria-current` | accent |
 | Profit | "Profit" and a plus sign | green |
 | Loss | "Loss" and a minus sign | red |
 | Overdue | "Overdue" and a warning icon | amber band |
@@ -195,7 +266,7 @@ Each signal has a non-color carrier, so it reads the same in grayscale or for co
 - **Loading:** a short text ("Loading…") with a spinner in place of the content. The spinner stands still when the system asks for less motion. Never last time's figures labelled as today's. A screen that loads in parts asks for all of them at once.
 - **Coming back:** the phone keeps the app open for days. Back in view after 5 minutes or more, or on another day, everything on screen loads again, once (`frontend/src/api/data.ts`). The figures from before stay in their place meanwhile, and "Loading the latest figures…" at the bottom says what they are. When it fails, the part says so in its place, and the bottom says "Could not load the latest figures." with "Try again", because that part can be out of the window. What is in the window stays there when something above it changes size (`keepPlace` in `focus.ts`). There is no timer, and nothing loads in the background. What is typed, open, chosen or focused stays.
 - **A form that waits:** a form that changes something saved never starts from values that are loading again or that a save on its way is about to change. Opened then, it says "Loading the latest values…" in its place and starts once they are there. When they cannot be loaded, it says so with "Try again". `SheetForm` does this in a sheet and `LoadedForm` on a page. Once a form has started, loading again never changes it. A sheet for something new opens at once, unless it starts from something saved, such as what is due on a loan.
-- **Empty:** what will show here, and the button to start.
+- **Empty:** one line in the panel, such as "No offers yet.", with the button in its heading row. A screen that has not moved yet says what will show here, in a dashed box with the button to start.
 - **Failed:** what happened in plain words ("Could not reach the server"), what to do, and "Try again". No figures. While it tries again, "Loading…" is in its place.
 - **Saving:** the button says "Saving…" and is `aria-disabled`, so it keeps the focus. What was typed stays when saving fails.
 - **Motion:** only to show a change of state, such as a sheet sliding in, and none when the system asks for reduced motion.

@@ -1,0 +1,63 @@
+.menu {
+  position: relative;
+}
+
+.menu > .button[aria-expanded='true'] {
+  background: var(--raised);
+}
+
+/* Right after its button in the page, and over what is below it. */
+.menu__list {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  width: max-content;
+  min-width: max(100%, min(12rem, 100vw - 2rem));
+  max-width: calc(100vw - 2rem);
+  margin: 0;
+  padding: 0.25rem 0;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  background: var(--surface);
+  list-style: none;
+}
+
+.menu__entry {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  text-align: start;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* The list is only as wide as its entries, so the ring goes inside. */
+.menu__entry:focus-visible {
+  outline-offset: -2px;
+}
+
+.menu__entry--danger {
+  color: var(--loss);
+}
+
+.menu__list > li:not(:first-child):has(> .menu__entry--danger) {
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--hairline);
+}
+
+@media (hover: hover) {
+  .menu__entry:hover {
+    background: var(--raised);
+  }
+}

@@ -1,0 +1,46 @@
+/* The stage's name says it. The square before it only repeats it. */
+.stage-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--text);
+  font-size: var(--font-size-detail);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stage-mark::before {
+  content: '';
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 2px;
+}
+
+.stage-mark--bidding::before {
+  background: var(--stage-mark-bidding);
+}
+
+.stage-mark--bought::before {
+  background: var(--stage-mark-bought);
+}
+
+.stage-mark--shipping::before {
+  background: var(--stage-mark-shipping);
+}
+
+.stage-mark--repair::before {
+  background: var(--stage-mark-repair);
+}
+
+.stage-mark--listed::before {
+  background: var(--stage-mark-listed);
+}
+
+.stage-mark--sold::before {
+  background: var(--stage-mark-sold);
+}
+
+.stage-mark--lost::before {
+  background: var(--stage-mark-lost);
+}

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import type { Loaded } from '../api/data.ts'
 import { ApiError } from '../api/client.ts'
 import { AlertRow } from '../components/AlertRow.tsx'
@@ -44,6 +44,8 @@ import { formatDate } from '../format/date.ts'
 import { formatMoney } from '../format/money.ts'
 import { formatPercent } from '../format/percent.ts'
 import { TABS } from '../screens.ts'
+import { CockpitExamples } from './CockpitExamples.tsx'
+import { Example } from './Example.tsx'
 import { COLOR_TOKENS, TYPE_SIZES } from './tokens.ts'
 
 const stages = Object.keys(STAGES) as Stage[]
@@ -299,6 +301,8 @@ export default function ComponentsPage() {
           {(text) => <p style={{ margin: 0 }}>{text}</p>}
         </LoadedState>
       </Example>
+
+      <CockpitExamples />
     </>
   )
 }
@@ -321,15 +325,6 @@ const iconGrid = {
 } as const
 
 const iconCell = { display: 'flex', alignItems: 'center', gap: '0.5rem' } as const
-
-function Example({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="section">
-      <h2>{title}</h2>
-      {children}
-    </section>
-  )
-}
 
 function Overlays() {
   const [open, setOpen] = useState<'sheet' | 'waiting' | 'confirm' | null>(null)

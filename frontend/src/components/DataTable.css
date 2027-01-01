@@ -1,0 +1,75 @@
+/* Only the table scrolls sideways, never the page. */
+.table {
+  position: relative;
+  overflow-x: auto;
+  /* The corners of the panel it is the last part of. */
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+/* The panel would cut off a ring around it. */
+.table:focus-visible {
+  outline-offset: -2px;
+}
+
+.table table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--font-size-label);
+  line-height: 1.35;
+}
+
+/* The height is the least a row takes. With a note under a cell it is about 55px. */
+.table :is(th, td) {
+  height: 2.75rem;
+  padding: 0.375rem 0.625rem;
+  border-top: 1px solid var(--hairline);
+  font-weight: 400;
+  text-align: start;
+  vertical-align: middle;
+}
+
+.table :is(th, td):first-child {
+  padding-inline-start: 1rem;
+}
+
+.table :is(th, td):last-child {
+  padding-inline-end: 1rem;
+}
+
+/* The name of a row stays on one line up to this width, also when the table has to scroll. */
+.table__name {
+  width: max-content;
+  max-width: 12rem;
+  overflow-wrap: anywhere;
+}
+
+.table thead th {
+  height: auto;
+  border-top: none;
+  color: var(--muted);
+  /* 13px, as the heading row in system.md. */
+  font-size: 0.8125rem;
+  font-weight: 600;
+  vertical-align: bottom;
+}
+
+.table :is(th, td).table__amount {
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* Words wrap, but not one under the other. */
+.table td:not(.table__amount) {
+  min-width: 7rem;
+}
+
+.table__note {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.table tfoot :is(th, td) {
+  background: var(--raised);
+  font-weight: 700;
+}

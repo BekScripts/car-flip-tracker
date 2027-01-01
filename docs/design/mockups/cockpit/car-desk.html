@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>car-desk</title>
+<link rel="stylesheet" href="cockpit.css">
+<div class="cft" style="min-height: 1060px; display: flex">
+<nav class="rail" aria-label="Main" style="width: 196px; flex: none; background: var(--rail); padding: 16px 0; display: flex; flex-direction: column; gap: 2px">
+<div style="color: #fff; font-weight: 700; font-size: 16px; padding: 4px 19px 16px">Car Flip Tracker</div>
+<a href="#">Home</a><a href="#" aria-current="page">Cars</a><a href="#">Loans</a><a href="#">Business</a><a href="#">Bid calculator</a><a href="#">More</a>
+</nav>
+<main style="flex: 1; min-width: 0">
+<header style="background: var(--surface); border-bottom: 1px solid var(--line); padding: 16px 24px 0; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; gap: 16px; align-items: flex-start">
+<span class="pic" style="width: 128px; height: 96px"></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px">
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap"><h1>2018 Toyota Camry SE</h1><span class="stagechip">Repair</span><span><b>30 days</b> <span class="m">in this stage</span></span></div>
+<div class="m">96,240 miles, blue, clean title</div>
+<div class="m">VIN <span class="mono" style="color: var(--text)">4T1B11HK5JU000017</span> &nbsp; Lot B-204, Example Auto Auction</div>
+</div>
+<div style="display: flex; gap: 8px"><button class="p">List it</button><button>Add</button><button>More</button></div>
+</div>
+<ol aria-label="Stages" style="margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px">
+<li class="step d"><b>Bought</b>Nov 24, 3 days</li><li class="step d"><b>Shipping</b>Nov 27, 5 days</li><li class="step now"><b>Repair</b>Since Dec 2, 30 days</li><li class="step"><b>Listed</b>Next</li><li class="step"><b>Sold</b><br></li>
+</ol>
+<div style="display: grid; grid-template-columns: 1.15fr 1fr 1.15fr 1.15fr .8fr; border-top: 1px solid var(--line)">
+<div class="fig"><span class="m s">Cost so far, also the break-even</span><b>$10,907.08</b><span class="m s">Paid $8,500.00 for it</span></div>
+<div class="fig"><span class="m s">Expected sale</span><b>$13,990.00</b><span class="m s">From the bid plan</span></div>
+<div class="fig"><span class="m s">Expected profit</span><b class="g">+$2,770.67</b><span class="m s">Planned +$2,945.00</span></div>
+<div class="fig"><span class="m s">Your cash in it</span><b>$4,832.75</b><span class="m s">Loan payoff $6,074.33</span></div>
+<div class="fig"><span class="m s">Held</span><b>38 days</b><span class="m s">Since Nov 24</span></div>
+</div>
+<nav class="tabs" aria-label="Parts of this car" style="border-top: 1px solid var(--line); margin: 0 -14px"><a href="#" aria-current="page">Overview</a><a href="#">Costs <span class="m">7</span></a><a href="#">Sale</a><a href="#">Files <span class="m">5</span></a><a href="#">Notes <span class="m">3</span></a></nav>
+</header>
+<div style="display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; padding: 16px 24px 24px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<section class="panel"><div class="ph"><h2>To do <span class="m">3</span></h2><button class="q">Add paperwork item</button></div>
+<table><tbody>
+<tr><th scope="row" style="width: 62%; background: var(--warnbg); border-top: 0"><b class="w">Overdue loan payment</b><br><span class="s">Sample Credit Union</span></th><td class="n" style="width: 18%; background: var(--warnbg); border-top: 0"><b>$533.00</b></td><td class="n" style="width: 20%; background: var(--warnbg); border-top: 0"><button>Open loan</button></td></tr>
+<tr><th scope="row"><b>Title received</b><br><span class="m s">Bought 38 days ago</span></th><td class="n"><br></td><td class="n"><button>Done</button></td></tr>
+<tr><th scope="row"><b>Lien released by the lender</b><br><span class="m s">Not ticked off</span></th><td class="n"><br></td><td class="n"><button>Done</button></td></tr>
+</tbody></table></section>
+<section class="panel"><div class="ph"><h2>Costs against the plan</h2><button class="q">Add expense</button></div>
+<table><thead><tr><th scope="col" style="width: 34%">Cost</th><th scope="col" class="n" style="width: 21%">Plan</th><th scope="col" class="n" style="width: 21%">So far</th><th scope="col" class="n" style="width: 24%">Difference</th></tr></thead><tbody>
+<tr><th scope="row">Purchase price</th><td class="n">$8,500.00</td><td class="n">$8,500.00</td><td class="n m">As planned</td></tr>
+<tr><th scope="row">Auction fees</th><td class="n">$945.00</td><td class="n">$945.00</td><td class="n m">As planned</td></tr>
+<tr><th scope="row">Shipping</th><td class="n">$250.00</td><td class="n">$275.00</td><td class="n w"><b>$25.00 over</b></td></tr>
+<tr><th scope="row">Repairs</th><td class="n">$1,200.00</td><td class="n">$1,037.75</td><td class="n">$162.25 left</td></tr>
+<tr><th scope="row">Selling</th><td class="n">$150.00</td><td class="n">$0.00</td><td class="n">$150.00 left</td></tr>
+<tr><th scope="row">Loan cost</th><td class="n m">Not planned</td><td class="n">$149.33</td><td class="n"><br></td></tr>
+</tbody><tfoot><tr><th scope="row">Total cost so far</th><td class="n"><br></td><td class="n">$10,907.08</td><td class="n"><br></td></tr></tfoot></table></section>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px">
+<section class="panel"><div class="ph"><h2>Notes</h2><button class="q">All 3 notes</button></div>
+<div style="padding: 12px 16px; display: flex; gap: 8px; align-items: flex-end"><label class="s" style="flex: 1; font-weight: 600">New note<textarea rows="1" style="margin-top: 4px; height: 44px"></textarea></label><button>Add</button></div>
+<div style="border-top: 1px solid var(--line); padding: 12px 16px"><div class="m s">Dec 30, 2026, 4:12 PM</div>Body shop says the paint needs one more day. Pick up after 2.</div>
+<div style="border-top: 1px solid var(--line); padding: 12px 16px"><div class="m s">Dec 17, 2026, 9:40 AM</div>Headlight bracket was cracked too. Glued it, holds fine.</div></section>
+<section class="panel"><div class="ph"><h2>Loan</h2><button class="q">Open loan</button></div>
+<table><tbody><tr><th scope="row" class="m" style="width: 50%; border-top: 0">Payoff today</th><td class="n" style="width: 50%; border-top: 0"><b>$6,074.33</b></td></tr><tr><th scope="row" class="m">Interest a day</th><td class="n">$1.96</td></tr></tbody></table></section>
+<section class="panel"><div class="ph"><h2>Details</h2><button class="q">Edit</button></div>
+<table><tbody><tr><th scope="row" class="m" style="width: 36%; border-top: 0">Location</th><td class="n" style="width: 64%; border-top: 0">Savannah, GA</td></tr><tr><th scope="row" class="m">Bought on</th><td class="n">Nov 24, 2026</td></tr><tr><th scope="row" class="m">Damage</th><td style="text-align: right">Front bumper and left headlight</td></tr></tbody></table></section>
+</div>
+</div>
+</main>
+</div>
+</html>
