@@ -12,6 +12,21 @@ export function formatDate(date: string): string {
   return formatter.format(parseDate(date))
 }
 
+const withoutYear = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+})
+
+/**
+ * For where there is little room: "2027-01-04" is "Jan 4". More than 180 days before or after
+ * today it could be read as another year, so there it is "Jan 4, 2027".
+ */
+export function formatShortDate(date: string, today: string): string {
+  const shown = Math.abs(daysBetween(today, date)) > 180 ? formatter : withoutYear
+  return shown.format(parseDate(date))
+}
+
 const withWeekday = new Intl.DateTimeFormat('en-US', {
   weekday: 'long',
   month: 'short',
