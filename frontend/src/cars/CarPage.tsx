@@ -12,6 +12,7 @@ import { CarBid } from './sections/CarBid.tsx'
 import { CarCosts } from './sections/CarCosts.tsx'
 import { CarDetails } from './sections/CarDetails.tsx'
 import { CarLoans } from './sections/CarLoans.tsx'
+import { CarNotes } from './sections/CarNotes.tsx'
 import { CarOffers, SoldOffers } from './sections/CarOffers.tsx'
 import { CarPaperwork } from './sections/CarPaperwork.tsx'
 import { CarPhotos } from './sections/CarPhotos.tsx'
@@ -40,6 +41,7 @@ export interface SectionProps {
  */
 const LEFT: readonly ComponentType<SectionProps>[] = [
   NextStep,
+  CarNotes,
   CarOffers,
   CarBid,
   CarResults,
@@ -48,6 +50,12 @@ const LEFT: readonly ComponentType<SectionProps>[] = [
   // A sold car shows its result first.
   SoldOffers,
 ]
+/** So the notes stand second there too. */
+const LEFT_SOLD = LEFT.filter((part) => part !== CarNotes).toSpliced(
+  LEFT.indexOf(CarResults),
+  0,
+  CarNotes,
+)
 const RIGHT: readonly ComponentType<SectionProps>[] = [
   CarLoans,
   CarPaperwork,
@@ -106,8 +114,9 @@ function CarSections({ car, loaded }: Omit<SectionProps, 'loans'>) {
         <OutOfSight value={waiting}>
           <div className="car__columns" hidden={waiting}>
             <div className="car__column">
-              {LEFT.map((Section, i) => (
-                <Section key={i} {...props} />
+              {(car.stage === 'sold' ? LEFT_SOLD : LEFT).map((Section) => (
+                // The same key in both orders, so what is typed stays when the stage changes.
+                <Section key={LEFT.indexOf(Section)} {...props} />
               ))}
             </div>
             <div className="car__column">

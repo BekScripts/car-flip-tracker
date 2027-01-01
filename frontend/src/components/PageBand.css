@@ -1,0 +1,130 @@
+.page-band {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface);
+}
+
+.page-band__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin-top: -0.5rem;
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+.page-band__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.page-band__picture {
+  flex: none;
+  width: 5.5rem;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--raised);
+}
+
+.page-band__picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Beside the picture, as long as the longest usual word of a name has room there. */
+.page-band__who {
+  flex: 1 1 9rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.page-band__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.page-band__title {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--font-size-title);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.page-band__facts {
+  color: var(--muted);
+  font-size: var(--font-size-detail);
+  overflow-wrap: anywhere;
+}
+
+.page-band__facts p {
+  margin: 0;
+}
+
+/* On a phone a row of its own, filled by its buttons. */
+.page-band__actions {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.page-band__actions > * {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+.page-band__below {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+/* The links are the lower edge of the band. */
+.page-band:has(.page-band__below > .section-links:last-child) {
+  padding-bottom: 0;
+}
+
+.page-band__below > .section-links {
+  border-top: 1px solid var(--hairline);
+}
+
+@media (min-width: 48rem) {
+  .page-band {
+    padding: 1rem 1.5rem;
+  }
+
+  .page-band__top {
+    gap: 1rem;
+  }
+
+  .page-band__picture {
+    width: 8rem;
+  }
+
+  .page-band__title {
+    font-size: var(--font-size-title-desk);
+  }
+
+  .page-band__who {
+    flex-basis: 18rem;
+  }
+
+  .page-band__actions,
+  .page-band__actions > * {
+    flex: 0 0 auto;
+  }
+}

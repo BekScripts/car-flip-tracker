@@ -18,7 +18,6 @@ export interface CarDraft {
   location: string
   link: string
   damage_notes: string
-  notes: string
   auction_date: string | null
   max_bid_cents: number | null
   pickup_deadline: string | null
@@ -47,7 +46,6 @@ export const EMPTY_DRAFT: CarDraft = {
   location: '',
   link: '',
   damage_notes: '',
-  notes: '',
   auction_date: null,
   max_bid_cents: null,
   pickup_deadline: null,
@@ -76,7 +74,6 @@ export function draftOf(car: Car): CarDraft {
     location: text(car.location),
     link: text(car.link),
     damage_notes: text(car.damage_notes),
-    notes: text(car.notes),
     listed_where: text(car.listed_where),
   }
 }

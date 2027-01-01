@@ -300,7 +300,7 @@ def test_another_users_car_is_still_not_found(racer: TestClient, owner: User, db
         undo_sale(car),
         undo_win(car),
         move(car, Stage.REPAIR),
-        edit(car, notes="Mine now"),
+        edit(car, damage_notes="Mine now"),
         delete(car),
     ]:
         assert request(racer).status_code == 404

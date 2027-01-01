@@ -1,4 +1,4 @@
-"""WCAG 2.2 contrast of the Ledger colors, against the surfaces they sit on.
+"""WCAG 2.2 contrast of the colors, against the surfaces they sit on.
 
 The colors are read from frontend/src/index.css, so this checks what the app uses. system.md lists
 the same pairs. Run: python3 docs/design/contrast.py. It exits with 1 if any pair is below its
@@ -48,9 +48,25 @@ CHECKS = [
     ("accent", "surface", 3.0, "focus ring and selected marks"), ("accent-text", "raised", 4.5, "accent on raised"),
     ("text", "warning-bg", 4.5, "words on the warning band"), ("warning", "bg", 3.0, "edge of the warning band"),
     ("text", "raised", 4.5, "total row"),
+    # The cockpit look (#156).
+    ("text", "page", 4.5, "body text on the page"), ("muted", "page", 4.5, "secondary text on the page"),
+    ("accent-text", "page", 4.5, "links on the page"), ("accent", "page", 3.0, "focus ring on the page"),
+    ("profit", "page", 4.5, "profit on the page"), ("loss", "page", 4.5, "loss on the page"),
+    ("warning", "page", 4.5, "late or over, on the page"), ("control", "page", 3.0, "borders on the page"),
+    ("accent", "raised", 3.0, "focus ring on an entry under the mouse"),
+    ("loss", "raised", 4.5, "delete entry under the mouse"),
+    ("control", "surface", 3.0, "line of a stage that is over"),
+    ("rail-text", "rail", 4.5, "words in the side menu"),
+    ("on-accent", "rail", 4.5, "name of the app in the side menu"),
+    ("on-accent", "rail-current", 4.5, "current entry of the side menu"),
+    ("rail-mark", "rail", 3.0, "focus ring in the side menu"),
+    ("rail-mark", "rail-current", 3.0, "mark and focus ring of the current entry"),
 ]
 
 STAGES = ("bidding", "bought", "shipping", "repair", "listed", "sold", "lost")
+for _stage in STAGES:
+    CHECKS.append(("on-accent", f"stage-fill-{_stage}", 4.5, "name on the stage chip"))
+    CHECKS += [(f"stage-mark-{_stage}", under, 3.0, "stage mark") for under in ("surface", "page", "raised")]
 
 if __name__ == "__main__":
     failed = False
@@ -64,7 +80,7 @@ if __name__ == "__main__":
             r = ratio(c[fg], c[bg])
             ok = r >= minimum
             failed |= not ok
-            print(f"{'ok ' if ok else 'LOW'} {fg:12} {c[fg]} on {bg:10} {c[bg]}  {r:5.2f} (>= {minimum}) {what}")
+            print(f"{'ok ' if ok else 'LOW'} {fg:19} {c[fg]} on {bg:19} {c[bg]}  {r:5.2f} (>= {minimum}) {what}")
         surface = c["surface"]
         for stage in STAGES:
             color = c.get(f"stage-{stage}")

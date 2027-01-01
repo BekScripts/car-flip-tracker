@@ -243,7 +243,7 @@ def test_list_shows_the_newest_activity_first(client: TestClient, owner: User, d
     third = make_car(db, owner)
     assert listed_ids(client) == [third.id, second.id, first.id]
 
-    client.patch(f"/api/cars/{first.id}", json={"notes": "Called the seller"})
+    client.patch(f"/api/cars/{first.id}", json={"damage_notes": "Dent in the door"})
     assert listed_ids(client) == [first.id, third.id, second.id]
 
     fourth = make_car(db, owner, Stage.REPAIR)
@@ -693,7 +693,7 @@ def test_undo_a_win(client: TestClient, owner: User, db: Session, stage: Stage) 
         pickup_deadline=PURCHASE_DATE,
         listed_date=PURCHASE_DATE if stage == Stage.LISTED else None,
         listed_where="Facebook",
-        notes="Clean interior",
+        damage_notes="Scratched hood",
     )
 
     response = undo_win(client, car)
@@ -713,8 +713,8 @@ def test_undo_a_win(client: TestClient, owner: User, db: Session, stage: Stage) 
         undone["max_bid_cents"],
         undone["asking_price_cents"],
         undone["listed_where"],
-        undone["notes"],
-    ) == (900_000, 1_300_000, "Facebook", "Clean interior")
+        undone["damage_notes"],
+    ) == (900_000, 1_300_000, "Facebook", "Scratched hood")
     # Every stage change is kept.
     assert history(undone) == [
         (stage, PURCHASE_DATE.isoformat()),
@@ -877,6 +877,7 @@ def test_delete_says_what_goes_with_the_car_and_deletes_it(
         "stage_changes": 2,
         "paperwork_items": 0,
         "offers": 0,
+        "notes": 0,
         "files": 0,
         "refusal": None,
     }
@@ -935,13 +936,13 @@ def test_another_users_cars_are_out_of_reach(client: TestClient, owner: User, db
     assert client.get("/api/cars", params={"q": "toyota"}).json() == []
     assert client.get(url).status_code == 404
     assert client.get(f"{url}/deletion").status_code == 404
-    assert client.patch(url, json={"notes": "mine now"}).status_code == 404
+    assert client.patch(url, json={"damage_notes": "mine now"}).status_code == 404
     assert client.post(f"{url}/stage", json={"stage": "lost"}).status_code == 404
     assert client.delete(url).status_code == 404
     assert undo_win(client, bought).status_code == 404
 
     db.refresh(theirs)
-    assert (theirs.stage, theirs.notes) == (Stage.BIDDING, None)
+    assert (theirs.stage, theirs.damage_notes) == (Stage.BIDDING, None)
     assert len(theirs.stage_changes) == 1
     db.refresh(bought)
     assert (bought.stage, bought.purchase_date) == (Stage.BOUGHT, PURCHASE_DATE)

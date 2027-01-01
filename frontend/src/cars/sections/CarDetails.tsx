@@ -32,7 +32,6 @@ export function CarDetails({ car }: { car: CarDetail }) {
     ['Sold on', date(car.sale_date)],
     ['Buyer', car.buyer_name],
     ['Damage', car.damage_notes && <span className="note">{car.damage_notes}</span>],
-    ['Notes', car.notes && <span className="note">{car.notes}</span>],
   ]
   const shown = facts.filter(([, value]) => value !== null && value !== undefined && value !== '')
   if (shown.length === 0) return null

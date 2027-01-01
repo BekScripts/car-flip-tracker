@@ -74,9 +74,9 @@ def test_locking_holds_the_row_until_the_transaction_ends(db: Session) -> None:
 
 def test_locking_reads_what_was_saved_since_the_row_was_loaded(db: Session) -> None:
     owner = make_user(db)
-    car = make_car(db, owner, notes="Old")
+    car = make_car(db, owner, damage_notes="Old")
     with get_sessionmaker()() as other:
-        other.execute(update(Car).where(Car.id == car.id).values(notes="New"))
+        other.execute(update(Car).where(Car.id == car.id).values(damage_notes="New"))
         other.commit()
 
-    assert lock_owned_or_404(db, Car, car.id, owner.id).notes == "New"
+    assert lock_owned_or_404(db, Car, car.id, owner.id).damage_notes == "New"

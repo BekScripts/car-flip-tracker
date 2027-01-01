@@ -19,12 +19,17 @@ type Reply = () => Response | Promise<Response>
 /** Every car page asks for its photos. Unless a test says otherwise there are none, and no part. */
 const NO_PHOTOS = /^GET \/api\/cars\/\d+\/photos$/
 const noPhotos: Reply = () => jsonResponse(200, { photos: [], can_add: false })
+/** And for its notes. */
+const NO_NOTES = /^GET \/api\/cars\/\d+\/notes$/
+const noNotes: Reply = () => jsonResponse(200, { time_zone: 'America/New_York', notes: [] })
 
 /** Replace fetch with canned replies, keyed by "METHOD /path". Change them between steps. */
 export function stubApi(replies: Record<string, Reply>) {
   const fetchMock = vi.fn((path: string, init: RequestInit = {}) => {
     const key = `${init.method ?? 'GET'} ${path}`
-    const reply = replies[key] ?? (NO_PHOTOS.test(key) ? noPhotos : undefined)
+    const reply =
+      replies[key] ??
+      (NO_PHOTOS.test(key) ? noPhotos : NO_NOTES.test(key) ? noNotes : undefined)
     if (!reply) return Promise.reject(new Error(`No reply set up for ${key}`))
     return Promise.resolve().then(reply)
   })
@@ -60,7 +65,6 @@ export function makeCar(fields: Partial<CarDetail> = {}): CarDetail {
     location: null,
     link: null,
     damage_notes: null,
-    notes: null,
     stage: 'bidding',
     stage_date: '2026-03-02',
     auction_date: null,

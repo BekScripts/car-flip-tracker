@@ -66,7 +66,6 @@ function makeCar(fields: Partial<CarDetail> = {}): CarDetail {
     location: null,
     link: null,
     damage_notes: null,
-    notes: null,
     stage: 'bidding',
     stage_date: '2026-12-29',
     auction_date: null,

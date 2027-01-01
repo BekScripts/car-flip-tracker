@@ -237,6 +237,34 @@ page it comes from.
 - Offers are in "All data", and in none of the files for a year.
 - Buyers' names and phone numbers never appear in a log or an error message.
 
+## Notes
+
+- A note is a text about a car in any stage, with the time it was added. A car has any number of
+  them, shown with the newest first and the time in the time zone of the app.
+- The text is 1 to 4,000 characters, kept as typed with its line breaks and without spaces around it.
+  It is plain text, never HTML.
+- Sending a note again with the same key never adds it twice.
+- Changing the text keeps the time it was added, and the note then says that it was edited.
+- Changing or deleting a note says which version it is about. It is refused when the note was changed
+  meanwhile, so nobody replaces or deletes a text they have not seen.
+- Deleting a note cannot be undone. Deleting a car deletes its notes.
+- A note never counts in cost, profit, cash, a car count or a report, and never changes the stage.
+- Notes are in "All data", and in none of the files for a year.
+- The text of a note never appears in a log or an error message.
+- **From before:** each car had one text, "Notes", without a time. The update made it a note like any
+  other, dated when the car was added, exactly as it was and also when it is longer than 4,000
+  characters. Changing such a long one means making it shorter. What was wrong with the car stays in
+  "Damage".
+- **Going back:** the version before this update does not run on the updated database.
+  - While nobody has added a new note, the database can be downgraded first. It gives each car its text
+    back: a changed one as it is now, and a deleted one not at all.
+  - After that the downgrade is refused and changes nothing, because one text has no room for the
+    others and their times. What is left is a fix in a newer version, or restoring the backup from
+    before the update. That backup loses every note written or changed since, and brings back what was
+    deleted since.
+- Backups keep what was in them, so the text of a deleted note stays in older backups until they
+  expire.
+
 ## Exports
 
 - The files for a year use the same figures as the screens, so their totals match:

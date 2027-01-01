@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatDayDate } from './date.ts'
+import { formatDate, formatDayDate, formatMoment } from './date.ts'
 import { formatDollars, formatMoney, formatProfit, parseMoney } from './money.ts'
 import { formatPercent, parsePercent } from './percent.ts'
 
@@ -149,6 +149,16 @@ describe('formatDate', () => {
 
   it.each(['', '12/31/2026', '2026-12-31T23:00:00Z', '2026-13-01'])('refuses %j', (text) => {
     expect(() => formatDate(text)).toThrow(RangeError)
+  })
+})
+
+describe('formatMoment', () => {
+  it('shows the day and time in the time zone given, in summer and winter', () => {
+    // Some versions have another space before AM and PM.
+    const shown = (time: string, zone: string) => formatMoment(time, zone).replace(/\s/g, ' ')
+    expect(shown('2027-01-01T02:05:00.123456Z', 'America/New_York')).toBe('Dec 31, 2026, 9:05 PM')
+    expect(shown('2026-07-01T02:05:00Z', 'America/New_York')).toBe('Jun 30, 2026, 10:05 PM')
+    expect(shown('2026-07-01T12:00:00Z', 'Asia/Tokyo')).toBe('Jul 1, 2026, 9:00 PM')
   })
 })
 

@@ -1,8 +1,12 @@
-"""Field types shared by the API's request bodies."""
+"""Field types shared by the API's request bodies, and how their errors are answered."""
 
 import datetime as dt
-from typing import Annotated
+from collections.abc import Callable, Coroutine
+from typing import Annotated, Any
 
+from fastapi import Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
 from pydantic import AfterValidator, Field
 
 from app import dates
@@ -33,3 +37,21 @@ OptionalText = Annotated[str | None, AfterValidator(clean_text)]
 Cents = Annotated[int, Field(ge=0, le=MAX_INTEGER)]
 # For requests only, so a record that already has a date outside it still reads and exports.
 RecordDate = Annotated[dt.date, AfterValidator(check_date)]
+
+
+class WithoutInput(APIRoute):
+    """Validation errors without the values sent, so that a buyer's name, a phone number or a note
+    is never repeated in an error message."""
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        handler = super().get_route_handler()
+
+        async def without_input(request: Request) -> Response:
+            try:
+                return await handler(request)
+            except RequestValidationError as exc:
+                raise RequestValidationError(
+                    [{k: v for k, v in error.items() if k != "input"} for error in exc.errors()]
+                ) from None
+
+        return without_input

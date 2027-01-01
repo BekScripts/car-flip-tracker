@@ -828,7 +828,7 @@ describe('the offers of a sold car', () => {
       '$11,500.00  | Dec 28, 2026 · Sam Rivera',
     ])
     const left = [...document.querySelectorAll('.car__column:first-child > section h2')]
-    expect(left.map((title) => title.textContent)).toEqual(['Result', 'Expenses', 'Offers'])
+    expect(left.map((title) => title.textContent)).toEqual(['Result', 'Notes', 'Expenses', 'Offers'])
     expect(section().textContent).not.toMatch(/Profit|Loss|Break-even|sale today/)
     expect(within(section()).queryByRole('button', { name: /Add|Accept/ })).toBeNull()
     expect(within(section()).queryByRole('textbox')).toBeNull()
