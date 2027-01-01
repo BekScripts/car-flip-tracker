@@ -40,6 +40,33 @@
   --stage-sold: #17703a;
   --stage-lost: #7d8792;
 
+  /*
+   * The cockpit look (#156). Only the new shared parts use these, until each screen moves over.
+   * The ground of a page, and the side menu, which is dark in both themes. The accent is too weak
+   * on the menu, so its focus ring and its current entry take --rail-mark.
+   */
+  --page: #eef0f2;
+  --rail: #131b22;
+  --rail-text: #c3ccd5;
+  --rail-current: #22303b;
+  --rail-mark: #6fcfd9;
+  /* A stage as a fill under --on-accent text, the same in both themes. */
+  --stage-fill-bidding: #6d44a6;
+  --stage-fill-bought: #2f64c2;
+  --stage-fill-shipping: #0f6f86;
+  --stage-fill-repair: #9a5806;
+  --stage-fill-listed: #4f6d0d;
+  --stage-fill-sold: #17703a;
+  --stage-fill-lost: #5f6973;
+  /* A stage as a small mark on a surface, always beside its name. */
+  --stage-mark-bidding: #6d44a6;
+  --stage-mark-bought: #2f64c2;
+  --stage-mark-shipping: #0f6f86;
+  --stage-mark-repair: #9a5806;
+  --stage-mark-listed: #4f6d0d;
+  --stage-mark-sold: #17703a;
+  --stage-mark-lost: #5f6973;
+
   /* Type: 12px is the smallest size anywhere, and a field is never under 16px. */
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-size-hero: 2.125rem;
@@ -101,6 +128,15 @@
     --stage-listed: #a7c95a;
     --stage-sold: #5fd08b;
     --stage-lost: #8b95a0;
+    --page: #0f1114;
+    --rail: #0a0d10;
+    --stage-mark-bidding: #b28be8;
+    --stage-mark-bought: #7fa7f0;
+    --stage-mark-shipping: #5cc3d6;
+    --stage-mark-repair: #e9a24f;
+    --stage-mark-listed: #a7c95a;
+    --stage-mark-sold: #5fd08b;
+    --stage-mark-lost: #8b95a0;
   }
 }
 
