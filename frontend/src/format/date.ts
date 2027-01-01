@@ -25,6 +25,21 @@ export function formatDayDate(date: string): string {
   return withWeekday.format(parseDate(date))
 }
 
+const withoutYear = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+})
+
+/**
+ * "2027-01-04" is "Jan 4", and "Jan 4, 2027" when it is more than 180 days before or after today.
+ * For where there is little room. The whole date is then somewhere near it.
+ */
+export function formatShortDate(date: string, today: string): string {
+  const far = Math.abs(daysBetween(today, date)) > 180
+  return far ? formatDate(date) : withoutYear.format(parseDate(date))
+}
+
 const onThisDevice = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' })
 
 /** The day of a time that the API sends, such as "2026-12-30T01:00:00Z", on this device. */
