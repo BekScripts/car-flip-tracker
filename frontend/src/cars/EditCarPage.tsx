@@ -42,7 +42,6 @@ const ALWAYS: readonly (keyof CarDraft)[] = [
   'max_bid_cents',
   'pickup_deadline',
   'damage_notes',
-  'notes',
 ]
 
 export default function EditCarPage({ params }: { params: Record<string, string | undefined> }) {
@@ -156,9 +155,8 @@ function EditCarForm({ car }: { car: CarDetail }) {
         />
       )}
 
-      <h2>Notes</h2>
+      <h2>Condition</h2>
       <TextAreaField label="Damage" {...text('damage_notes')} />
-      <TextAreaField label="Notes" {...text('notes')} />
       <SubmitButton>Save</SubmitButton>
     </Form>
   )

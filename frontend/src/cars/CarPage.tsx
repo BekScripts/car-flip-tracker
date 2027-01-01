@@ -12,6 +12,7 @@ import { CarBid } from './sections/CarBid.tsx'
 import { CarCosts } from './sections/CarCosts.tsx'
 import { CarDetails } from './sections/CarDetails.tsx'
 import { CarLoans } from './sections/CarLoans.tsx'
+import { CarNotes } from './sections/CarNotes.tsx'
 import { CarOffers, SoldOffers } from './sections/CarOffers.tsx'
 import { CarPaperwork } from './sections/CarPaperwork.tsx'
 import { CarPhotos } from './sections/CarPhotos.tsx'
@@ -40,6 +41,7 @@ export interface SectionProps {
  */
 const LEFT: readonly ComponentType<SectionProps>[] = [
   NextStep,
+  CarNotes,
   CarOffers,
   CarBid,
   CarResults,

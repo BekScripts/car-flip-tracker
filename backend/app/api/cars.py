@@ -4,17 +4,17 @@ import datetime as dt
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.exceptions import RequestValidationError
-from pydantic import AfterValidator, BaseModel, ConfigDict, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, field_validator, model_validator
 from sqlalchemy import ColumnElement, Text, cast, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import cars, dates
-from app.api.fields import Cents, OptionalText, RecordDate
+from app.api.fields import Cents, OptionalText, RecordDate, WithoutInput
 from app.api.files import count_files, of_car, remove_after_commit, stored_names
 from app.api.ownership import first_or_404, get_owned_or_404, lock_owned_or_404
 from app.api.security import CurrentSession
@@ -23,6 +23,7 @@ from app.models import (
     PURCHASED_STAGES,
     VIN_PATTERN,
     Car,
+    CarNote,
     Expense,
     Loan,
     LoanShare,
@@ -33,7 +34,7 @@ from app.models import (
     TitleType,
 )
 
-router = APIRouter(prefix="/cars")
+router = APIRouter(prefix="/cars", route_class=WithoutInput)
 
 FIRST_YEAR = 1900
 
@@ -86,13 +87,23 @@ class CarDetails(BaseModel):
     location: OptionalText = None
     link: OptionalText = None
     damage_notes: OptionalText = None
-    notes: OptionalText = None
     auction_date: RecordDate | None = None
     max_bid_cents: Cents | None = None
     pickup_deadline: RecordDate | None = None
     asking_price_cents: Cents | None = None
     listed_date: RecordDate | None = None
     listed_where: OptionalText = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def notes_have_moved(cls, data: Any) -> Any:
+        """An app that is still open from before sends the notes with every edit."""
+        if isinstance(data, dict) and "notes" in data:
+            raise ValueError(
+                "Notes now have their own place on the page of the car. Copy what you typed in"
+                " Notes, then reload the app"
+            )
+        return data
 
 
 class CarCreate(CarDetails):
@@ -172,7 +183,6 @@ class CarResponse(BaseModel):
     location: str | None
     link: str | None
     damage_notes: str | None
-    notes: str | None
     stage: Stage
     # When the car moved to its current stage.
     stage_date: dt.date
@@ -206,6 +216,7 @@ class DeletionResponse(BaseModel):
     paperwork_items: int
     # Its offers, in any stage.
     offers: int
+    notes: int
     # Its photos, and the files of its expenses.
     files: int
     # Why the car cannot be deleted, as deleting it would say. Empty when it can be.
@@ -420,6 +431,7 @@ def preview_deletion(car_id: int, session: CurrentSession, db: Db) -> DeletionRe
             select(func.count()).where(PaperworkItem.car_id == car.id)
         ).scalar_one(),
         offers=db.execute(select(func.count()).where(Offer.car_id == car.id)).scalar_one(),
+        notes=db.execute(select(func.count()).where(CarNote.car_id == car.id)).scalar_one(),
         files=count_files(db, of_car(car.id)),
         refusal=deletion_refusal(db, car),
     )
@@ -427,8 +439,8 @@ def preview_deletion(car_id: int, session: CurrentSession, db: Db) -> DeletionRe
 
 @router.delete("/{car_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_car(car_id: int, session: CurrentSession, db: Db) -> None:
-    """Delete the car with its expenses, stage history, paperwork, offers and files. Not while it is
-    in a loan."""
+    """Delete the car with its expenses, stage history, paperwork, offers, notes and files. Not
+    while it is in a loan."""
     car = lock_owned_or_404(db, Car, car_id, session.user_id)
     refusal = deletion_refusal(db, car)
     if refusal:

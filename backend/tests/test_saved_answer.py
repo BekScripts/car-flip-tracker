@@ -36,7 +36,7 @@ TRIES = 25
 
 # A change, and the stage the car is in before it.
 CHANGES: dict[str, tuple[str, Callable[[Car], Request]]] = {
-    "edit": (Stage.REPAIR, lambda car: edit(car, notes="New tires")),
+    "edit": (Stage.REPAIR, lambda car: edit(car, damage_notes="New tires")),
     "move": (Stage.SHIPPING, lambda car: move(car, Stage.REPAIR)),
     "undo win": (Stage.REPAIR, undo_win),
     "sale": (Stage.LISTED, lambda car: sale(car)),
@@ -60,7 +60,7 @@ PAIRS: dict[str, tuple[str, Callable[[Car], Request], Callable[[Car], Request]]]
     ),
     "edit and listing": (
         Stage.REPAIR,
-        lambda car: edit(car, notes="New tires"),
+        lambda car: edit(car, damage_notes="New tires"),
         lambda car: move(car, Stage.LISTED),
     ),
     "edit and undoing the win": (
@@ -153,11 +153,13 @@ def test_edit_answers_what_a_read_gives(client: TestClient, owner: User, db: Ses
     car = a_car(db, owner, Stage.REPAIR)
     before = client.get(f"/api/cars/{car.id}").json()
 
-    answer = client.patch(f"/api/cars/{car.id}", json={"notes": "New tires", "mileage": 81_000})
+    answer = client.patch(
+        f"/api/cars/{car.id}", json={"damage_notes": "New tires", "mileage": 81_000}
+    )
 
     assert answer.status_code == 200
     assert answer.json() == client.get(f"/api/cars/{car.id}").json()
-    assert answer.json()["notes"] == "New tires"
+    assert answer.json()["damage_notes"] == "New tires"
     assert answer.json()["updated_at"] > before["updated_at"]
 
 

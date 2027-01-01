@@ -32,6 +32,15 @@ export function formatDayOf(time: string): string {
   return onThisDevice.format(new Date(time))
 }
 
+/** A time that the API sends, in a time zone such as "America/New_York": "Dec 29, 2026, 8:00 PM". */
+export function formatMoment(time: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone,
+  }).format(new Date(time))
+}
+
 /** Today on this device, as "2026-12-29". */
 export function today(): string {
   const now = new Date()

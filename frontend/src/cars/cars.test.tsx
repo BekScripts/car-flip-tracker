@@ -1468,7 +1468,6 @@ describe('editing a car', () => {
       max_bid_cents: 600000,
       pickup_deadline: null,
       damage_notes: '',
-      notes: '',
       purchase_price_cents: 720000,
       purchase_date: '2026-12-01',
       asking_price_cents: null,
@@ -1909,7 +1908,6 @@ describe('the amounts of the car page', () => {
       sale_date: '2026-12-01',
       buyer_name: 'Sam Rivera',
       damage_notes: 'Front bumper',
-      notes: 'Runs well',
     })
     openCar(car, [], makeResults({ profit_cents: 150000, return_basis_points: 1500 }))
 
@@ -1920,7 +1918,7 @@ describe('the amounts of the car page', () => {
         'AuctionCopartLot4455Auction dateOct 28, 2026Max bid$6,000.00' +
         'Pickup deadlineNov 4, 2026Linkhttps://example.com/1' +
         'Bought onNov 1, 2026Asking$12,000.00Listed onNov 20, 2026Listed atFacebook' +
-        'Sold onDec 1, 2026BuyerSam RiveraDamageFront bumperNotesRuns well',
+        'Sold onDec 1, 2026BuyerSam RiveraDamageFront bumper',
     )
   })
 })
@@ -2022,7 +2020,7 @@ describe('the loans of a car', () => {
     expect(band.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('asks for the results, the plan, the expenses, the offers and the photos at the same time as the loans', async () => {
+  it('asks for the results, the plan, the expenses, the offers, the photos and the notes at the same time as the loans', async () => {
     const { replies, fetchMock } = openCar(repairCar, [makeLoan()])
     let answer: (response: Response) => void = () => undefined
     replies['GET /api/loans'] = () =>
@@ -2039,6 +2037,7 @@ describe('the loans of a car', () => {
     expect(asked('/api/cars/1/expenses')).toBe(true)
     expect(asked('/api/cars/1/offers')).toBe(true)
     expect(asked('/api/cars/1/photos')).toBe(true)
+    expect(asked('/api/cars/1/notes')).toBe(true)
     // Nothing of them shows yet, so the main button never moves under a finger.
     expect(screen.queryByRole('button', { name: 'List it' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Expenses' })).toBeNull()

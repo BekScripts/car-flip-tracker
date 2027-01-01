@@ -4,9 +4,11 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
 from app.main import app
 from app.models import User
+from tests.factories import make_car
 
 # An id that could be there, the first one a Postgres integer cannot hold, and one of 25 digits.
 NUMBERS = [999_999, 2**31, 10**24, -(10**24)]
@@ -16,6 +18,7 @@ PATH_VALUES = {"item": "title_received", "key": "00000000-0000-4000-8000-0000000
 QUERIES = {
     "/api/cars/{car_id}/bid-estimates/at": {"bid_cents": 100_000},
     "/api/cars/{car_id}/sale-at": {"price_cents": 100_000},
+    "/api/cars/{car_id}/notes/{note_id}": {"updated_at": "2026-05-01T12:00:00Z"},
 }
 BODIES: dict[tuple[str, str], dict[str, Any]] = {
     ("put", "/api/cars/{car_id}/bid-estimates"): {
@@ -36,6 +39,11 @@ BODIES: dict[tuple[str, str], dict[str, Any]] = {
     ("post", "/api/cars/{car_id}/paperwork"): {"name": "Spare key"},
     ("put", "/api/paperwork/{item_id}"): {"name": "Spare key"},
     ("post", "/api/cars/{car_id}/sale"): {"sale_price_cents": 100_000},
+    ("post", "/api/cars/{car_id}/notes"): {"key": PATH_VALUES["key"], "body": "Spare key"},
+    ("put", "/api/cars/{car_id}/notes/{note_id}"): {
+        "body": "Spare key",
+        "updated_at": "2026-05-01T12:00:00Z",
+    },
 }
 
 
@@ -84,7 +92,7 @@ def test_an_id_that_is_not_there(
 
 @pytest.mark.parametrize("number", NUMBERS)
 def test_an_amount_change_that_is_not_there(client: TestClient, owner: User, number: int) -> None:
-    """The only address with two ids. The second is only read when the first one is there."""
+    """An address with two ids. The second is only read when the first one is there."""
     created = client.post(
         "/api/overhead",
         json={
@@ -100,3 +108,18 @@ def test_an_amount_change_that_is_not_there(client: TestClient, owner: User, num
     response = client.delete(f"/api/overhead/{created.json()['id']}/amounts/{number}")
 
     assert (response.status_code, response.json()) == (404, {"detail": "Not found"})
+
+
+@pytest.mark.parametrize("number", NUMBERS)
+def test_a_note_that_is_not_there(
+    client: TestClient, owner: User, db: Session, number: int
+) -> None:
+    """Another address with two ids."""
+    url = f"/api/cars/{make_car(db, owner).id}/notes/{number}"
+    time = "2026-05-01T12:00:00Z"
+
+    for response in [
+        client.put(url, json={"body": "Spare key", "updated_at": time}),
+        client.delete(url, params={"updated_at": time}),
+    ]:
+        assert (response.status_code, response.json()) == (404, {"detail": "Not found"})

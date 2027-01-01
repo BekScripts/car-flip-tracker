@@ -5,45 +5,25 @@ An offer is only a note: it never counts in a figure, and accepting one is recor
 """
 
 import datetime as dt
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable
 from fractions import Fraction
-from typing import Annotated, Any
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.exceptions import RequestValidationError
-from fastapi.routing import APIRoute
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import cars, dates
 from app.api.cars import Db
-from app.api.fields import MAX_INTEGER, Cents, OptionalText, RecordDate
+from app.api.fields import MAX_INTEGER, Cents, OptionalText, RecordDate, WithoutInput
 from app.api.ownership import get_owned_or_404, lock_child_or_404, lock_owned_or_404
 from app.api.security import CurrentSession
 from app.models import PURCHASED_STAGES, Car, Offer, Stage
 from app.models.offers import MAX_BUYER_NAME_LENGTH, MAX_NOTE_LENGTH, MAX_PHONE_LENGTH
 from app.money import round_cents
 from app.results import SaleFigures, SaleOn, sale_on
-
-
-class WithoutInput(APIRoute):
-    """Validation errors without the values sent, so that a buyer's name or phone number is never
-    repeated in an error message."""
-
-    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
-        handler = super().get_route_handler()
-
-        async def without_input(request: Request) -> Response:
-            try:
-                return await handler(request)
-            except RequestValidationError as exc:
-                raise RequestValidationError(
-                    [{k: v for k, v in error.items() if k != "input"} for error in exc.errors()]
-                ) from None
-
-        return without_input
-
 
 router = APIRouter(route_class=WithoutInput)
 

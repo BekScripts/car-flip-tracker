@@ -91,6 +91,7 @@ function whatGoes({
   expenses,
   paperwork_items: paperwork,
   offers,
+  notes,
   files,
   stage_changes: changes,
 }: Deletion) {
@@ -99,6 +100,7 @@ function whatGoes({
     expenses > 0 && count(expenses, 'expense', 'expenses'),
     paperwork > 0 && count(paperwork, 'paperwork item', 'paperwork items'),
     offers > 0 && count(offers, 'offer', 'offers'),
+    notes > 0 && count(notes, 'note', 'notes'),
     files > 0 && count(files, 'photo or PDF', 'photos or PDFs'),
   ].filter(Boolean)
   const history = `its stage history (${count(changes, 'change', 'changes')})`

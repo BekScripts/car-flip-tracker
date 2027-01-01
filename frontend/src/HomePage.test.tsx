@@ -32,7 +32,6 @@ function car(fields: Partial<Car>): Car {
     location: null,
     link: null,
     damage_notes: null,
-    notes: null,
     stage: 'bidding',
     stage_date: '2026-03-02',
     auction_date: null,

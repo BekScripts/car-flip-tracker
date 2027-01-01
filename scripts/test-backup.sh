@@ -307,6 +307,20 @@ older_install() {
   write_env .env "$project" "$(free_port)"
   scripts/deploy.sh
   add_user from-before@example.com
+  # Cars with a text in the one field for notes that there was: an ordinary one, one that is longer
+  # than a note may be now, and a blank one.
+  sql carflip <<'SQL'
+INSERT INTO cars (user_id, year, make, model, stage, notes)
+SELECT users.id, 2018, 'Toyota', 'Camry', 'bidding', texts.text
+FROM users, (VALUES (1, E' Two keys\r\n\n=1+1 \t🚗 '), (2, repeat('made up ', 1000)), (3, E' \n')) AS texts (n, text)
+ORDER BY texts.n;
+SQL
+  # car_texts <table> <column>: the texts that are not blank, as they are.
+  car_texts() {
+    sql carflip <<<"SELECT md5($2), length($2) FROM $1 WHERE $2 ~ '[^[:space:]]' ORDER BY id"
+  }
+  old_texts="$(car_texts cars notes)"
+  [ "$(wc -l <<<"$old_texts")" -eq 2 ] || fail "the made-up cars have no texts"
   old_volume() { docker volume ls --quiet | grep -x "${project}_files" || true; }
   [ -z "$(old_volume)" ] || fail "the old version already has a volume for files"
   # The new scripts, while the old version still runs.
@@ -322,6 +336,8 @@ older_install() {
   [ -n "$(old_volume)" ] || fail "the restore test made no volume, so this no longer tests anything"
   scripts/deploy.sh
   printf '%s %s 4\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(git rev-parse HEAD)" >backup-status/files-restore-proof
+  [ "$(car_texts car_notes body)" = "$old_texts" ] || fail "the update changed the notes of the cars"
+  pass "after the update, the text of each car is a note, exactly as it was"
   add_made_up_data
   pass "after the update, the app takes photos"
   echo "== The release check"
@@ -396,6 +412,7 @@ CURL
   replace_with_backup "$from_before"
   [ "$(sql carflip <<<"SELECT string_agg(email, ' ') FROM users")" = from-before@example.com ] ||
     fail "the backup from before the photos did not come back"
+  [ "$(car_texts car_notes body)" = "$old_texts" ] || fail "the restored notes are not as they were"
   stored_files | cmp -s - "$tmp/files.before" || fail "restoring it changed the photos and PDFs"
   pass "a backup from before the photos restores, and touches none of them"
 }
@@ -522,7 +539,11 @@ pass "the api is healthy again"
 echo "== Photos and PDFs: back up, delete everything, restore"
 open_throwaway_gate
 add_made_up_data
-pass "the app took 3 photos and a PDF"
+send POST "/api/cars/$car/notes" \
+  "{\"key\": \"$(cat /proc/sys/kernel/random/uuid)\", \"body\": \"Two keys\\n\\n  and a fob 🚗\"}"
+[ "$(sql carflip <<<"SELECT body = E'Two keys\n\n  and a fob 🚗' FROM car_notes")" = t ] ||
+  fail "the note is not as it was sent"
+pass "the app took 3 photos, a PDF and a note"
 remember
 in_files 'echo "as it was sent" >incoming/unfinished'
 scripts/backup.sh

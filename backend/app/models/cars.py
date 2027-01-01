@@ -102,7 +102,6 @@ class Car(Base):
     location: Mapped[str | None] = mapped_column(Text)
     link: Mapped[str | None] = mapped_column(Text)
     damage_notes: Mapped[str | None] = mapped_column(Text)
-    notes: Mapped[str | None] = mapped_column(Text)
 
     stage: Mapped[str] = mapped_column(Text, default=Stage.BIDDING)
     auction_date: Mapped[dt.date | None] = mapped_column(Date)
