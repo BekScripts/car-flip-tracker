@@ -135,7 +135,18 @@ The parts are in `frontend/src/files/`, for the receipts of an expense and for w
 - **How it ended** is said in the open sheet that shows the files, or else in a toast. The toast stays when something failed.
 - **Opening** shows a photo whole, in a sheet, with its room kept while it loads. A PDF only downloads.
 - **Deleting** a file asks first, and so does an expense with receipts, with how many go. Neither has Undo, because the files are gone.
-- **Adding is off:** no button, and without files no part "Receipts" at all.
+- **Adding is off:** no button, and without files no part "Receipts" or "Photos" at all.
+
+### The photos of a car
+
+The part "Photos" on the car page, in every stage: `sections/CarPhotos.tsx`, with `PhotoGrid` and `PhotoViewer` beside it in `cars/`. Paperwork is still ticked off by hand, whatever photos there are.
+
+- **The grid** has square pictures, three beside each other on a phone and as many as fit where there is more room. Each has its room before it loads. Those near the window load, at most six at a time, and the others later: over HTTPS a browser would ask for all 60 at once and keep the server busy. One that fails says "Could not load" in its place, still opens, and is tried again when the list loads again.
+- **Adding:** "Add photos" is under the grid. What was chosen gets its room in the grid at once, with "Waiting", "Sending…" or "Not added" on it. What failed also has a row under the button, with the reason. When two or more can be tried again, "Try all again" sends them, still one at a time.
+- **How it ended** is always said in a toast, also while the part is on the screen, because it can be far out of the window. The part itself only reads out "Sending 2 of 5…".
+- **The button** is only there when the last load worked and the API said that adding is on. While the list loads again, it and the photos stay.
+- **The viewer** is `PhotoSheet` with `steady`: every photo gets the same height and its name one line, so no button moves from one photo to the next. Previous and Next are right under the photo, and the left and right arrow keys do the same. They stop at the first and the last one.
+- **Deleting** one shows the next one, or the one before it at the end. After no clear answer, the list that loads again decides whether it is gone.
 
 ## Focus
 
@@ -151,7 +162,9 @@ When the control that has the focus goes away, the browser puts the focus back a
 | A car changes stage and the button that did it goes, such as Undo sale or Undo the win | the main button of the next step, or the title of the screen for a sold car |
 | Undo or Close in a toast | the title of the screen |
 | A new expense is saved and its receipts are being sent, so its form goes | the heading "Receipts" |
-| The button of a file goes, because it was sent, removed or deleted | "Add photo or PDF", or the heading of the part when there is no such button |
+| The button of a file goes, because it was sent, removed or deleted | "Add photo or PDF" or "Add photos", or the heading of the part when there is no such button |
+| A photo is deleted in the viewer, and the next one shows | stays on "Delete photo", which asks again |
+| The viewer of the car's photos closes | the photo that showed last, or the heading of the part when there is none left, or the title of the screen when the part is gone too |
 | A sheet closes otherwise | the control that opened it, by the browser |
 | A sheet closes and what opened it went meanwhile, such as with a list that failed to load again | the heading of the part the sheet belongs to |
 | Everything loads again because the app came back, and the control that had the focus goes | the heading of its part, or the title of the screen |

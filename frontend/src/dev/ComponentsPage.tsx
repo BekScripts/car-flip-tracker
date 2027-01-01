@@ -34,6 +34,7 @@ import {
 } from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
 import { ZeroBars } from '../components/ZeroBars.tsx'
+import { PhotoGrid } from '../cars/PhotoGrid.tsx'
 import { STAGES, type Stage } from '../domain/stages.ts'
 import { FilePicker } from '../files/FilePicker.tsx'
 import { FileRows } from '../files/FileRows.tsx'
@@ -278,6 +279,10 @@ export default function ComponentsPage() {
 
       <Example title="Photos and PDFs">
         <ExampleFiles />
+      </Example>
+
+      <Example title="Photos of a car">
+        <ExamplePhotos />
       </Example>
 
       <Example title="States">
@@ -566,5 +571,32 @@ function ExampleFiles() {
         />
       )}
     </>
+  )
+}
+
+/** Each state of a small picture. There is no photo 0, so the first one does not load. */
+function ExamplePhotos() {
+  return (
+    <PhotoGrid
+      photos={[
+        {
+          id: 0,
+          media_type: 'image/jpeg',
+          size_bytes: 1258291,
+          width: 600,
+          height: 900,
+          original_name: 'Broken.jpg',
+          created_at: '2026-12-01T15:00:00Z',
+        },
+      ]}
+      uploads={[
+        exampleUpload('Sending', { state: 'sending' }),
+        exampleUpload('Waiting', { picture: null }),
+        exampleUpload('Failed', { state: 'failed' }),
+      ]}
+      round={null}
+      idOf={({ id }) => `example-photo-${String(id)}`}
+      onOpen={() => undefined}
+    />
   )
 }

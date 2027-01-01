@@ -157,13 +157,15 @@ const calls = (fetchMock: ReturnType<typeof stubApi>, method: string, path: stri
   fetchMock.mock.calls.filter(([p, init]) => p === path && (init?.method ?? 'GET') === method)
 
 describe('the paperwork part of the car page', () => {
-  it('stands after Loan and before Progress', async () => {
+  it('stands after Loan and before Progress, when there are no photos', async () => {
     openPaperwork()
 
     await findSection()
-    const right = [...document.querySelectorAll('.car__column:last-child > section')]
-    const names = right.map((part) => part.querySelector('h2')?.textContent ?? null)
-    expect(names.slice(0, 3)).toEqual(['Loan', 'Paperwork', 'Progress'])
+    await waitFor(() => {
+      const right = [...document.querySelectorAll('.car__column:last-child > section')]
+      const names = right.map((part) => part.querySelector('h2')?.textContent ?? null)
+      expect(names.slice(0, 3)).toEqual(['Loan', 'Paperwork', 'Progress'])
+    })
   })
 
   it.each(['bidding', 'lost'] as const)('is not there and asks nothing in %s', async (stage) => {

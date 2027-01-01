@@ -268,6 +268,19 @@ describe('adding an expense with receipts', () => {
   })
 })
 
+it('sends the small JPEG of a photo, not the original, and a PDF as it is', async () => {
+  await openCar()
+  await openExpense()
+  const bill = pdf('bill.pdf')
+  await choose(photo('a.jpg'), bill)
+  const bodies = vi
+    .mocked(fetch)
+    .mock.calls.flatMap(([, init]) => (init?.body instanceof Blob ? [init.body] : []))
+  expect(bodies).toHaveLength(2)
+  expect(bodies[0]).toBe(small.jpeg)
+  expect(bodies[1]).toBe(bill)
+})
+
 describe('sending a file again', () => {
   it.each([
     ['a timeout', () => new DOMException('Too late', 'TimeoutError')],
@@ -520,6 +533,22 @@ describe('leaving while files are sent', () => {
     expect(added(server)).toHaveLength(1)
     expect(server.db.expenses[0]?.files).toHaveLength(1)
     expect(toasts()).toContain('Added 1 receipt to $80.00 for tires')
+  })
+
+  it('says so when all of its files were too large to send', async () => {
+    const server = await openCar()
+    const large = pdf('large.pdf')
+    Object.defineProperty(large, 'size', { value: MAX_FILE_BYTES + 1 })
+    await fillIn(large)
+    server.hold({ writes: true })
+    await press('Save')
+    await closeSheet()
+    await server.release()
+    expect(uploads(server)).toHaveLength(0)
+    expect(toasts()).toContain(
+      '1 receipt was not added to $80.00 for tires. Open the expense to try again.',
+    )
+    expect(button(/Tires/, costs()).textContent).toContain('1 not added')
   })
 
   it('says so when that expense was not saved', async () => {

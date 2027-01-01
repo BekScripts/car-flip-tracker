@@ -26,6 +26,8 @@ export interface Records {
   paperwork: PaperworkEntry[]
   alerts: AlertList
   moneyTiedUp: number
+  /** Of the car. */
+  photos: SavedFile[]
   canAddFiles: boolean
   /** What was saved with each key, so that the same key never adds a second file. */
   fileKeys: Record<string, SavedFile>
@@ -186,6 +188,7 @@ export function makeRecords(changes: Partial<Records> = {}): Records {
     ],
     alerts: { alerts: [], snoozed: [] },
     moneyTiedUp: 640000,
+    photos: [],
     canAddFiles: false,
     fileKeys: {},
     ...changes,
@@ -207,24 +210,33 @@ function answer(db: Records, method: string, path: string, body: Body): unknown 
   const total = (all: { amount_cents: number }[]) =>
     all.reduce((sum, { amount_cents: cents }) => sum + cents, 0)
   const loans = { loans: [db.loan], owed_cents: 0, due_this_month_cents: 0, interest_paid_this_year_cents: 0 }
-  const file = /^PUT \/api\/expenses\/(\d+)\/files\/([\w-]+)$/.exec(`${method} ${address}`)
+  const file = /^PUT \/api\/(expenses|cars)\/(\d+)\/(?:files|photos)\/([\w-]+)$/.exec(
+    `${method} ${address}`,
+  )
   if (file) {
-    const [, id, key = ''] = file
+    const [, kind, id, key = ''] = file
     const known = db.fileKeys[key]
     if (known) return known
     const expense = db.expenses.find((each) => each.id === Number(id))
-    if (!expense) return undefined
+    if (kind === 'cars' ? db.car.id !== Number(id) : !expense) return undefined
     const name = String(body.name)
     const added = makeFile(100 + Object.keys(db.fileKeys).length, name)
     db.fileKeys[key] = added
-    expense.files = [...expense.files, added]
+    if (kind === 'cars') db.photos = [...db.photos, added]
+    else if (expense) expense.files = [...expense.files, added]
     return added
   }
   const deleted = /^DELETE \/api\/(files|expenses)\/(\d+)$/.exec(`${method} ${address}`)
   if (deleted) {
     const id = Number(deleted[2])
-    if (deleted[1] === 'expenses') db.expenses = db.expenses.filter((each) => each.id !== id)
-    else for (const each of db.expenses) each.files = each.files.filter((one) => one.id !== id)
+    if (deleted[1] === 'expenses') {
+      db.expenses = db.expenses.filter((each) => each.id !== id)
+      return null
+    }
+    const all = [...db.photos, ...db.expenses.flatMap(({ files }) => files)]
+    if (!all.some((one) => one.id === id)) return undefined
+    db.photos = db.photos.filter((one) => one.id !== id)
+    for (const each of db.expenses) each.files = each.files.filter((one) => one.id !== id)
     return null
   }
   const count = { today: today(), first_day: '2025-12-31', count: 1, cars: [] }
@@ -310,6 +322,8 @@ function answer(db: Records, method: string, path: string, body: Body): unknown 
     case 'PUT /api/cars/1/paperwork/title_received':
       db.paperwork = db.paperwork.map((entry) => ({ ...entry, ...body }))
       return { items: db.paperwork, missing: 1 }
+    case 'GET /api/cars/1/photos':
+      return { photos: db.photos, can_add: db.canAddFiles }
     case 'GET /api/cars/1/bid-estimates':
       return db.estimates
     case 'PUT /api/cars/1/bid-estimates':

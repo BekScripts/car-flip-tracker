@@ -1,4 +1,4 @@
-import { sendFile, sendJson } from './client.ts'
+import { getJson, sendFile, sendJson } from './client.ts'
 
 /** A photo or PDF as the API has it. A photo is always a JPEG there. */
 export interface SavedFile {
@@ -11,6 +11,17 @@ export interface SavedFile {
   original_name: string
   created_at: string
 }
+
+export interface PhotoList {
+  /** Oldest first. */
+  photos: SavedFile[]
+  /** Whether the app takes files at all. A limit that is reached is only said when adding. */
+  can_add: boolean
+}
+
+/** Of a car in any stage. */
+export const fetchCarPhotos = async (carId: number, signal: AbortSignal) =>
+  (await getJson(`/api/cars/${String(carId)}/photos`, signal)) as PhotoList
 
 /** The API's limit for one upload. Larger ones are not sent. */
 export const MAX_FILE_BYTES = 20 * 1024 * 1024
