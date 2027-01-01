@@ -225,6 +225,14 @@ The part "Photos" on the car page, in every stage: `sections/CarPhotos.tsx`, wit
 - **The viewer** is `PhotoSheet` with `steady`: every photo gets the same height and its name one line, so no button moves from one photo to the next. Previous and Next are right under the photo, and the left and right arrow keys do the same. They stop at the first and the last one.
 - **Deleting** one shows the next one, or the one before it at the end. After no clear answer, the list that loads again decides whether it is gone.
 
+**The top of a car (#160)** uses most of them. Made-up data, a production build in Chromium on a Mac:
+
+| | Phone, 390px | Desk, 1,280px |
+| --- | --- | --- |
+| A car in repair, main at `598d950` on the left | [light](img/cockpit/car-top-repair-390-light.webp) and [dark](img/cockpit/car-top-repair-390-dark.webp) | [light](img/cockpit/car-top-repair-1280-light.webp) and [dark](img/cockpit/car-top-repair-1280-dark.webp) |
+| The same at 760px high | [light](img/cockpit/car-top-repair-390x760-light.webp) and [dark](img/cockpit/car-top-repair-390x760-dark.webp) | |
+| Every stage | [light](img/cockpit/car-top-stages-390-light.webp) and [dark](img/cockpit/car-top-stages-390-dark.webp) | [light](img/cockpit/car-top-stages-1280-light.webp) and [dark](img/cockpit/car-top-stages-1280-dark.webp) |
+
 ## Focus
 
 When the control that has the focus goes away, the browser puts the focus back at the top of the page. Someone on a keyboard or a screen reader then has to find their place again. So the focus never goes away with its control: it stays, or moves to a place nearby. `frontend/src/components/focus.ts` has the helpers.
