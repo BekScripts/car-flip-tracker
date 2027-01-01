@@ -102,11 +102,11 @@ let retry: { button: HTMLElement; part: HTMLElement | null; screen: HTMLElement 
   null
 const watch = new MutationObserver(afterRetry)
 
-/** Try again was pressed. Its part of the screen is its section, its sheet, or the screen. */
+/** Try again was pressed. Its part of the screen is its section, its sheet, its band, or the screen. */
 export function retryPressed(button: HTMLElement) {
   retry = {
     button,
-    part: button.closest<HTMLElement>('section, dialog'),
+    part: button.closest<HTMLElement>('section, dialog, .page-band'),
     screen: button.closest<HTMLElement>('dialog, main'),
   }
   watch.observe(document.body, { childList: true, subtree: true, characterData: true })
@@ -116,6 +116,8 @@ export function retryPressed(button: HTMLElement) {
 /** A new Try again, after the last one failed again, takes the focus back. */
 export function retryShown(button: HTMLElement) {
   if (retry === null || !focusLost()) return
+  // The same load can have failed in two places. The focus stays in the one where it was pressed.
+  if (retry.part?.isConnected && !retry.part.contains(button)) return
   stopRetry()
   focusOn(button)
 }

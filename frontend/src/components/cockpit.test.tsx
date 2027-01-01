@@ -16,6 +16,7 @@ import { StageChip } from './StageChip.tsx'
 import markCss from './StageMark.css?raw'
 import { StageMark } from './StageMark.tsx'
 import { StageStrip } from './StageStrip.tsx'
+import { ErrorState, LoadingState } from './States.tsx'
 
 afterEach(() => {
   cleanup()
@@ -185,6 +186,94 @@ describe('FigureStrip', () => {
     rerender(<FigureStrip figures={some} partly="loading" />)
     expect(screen.getByRole('status').className).toContain('figure-strip__state--under')
     expect(container.querySelector('dd')?.textContent).toBe('$10,907.08')
+  })
+})
+
+describe('a load that failed in the band and in a part under it', () => {
+  type State = 'failed' | 'loading' | 'loaded'
+  type Place = 'band' | 'section' | 'screen'
+  const names: Record<Place, string> = { band: 'The car', section: 'Costs', screen: '' }
+
+  /** A band, a section and the screen around them, each with its own state. */
+  function open(states: Partial<Record<Place, State>> = { band: 'failed', section: 'failed' }) {
+    let round = 0
+    const draw = () => {
+      const part = (place: Place) => {
+        const state = states[place]
+        if (state === 'failed') {
+          return <ErrorState title="Could not load" message="" onRetry={() => undefined} />
+        }
+        return state === 'loading' && <LoadingState />
+      }
+      return (
+        <main>
+          <PageHeader title={names.band} below={part('band')} />
+          {part('screen')}
+          <section key={round} aria-labelledby="costs">
+            <h2 id="costs">{names.section}</h2>
+            {part('section')}
+          </section>
+        </main>
+      )
+    }
+    const { container, rerender } = render(draw())
+    const within_ = (place: Place) => {
+      const element = container.querySelector<HTMLElement>(place === 'band' ? 'header' : place)
+      return within(element ?? container)
+    }
+    return {
+      retry: (place: Place) => within_(place).getByRole('button', { name: 'Try again' }),
+      become: (changes: Partial<Record<Place, State>>, redrawn = false) => {
+        Object.assign(states, changes)
+        if (redrawn) round++
+        rerender(draw())
+      },
+    }
+  }
+  const press = (button: HTMLElement) => {
+    button.focus()
+    fireEvent.click(button)
+  }
+
+  it.each([
+    ['section', 'band'],
+    ['band', 'section'],
+  ] as const)('keeps the focus in the %s, also when the %s says first that it failed', (pressed, other) => {
+    const { retry, become } = open()
+    press(retry(pressed))
+    become({ band: 'loading', section: 'loading' })
+    become({ [other]: 'failed' })
+    expect(document.activeElement).toBe(document.body)
+    become({ [pressed]: 'failed' })
+    expect(document.activeElement).toBe(retry(pressed))
+  })
+
+  it.each(['section', 'band'] as const)('goes to the heading of the %s once it loaded', async (pressed) => {
+    const { retry, become } = open()
+    press(retry(pressed))
+    become({ band: 'loading', section: 'loading' })
+    become({ band: 'loaded', section: 'loaded' })
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: names[pressed] }))
+    })
+  })
+
+  it('goes to the new button of a section that was drawn anew', () => {
+    const { retry, become } = open()
+    const before = retry('section')
+    press(before)
+    become({ band: 'loaded', section: 'loading' })
+    become({ section: 'failed' }, true)
+    expect(before.isConnected).toBe(false)
+    expect(document.activeElement).toBe(retry('section'))
+  })
+
+  it('goes from the button of the screen to that of a part, as before', () => {
+    const { retry, become } = open({ screen: 'failed' })
+    press(within(document.body).getByRole('button', { name: 'Try again' }))
+    become({ screen: 'loading' })
+    become({ screen: 'loaded', section: 'failed' })
+    expect(document.activeElement).toBe(retry('section'))
   })
 })
 
