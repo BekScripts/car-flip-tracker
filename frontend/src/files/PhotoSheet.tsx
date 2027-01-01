@@ -10,6 +10,8 @@ export function PhotoSheet({
   address,
   width,
   height,
+  steady = false,
+  under,
   actions,
   onClose,
 }: {
@@ -19,18 +21,32 @@ export function PhotoSheet({
   address: string
   width: number
   height: number
-  /** Buttons under "Download", such as to the next photo. */
+  /**
+   * For more than one photo in the same sheet: every photo gets the same room, and its name one
+   * line, so that no button moves from one photo to the next.
+   */
+  steady?: boolean
+  /** Right under the photo, such as the buttons to the next one. */
+  under?: ReactNode
+  /** Buttons with "Download". */
   actions?: ReactNode
   onClose: () => void
 }) {
-  return (
-    <Sheet title={title} onClose={onClose}>
-      <Photo key={address} name={name} address={address} width={width} height={height} />
-      <p className="photo__name">{name}</p>
+  const photo = <Photo key={address} name={name} address={address} width={width} height={height} />
+  const buttons = (
+    <>
       <a className="button button--secondary" href={address} download>
         Download
       </a>
       {actions}
+    </>
+  )
+  return (
+    <Sheet title={title} onClose={onClose}>
+      {steady ? <div className="photo-room">{photo}</div> : photo}
+      {under}
+      <p className={steady ? 'photo__name photo__name--line' : 'photo__name'}>{name}</p>
+      {steady ? <div className="photo-buttons">{buttons}</div> : buttons}
     </Sheet>
   )
 }

@@ -326,7 +326,8 @@ export function useWatching(address: string, { tellAfter = false } = {}) {
   }, [address, tellAfter])
 }
 
-function tellFailed(address: string) {
+/** Tell what failed when nothing is on its way there any more, unless an open sheet shows it. */
+export function tellFailed(address: string) {
   const here = state.uploads.filter(isAt(address))
   const failed = here.find((upload) => upload.state === 'failed')
   // One that is still on its way tells it by itself.

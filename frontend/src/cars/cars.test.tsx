@@ -1648,10 +1648,13 @@ describe('the parts of the car page', () => {
     open('/cars/1')
 
     expect(await screen.findByRole('button', { name: 'I won it' })).toBeDefined()
-    expect(layout()).toEqual({
-      above: [],
-      left: ['Next step', 'Bid'],
-      right: ['Progress', 'Details', 'Delete car'],
+    // The photos go once the API has said that there are none and that adding is off.
+    await waitFor(() => {
+      expect(layout()).toEqual({
+        above: [],
+        left: ['Next step', 'Bid'],
+        right: ['Progress', 'Details', 'Delete car'],
+      })
     })
     // Not checked for a car that cannot be in a loan.
     expect(screen.queryByText(/overdue/)).toBeNull()
@@ -1694,10 +1697,13 @@ describe('the parts of the car page', () => {
     open('/cars/1')
 
     expect(await screen.findByRole('button', { name: 'Bid on it again' })).toBeDefined()
-    expect(layout()).toEqual({
-      above: [],
-      left: ['Next step'],
-      right: ['Progress', 'Details', 'Delete car'],
+    // The photos go once the API has said that there are none and that adding is off.
+    await waitFor(() => {
+      expect(layout()).toEqual({
+        above: [],
+        left: ['Next step'],
+        right: ['Progress', 'Details', 'Delete car'],
+      })
     })
   })
 
@@ -2012,7 +2018,7 @@ describe('the loans of a car', () => {
     expect(band.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('asks for the results, the plan, the expenses and the offers at the same time as the loans', async () => {
+  it('asks for the results, the plan, the expenses, the offers and the photos at the same time as the loans', async () => {
     const { replies, fetchMock } = openCar(repairCar, [makeLoan()])
     let answer: (response: Response) => void = () => undefined
     replies['GET /api/loans'] = () =>
@@ -2028,6 +2034,7 @@ describe('the loans of a car', () => {
     expect(asked('/api/cars/1/comparison')).toBe(true)
     expect(asked('/api/cars/1/expenses')).toBe(true)
     expect(asked('/api/cars/1/offers')).toBe(true)
+    expect(asked('/api/cars/1/photos')).toBe(true)
     // Nothing of them shows yet, so the main button never moves under a finger.
     expect(screen.queryByRole('button', { name: 'List it' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Expenses' })).toBeNull()

@@ -14,6 +14,7 @@ import { CarDetails } from './sections/CarDetails.tsx'
 import { CarLoans } from './sections/CarLoans.tsx'
 import { CarOffers, SoldOffers } from './sections/CarOffers.tsx'
 import { CarPaperwork } from './sections/CarPaperwork.tsx'
+import { CarPhotos } from './sections/CarPhotos.tsx'
 import { CarPlan } from './sections/CarPlan.tsx'
 import { CarResults } from './sections/CarResults.tsx'
 import { CarSummary } from './sections/CarSummary.tsx'
@@ -50,6 +51,7 @@ const LEFT: readonly ComponentType<SectionProps>[] = [
 const RIGHT: readonly ComponentType<SectionProps>[] = [
   CarLoans,
   CarPaperwork,
+  CarPhotos,
   StageTracker,
   CarDetails,
   DeleteCar,

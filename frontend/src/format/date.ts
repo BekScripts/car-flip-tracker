@@ -25,6 +25,13 @@ export function formatDayDate(date: string): string {
   return withWeekday.format(parseDate(date))
 }
 
+const onThisDevice = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' })
+
+/** The day of a time that the API sends, such as "2026-12-30T01:00:00Z", on this device. */
+export function formatDayOf(time: string): string {
+  return onThisDevice.format(new Date(time))
+}
+
 /** Today on this device, as "2026-12-29". */
 export function today(): string {
   const now = new Date()

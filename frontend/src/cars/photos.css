@@ -1,0 +1,87 @@
+/* The photos on the car page. */
+
+/* Three beside each other on a phone, and as many as fit where there is more room. */
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(7rem, (100% - 1rem) / 3 - 1px), 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Its room is there before its picture. */
+.photo-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  color: var(--muted);
+  font: inherit;
+}
+
+.photo-tile--opens {
+  cursor: pointer;
+}
+
+.photo-tile img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo-tile__picture {
+  position: absolute;
+  inset: 0;
+}
+
+.photo-tile__broken {
+  padding: 0.25rem;
+  font-size: var(--font-size-small);
+}
+
+/* Over the picture, on its own ground, so that it can be read on any picture. */
+.photo-tile__state {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0.125rem 0.25rem;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  text-align: center;
+}
+
+.photo-tile__failed {
+  color: var(--loss);
+}
+
+.photos-status {
+  margin: 0;
+}
+
+/* Nothing in it to show, so no room for it either. */
+.photos-status:empty {
+  position: absolute;
+}
+
+.photo-moves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.sheet__body > .photo-day {
+  color: var(--muted);
+  font-size: var(--font-size-detail);
+  text-align: center;
+}

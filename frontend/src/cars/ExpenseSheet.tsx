@@ -28,6 +28,7 @@ import {
   isActive,
   savedMeanwhile,
   sendTo,
+  tellFailed,
   useUploads,
   useWatching,
   type Place,
@@ -203,6 +204,8 @@ function AddExpenses({
     }
     const place = receiptsOf(expense, name)
     const withReceipts = sendTo(list, place) > 0
+    // All of them are too large: nothing is sent, so nothing tells how that ended.
+    if (!stillShown()) tellFailed(place.address)
     if (withReceipts) setPlaces((previous) => [...previous, place])
     if (another) {
       setRound({

@@ -16,11 +16,15 @@ export function jsonResponse(
 
 type Reply = () => Response | Promise<Response>
 
+/** Every car page asks for its photos. Unless a test says otherwise there are none, and no part. */
+const NO_PHOTOS = /^GET \/api\/cars\/\d+\/photos$/
+const noPhotos: Reply = () => jsonResponse(200, { photos: [], can_add: false })
+
 /** Replace fetch with canned replies, keyed by "METHOD /path". Change them between steps. */
 export function stubApi(replies: Record<string, Reply>) {
   const fetchMock = vi.fn((path: string, init: RequestInit = {}) => {
     const key = `${init.method ?? 'GET'} ${path}`
-    const reply = replies[key]
+    const reply = replies[key] ?? (NO_PHOTOS.test(key) ? noPhotos : undefined)
     if (!reply) return Promise.reject(new Error(`No reply set up for ${key}`))
     return Promise.resolve().then(reply)
   })

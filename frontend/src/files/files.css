@@ -107,7 +107,7 @@
   width: min(
     100%,
     var(--photo-width) * 1px,
-    (90dvh - 13rem) * var(--photo-width) / var(--photo-height)
+    var(--photo-tallest, (90dvh - 13rem)) * var(--photo-width) / var(--photo-height)
   );
   aspect-ratio: var(--photo-width) / var(--photo-height);
   background: var(--raised);
@@ -133,6 +133,30 @@
   color: var(--muted);
   font-size: var(--font-size-detail);
   text-align: center;
+}
+
+/* The same height for every photo, with room for the rest of the sheet under it. */
+.photo-room {
+  --photo-tallest: max(12rem, 90dvh - 17.75rem);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0.75rem;
+  height: var(--photo-tallest);
+}
+
+.sheet__body > .photo__name--line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Side by side, so that the photo gets more of the window. */
+.photo-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
 }
 
 @media (hover: hover) {
