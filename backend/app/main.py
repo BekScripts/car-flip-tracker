@@ -11,6 +11,7 @@ from app.api import (
     export,
     files,
     health,
+    inventory,
     loans,
     offers,
     overhead,
@@ -49,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(export.router, prefix="/api")
     app.include_router(files.router, prefix="/api")
     app.include_router(health.router, prefix="/api")
+    app.include_router(inventory.router, prefix="/api")
     app.include_router(loans.router, prefix="/api")
     app.include_router(offers.router, prefix="/api")
     app.include_router(overhead.router, prefix="/api")

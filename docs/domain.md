@@ -95,6 +95,32 @@ A MB is 1024 x 1024 bytes, and a GB 1024 MB.
   owed on its loans. Cash left minus the money tied up just before the sale is the profit.
 - Cars in `bidding` or `lost` never count in cost, profit or money tied up.
 
+## The list of cars
+
+Each car in the list has one profit figure, and what it is. Every figure is the same cent as on the
+page it comes from.
+
+| Stage | Profit | Shown as |
+| --- | --- | --- |
+| `bidding` | the expected profit at the car's own max bid, as in "Bids" | `at_max_bid` |
+| `bought`, `shipping`, `repair` | the expected profit while unsold, as in "Bids" | `expected` |
+| `listed` with an asking price | asking price - total cost so far | `at_asking` |
+| `listed` without an asking price | the expected profit while unsold, as in "Bids" | `expected` |
+| `sold` | the profit, as in "Results" | `realized` |
+| `lost` | none | none |
+
+- **Nothing is guessed.** `at_max_bid` and `expected` need saved estimates with an expected sale price,
+  and `at_max_bid` also a max bid. Without them there is no figure. The user's defaults never count.
+- A price or a max bid of 0 is an amount, not a missing one.
+- The profit at the asking price is before any selling fee and leaves the car's loans as they are, like
+  a sale at that price today in "Offers".
+- A car in `bidding` or `lost` has no total cost and no days held.
+- A car shows its **most urgent alert** that is not snoozed, in the order of "Alerts". An overdue or
+  due payment belongs to each unsold car with a share in that loan, paid off or not, and its amount is
+  for the whole loan. A sold car only shows that its own share is still open. The alert about the
+  backup belongs to no car.
+- The picture of a car is its first photo, never a file of an expense.
+
 ## Overhead
 
 - Overhead is a cost of the business that is not tied to one car. It has a date, a category, a
