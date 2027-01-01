@@ -168,7 +168,7 @@ describe('when the app comes back into view', () => {
     returnToApp()
     await settle()
     expect(server.taken().filter((request) => !request.includes('/auth/')).sort()).toEqual(HOME)
-    expect(screen.getByRole('heading', { name: 'In progress' })).toBeDefined()
+    expect(screen.getByRole('list', { name: 'Cars by stage' })).toBeDefined()
   })
 
   it('shows on Home a payment that became overdue meanwhile, without a touch', async () => {
@@ -181,7 +181,7 @@ describe('when the app comes back into view', () => {
     server.db.moneyTiedUp = 700000
     returnToApp()
     await settle()
-    expect(screen.getByRole('heading', { name: 'Needs attention' })).toBeDefined()
+    expect(screen.getByRole('heading', { name: 'To do 1' })).toBeDefined()
     expect(document.body.textContent).toMatch(/overdue/i)
     expect(document.body.textContent).toContain('$7,000.00')
     expect(document.body.textContent).not.toContain('$6,400.00')
@@ -382,13 +382,14 @@ describe('coming back in the middle of something', () => {
     server.db.alerts = { alerts: [title], snoozed: [] }
     awayFor(60)
     await settle()
-    expect(document.activeElement?.textContent).toBe('Needs attention')
+    expect(document.activeElement?.textContent).toBe('To do 1')
 
     screen.getByRole('button', { name: /^Snooze/ }).focus()
     server.db.alerts = { alerts: [], snoozed: [] }
     awayFor(60)
     await settle()
-    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
+    // The last one went, and the part is still there.
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'To do' }))
   })
 
   it('scrolls along when what is above the window gets taller, except at the very top', async () => {
@@ -399,7 +400,7 @@ describe('coming back in the middle of something', () => {
     vi.stubGlobal('scrollTo', scrollTo)
     vi.stubGlobal('scrollY', 0)
     place.mockImplementation(function (this: Element) {
-      const taller = document.querySelector('#attention-title') === null ? 0 : 150
+      const taller = document.querySelector('.home-alert') === null ? 0 : 150
       return new DOMRect(0, 300 + taller - window.scrollY, 100, 20)
     })
     server.db.alerts = { alerts: [overdue], snoozed: [] }

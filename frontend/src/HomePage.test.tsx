@@ -151,36 +151,41 @@ function openHome(
   return { replies, fetchMock }
 }
 
-/** A phone, or a screen 900px wide or more. */
-function screenWidth(desk: boolean) {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: desk && query === '(min-width: 56.25rem)',
-    media: query,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-  }))
-}
-
 const calls = (fetchMock: ReturnType<typeof stubApi>, path: string) =>
   fetchMock.mock.calls.filter(([called]) => called === path).length
 
-const stat = (label: string, scope: HTMLElement = document.body) =>
-  within(scope).getByText(label).closest('dl')?.textContent
+/** The line with the owner's cash, which is there once Home has its figures. */
+const CASH = /^Your cash in/
+const cash = async () => (await screen.findByText(CASH)).closest('dl')?.textContent
+
+/** Each figure of the year, with its label. */
+const figures = (year: HTMLElement) =>
+  within(year)
+    .getAllByRole('term')
+    .map((term) => term.parentElement?.textContent)
+
+const stages = () =>
+  within(screen.getByRole('list', { name: 'Cars by stage' })).getAllByRole('link')
 
 describe('the home screen', () => {
   it('helps to add the first car, or to work out a bid first', async () => {
     openHome(empty)
 
-    expect(await screen.findByText('No cars yet')).toBeDefined()
+    expect(await screen.findByRole('heading', { name: 'No cars yet' })).toBeDefined()
     expect(screen.getByRole('link', { name: 'Add your first car' }).getAttribute('href')).toBe(
       '/cars/new',
     )
     expect(screen.getByRole('link', { name: 'Work out a bid first' }).getAttribute('href')).toBe(
       '/bid',
     )
-    expect(screen.queryByText('Money tied up')).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByText(/attention/)).toBeNull()
+    })
+    expect(screen.queryByText(CASH)).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Cars by stage' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Add car' })).toBeNull()
-    expect(screen.queryByText(/attention/)).toBeNull()
+    // Nothing to do only makes sense once there is a car.
+    expect(screen.queryByText(/to do/i)).toBeNull()
   })
 
   it('shows the title with today’s date', async () => {
@@ -192,74 +197,68 @@ describe('the home screen', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Home' })).toBeDefined()
   })
 
-  it('shows the money tied up, the cars in each stage, and the cars in one list', async () => {
+  it('shows the cash in unsold cars as sent, and each stage as a link to its cars', async () => {
+    onNewYearsEve()
     openHome({
       ...empty,
       money_tied_up_cents: 1_573_450,
       has_cars: true,
       in_progress: [
-        car({ id: 1, max_bid_cents: 600_000 }),
-        car({ id: 2, make: 'Honda', model: 'Accord', stage: 'repair' }),
-        car({ id: 3, make: 'Ford', model: 'F-150', stage: 'listed' }),
-        car({ id: 4, make: 'Kia', model: 'Soul', stage: 'repair' }),
+        car({ id: 1, auction_date: '2027-01-01' }),
+        car({ id: 5, auction_date: '2027-01-09' }),
+        car({ id: 2, make: 'Honda', stage: 'repair', stage_date: '2026-12-01' }),
+        car({ id: 4, make: 'Kia', stage: 'repair', stage_date: '2026-12-11' }),
+        car({ id: 3, make: 'Ford', stage: 'listed', listed_date: '2026-10-31' }),
       ],
     })
 
-    expect(await screen.findByText('Money tied up')).toBeDefined()
-    expect(stat('Money tied up')).toBe('Money tied up$15,734.50Your own cash in 3 unsold cars')
-    const stages = within(screen.getByRole('list', { name: 'Cars by stage' })).getAllByRole(
-      'listitem',
-    )
-    expect(stages.map((stage) => stage.textContent)).toEqual([
-      '1 Bidding',
-      '0 Bought',
-      '0 Shipping',
-      '2 Repair',
-      '1 Listed',
+    expect(await cash()).toBe('Your cash in 3 unsold cars$15,734.50')
+    expect(stages().map((link) => link.getAttribute('href'))).toEqual([
+      '/cars?stage=bidding',
+      '/cars?stage=bought',
+      '/cars?stage=shipping',
+      '/cars?stage=repair',
+      '/cars?stage=listed',
     ])
-
-    // One list in the order the API gives, without a heading per stage.
-    const inProgress = screen.getByRole('region', { name: 'In progress' })
-    expect(within(inProgress).queryAllByRole('heading', { level: 3 })).toEqual([])
-    const rows = within(inProgress)
-      .getAllByRole('link')
-      .map((link) => link.getAttribute('href'))
-    expect(rows).toEqual(['/cars', '/cars/1', '/cars/2', '/cars/3', '/cars/4'])
-    expect(within(inProgress).getByRole('link', { name: 'All cars' }).className).toContain(
-      'button--quiet',
-    )
-    expect(within(inProgress).getByRole('link', { name: /Toyota Camry/ }).textContent).toContain(
-      'Max bid',
-    )
+    // Each with its stage, count and line for a screen reader, in that order.
+    for (const name of [
+      'Bidding, 2 cars, Auction tomorrow',
+      'Bought, 0 cars',
+      'Shipping, 0 cars',
+      'Repair, 2 cars, Longest 30 days',
+      'Listed, 1 car, 61 days',
+    ]) {
+      expect(screen.getByRole('link', { name })).toBeDefined()
+    }
+    expect(stages().map((link) => link.querySelector('.home-stage__count')?.textContent)).toEqual([
+      '2',
+      '0',
+      '0',
+      '2',
+      '1',
+    ])
+    // The cars themselves are on Cars.
+    expect(screen.queryByText('In progress')).toBeNull()
+    expect(screen.queryByRole('link', { name: /Honda/ })).toBeNull()
   })
 
   it.each([
-    [[car({ id: 1 })], 'Money tied up$0.00'],
-    [
-      [car({ id: 1 }), car({ id: 2, stage: 'bought' })],
-      'Money tied up$0.00Your own cash in 1 unsold car',
-    ],
+    [[car({ id: 1 })], 'Your cash in unsold cars$0.00'],
+    [[car({ id: 1 }), car({ id: 2, stage: 'bought' })], 'Your cash in 1 unsold car$0.00'],
   ])('counts the unsold cars, not the ones in bidding', async (inProgress, text) => {
     openHome({ ...empty, has_cars: true, in_progress: inProgress })
 
-    expect(await screen.findByText('Money tied up')).toBeDefined()
-    expect(stat('Money tied up')).toBe(text)
+    expect(await cash()).toBe(text)
   })
 
-  it('shows the year so far, and no profit yet', async () => {
+  it('says a year without a sale in one line, with the way to the reports', async () => {
     openHome(withCars)
 
     const year = await screen.findByRole('region', { name: '2026 so far' })
-    expect(
-      within(year)
-        .getAllByRole('term')
-        .map((term) => term.closest('dl')?.textContent),
-    ).toEqual([
-      'Profit$0.00',
-      'Cars sold0',
-      'Average profit per carNone yet',
-      'Average days heldNone yet',
-    ])
+    expect(year.textContent).toBe('2026 so farReportsNo car sold yet this year.')
+    expect(within(year).getByRole('link', { name: 'Reports' }).getAttribute('href')).toBe(
+      '/business/reports',
+    )
   })
 
   it('shows a loss with its sign, and the recent sales with Profit or Loss above', async () => {
@@ -283,10 +282,12 @@ describe('the home screen', () => {
     })
 
     const year = await screen.findByRole('region', { name: '2026 so far' })
-    expect(stat('Profit', year)).toBe('Profit−⁠$425.00')
-    expect(stat('Cars sold', year)).toBe('Cars sold2')
-    expect(stat('Average profit per car', year)).toBe('Average profit per car−⁠$212.50')
-    expect(stat('Average days held', year)).toBe('Average days held52')
+    expect(figures(year)).toEqual([
+      'Profit−⁠$425.00',
+      'Cars sold2',
+      'Average profit per car−⁠$212.50',
+      'Average days held52',
+    ])
 
     const sold = within(screen.getByRole('region', { name: 'Recently sold' })).getAllByRole('link')
     expect(sold.map((link) => link.textContent)).toEqual([
@@ -295,40 +296,56 @@ describe('the home screen', () => {
     ])
     expect(screen.getByText('Loss').className).toBe('list-row__value-label')
     expect(sold[0]?.getAttribute('href')).toBe('/cars/4')
-    expect(screen.getByText('No cars in progress')).toBeDefined()
+    // Every car is sold, and the stages are still there.
+    expect(stages().map((link) => link.textContent)).toEqual([
+      '0Bidding, 0 cars ',
+      '0Bought, 0 cars ',
+      '0Shipping, 0 cars ',
+      '0Repair, 0 cars ',
+      '0Listed, 0 cars ',
+    ])
   })
 
-  it.each([
-    ['a phone', false],
-    ['a desk', true],
-  ])('has one Add car and one Bid calculator on %s, where they are seen', async (_, desk) => {
-    screenWidth(desk)
-    openHome(withCars, {
-      alerts: alertReply([overdue(1, 'Westlake Floor Plan', 86_500)]),
-      loans: () => jsonResponse(200, loanList(loan({ overdue_cents: 86_500 }))),
+  it('shows a year that came out even as $0.00, as it has sales', async () => {
+    openHome({
+      ...empty,
+      cars_sold: 2,
+      average_profit_cents: 0,
+      average_days_held: 0,
+      has_cars: true,
     })
+
+    expect(figures(await screen.findByRole('region', { name: '2026 so far' }))).toEqual([
+      'Profit$0.00',
+      'Cars sold2',
+      'Average profit per car$0.00',
+      'Average days held0',
+    ])
+  })
+
+  it('has one Add car and one Bid calculator, at the top', async () => {
+    openHome(withCars, { alerts: alertReply([overdue(1, 'Westlake Floor Plan', 86_500)]) })
 
     const add = await screen.findByRole('link', { name: 'Add car' })
     expect(screen.getAllByRole('link', { name: 'Add car' })).toHaveLength(1)
     expect(add.getAttribute('href')).toBe('/cars/new')
-    const bid = screen.getByRole('link', { name: 'Bid calculator' })
-    expect(screen.getAllByRole('link', { name: 'Bid calculator' })).toHaveLength(1)
+    // The menu of a desk has one too.
+    const main = within(screen.getByRole('main'))
+    const bid = main.getByRole('link', { name: 'Bid calculator' })
     expect(bid.getAttribute('href')).toBe('/bid')
     expect(add.className).toBe('button button--primary')
     expect(bid.className).toBe('button button--secondary')
     expect(add.querySelector('svg')).not.toBeNull()
 
-    // The keyboard meets them where they are: beside the title at a desk, under the money on a phone.
+    // The keyboard goes from them to the stages, to what needs doing, and to the money.
     const overdueLoan = await screen.findByRole('link', { name: /Overdue loan payment/ })
-    const before = (a: Node, b: Node) =>
-      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(before(bid, overdueLoan)).toBe(desk)
-    expect(before(screen.getByText('Money tied up'), add)).toBe(!desk)
-    expect(before(add, bid)).toBe(true)
+    const order = [add, bid, ...stages(), overdueLoan, screen.getByRole('link', { name: 'Reports' })]
+    expect([...document.querySelectorAll('main :is(a, button)')]).toEqual(order)
+    expect(add.closest('header')).not.toBeNull()
   })
 })
 
-const attention = () => screen.findByRole('region', { name: 'Needs attention' })
+const toDo = () => screen.findByRole('region', { name: /^To do/ })
 
 describe('overdue loan payments on Home', () => {
   it('lists the overdue loans in the order of the API, each opening its loan', async () => {
@@ -345,13 +362,17 @@ describe('overdue loan payments on Home', () => {
         ),
     })
 
-    const alerts = within(await attention()).getAllByRole('link')
+    const alerts = within(await toDo()).getAllByRole('link')
     expect(alerts.map((link) => link.textContent)).toEqual([
-      'Overdue loan payment NextGear · 2018 Toyota Camry$500.00',
-      'Overdue loan payment Westlake · 2018 Toyota Camry$2,132.38',
+      'Overdue loan payment NextGear · 2018 Toyota Camry $500.00',
+      'Overdue loan payment Westlake · 2018 Toyota Camry $2,132.38',
     ])
     expect(alerts.map((link) => link.getAttribute('href'))).toEqual(['/loans/3', '/loans/2'])
-    expect(alerts.map((link) => link.className)).toEqual(['alert-row', 'alert-row'])
+    // Marked with the band, the icon and the word.
+    for (const link of alerts) {
+      expect(link.closest('li')?.className).toBe('home-alert home-alert--late')
+      expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+    }
     expect(screen.queryByText(/Credit Union/)).toBeNull()
   })
 
@@ -382,7 +403,7 @@ describe('overdue loan payments on Home', () => {
 
     const alert = await screen.findByRole('link', { name: /Overdue loan payment/ })
     expect(alert.textContent).toBe(
-      'Overdue loan payment Westlake Floor Plan · 2017 Toyota RAV4 XLE, 2021 Mercedes-Benz G 63 AMG$1,155.03',
+      'Overdue loan payment Westlake Floor Plan · 2017 Toyota RAV4 XLE, 2021 Mercedes-Benz G 63 AMG $1,155.03',
     )
   })
 
@@ -396,20 +417,27 @@ describe('overdue loan payments on Home', () => {
         }),
     })
 
-    expect(await screen.findByText('Money tied up')).toBeDefined()
+    expect(await screen.findByText(CASH)).toBeDefined()
     expect(screen.getByText('Checking what needs attention…')).toBeDefined()
     fail(new TypeError('Failed to fetch'))
 
     const alert = await screen.findByRole('link', { name: /Overdue loan payment/ })
-    expect(alert.textContent).toBe('Overdue loan payment Westlake$865.00')
+    expect(alert.textContent).toBe('Overdue loan payment Westlake $865.00')
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('does not wait for the loans without an overdue one', async () => {
+    openHome(withCars, { alerts: alertReply([auctionTomorrow]), loans: neverAnswers })
+
+    expect(titles(await toDo())).toHaveLength(1)
+    expect(screen.queryByText('Checking what needs attention…')).toBeNull()
   })
 
   it('always shows every overdue loan, and none of them can be snoozed', async () => {
     const loans = [1, 2, 3, 4, 5, 6, 7].map((id) => overdue(id, `Lender ${String(id)}`, 100))
     openHome(withCars, { alerts: alertReply([...loans, auctionTomorrow]) })
 
-    const section = await attention()
+    const section = await toDo()
     expect(within(section).getAllByRole('link', { name: /Overdue loan payment/ })).toHaveLength(7)
     expect(within(section).getAllByRole('button', { name: /Snooze/ })).toHaveLength(1)
     expect(within(section).queryByRole('button', { name: /Show all/ })).toBeNull()
@@ -456,7 +484,9 @@ const listed = (count: number): Alert[] =>
 
 /** The first line of each row that is not an overdue loan. */
 const titles = (scope: HTMLElement) =>
-  [...scope.querySelectorAll('.home-alert__title')].map((title) => title.textContent)
+  [...scope.querySelectorAll('.home-alert:not(.home-alert--late) .home-alert__title')].map(
+    (title) => title.textContent,
+  )
 
 const SNOOZE = '/api/alerts/snooze'
 const sent = (fetchMock: ReturnType<typeof stubApi>, method: string) =>
@@ -533,15 +563,14 @@ describe('what needs attention on Home', () => {
     [
       'backup',
       backup,
-      'No good backup in the last 48 hours Check that the server was on at night, then run ' +
-        'scripts/backup.sh there and read what it says. Step 9 of docs/server-setup.md explains it. ',
+      'No good backup in the last 48 hours ',
       null,
     ],
   ])('says it in words and opens where it is fixed: %s', async (_, alert, words, to) => {
     onNewYearsEve()
     openHome(withCars, { alerts: alertReply([alert]) })
 
-    const section = await attention()
+    const section = await toDo()
     const row = section.querySelector('.home-alert__open')
     expect(row?.textContent).toBe(words)
     expect(row?.getAttribute('href') ?? null).toBe(to)
@@ -557,7 +586,7 @@ describe('what needs attention on Home', () => {
       alerts: alertReply([overdue(1, 'Westlake', 100), paymentDue, backup, auctionTomorrow]),
     })
 
-    const section = await attention()
+    const section = await toDo()
     expect(titles(section)).toEqual([
       'Payment due Jan 5, 2027',
       'No good backup in the last 48 hours',
@@ -566,15 +595,66 @@ describe('what needs attention on Home', () => {
     expect(within(section).getAllByRole('link')[0]?.textContent).toContain('Overdue loan payment')
   })
 
-  it('leaves the section out when nothing needs attention', async () => {
+  const HOW_TO_FIX =
+    'Check that the server was on at night, then run scripts/backup.sh there and read what it says. ' +
+    'Step 9 of docs/server-setup.md explains it.'
+  it.each<[string, Summary, AlertList]>([
+    ['in the list', withCars, list([backup])],
+    ['without cars', empty, list([backup])],
+    ['while it is snoozed', withCars, list([], [{ ...backup, until: '2027-01-03' }])],
+  ])('says what to do about the backup behind How to fix, %s', async (_, summary, alerts) => {
+    openHome(summary, { alerts: () => jsonResponse(200, alerts) })
+    const section = await toDo()
+    const snoozed = within(section).queryByRole('button', { name: 'Snoozed: 1' })
+    if (snoozed) fireEvent.click(snoozed)
+
+    const button = within(section).getByRole('button', { name: 'How to fix' })
+    const words = within(section).getByText(HOW_TO_FIX)
+    expect(button.getAttribute('aria-controls')).toBe(words.id)
+    expect([button.getAttribute('aria-expanded'), words.hidden]).toEqual(['false', true])
+    button.focus()
+    fireEvent.click(button)
+    expect([button.getAttribute('aria-expanded'), words.hidden]).toEqual(['true', false])
+    expect(document.activeElement).toBe(button)
+    fireEvent.click(button)
+    expect([button.getAttribute('aria-expanded'), words.hidden]).toEqual(['false', true])
+  })
+
+  it('has How to fix only for the backup', async () => {
+    openHome(withCars, { alerts: alertReply([overdue(1, 'Westlake', 100), paymentDue]) })
+    await toDo()
+    expect(screen.queryByRole('button', { name: 'How to fix' })).toBeNull()
+  })
+
+  it('names the lender of a payment of a loan over two cars, and no car', async () => {
+    onNewYearsEve()
+    const cars = ['Camry', 'Corolla'].map((model, index) => ({
+      id: index + 1,
+      year: 2018,
+      make: 'Toyota',
+      model,
+      trim: null,
+      stage: 'repair' as const,
+    }))
+    openHome(withCars, {
+      alerts: alertReply([paymentDue]),
+      loans: () => jsonResponse(200, loanList(loan({ id: 9, lender: 'Westlake', cars }))),
+    })
+
+    const section = await toDo()
+    expect(within(section).getByRole('link').textContent).toBe(
+      'Payment due Jan 5, 2027 Westlake Due $865.00',
+    )
+  })
+
+  it('says that there is nothing to do once the alerts have loaded', async () => {
     const { fetchMock } = openHome(withCars, {
       loans: () => jsonResponse(200, loanList(loan({}))),
     })
 
-    expect(await screen.findByText('Money tied up')).toBeDefined()
-    await waitFor(() => {
-      expect(screen.queryByText('Checking what needs attention…')).toBeNull()
-    })
+    const section = await toDo()
+    expect(section.textContent).toBe('To doNothing to do right now.')
+    expect(screen.queryByText('Checking what needs attention…')).toBeNull()
     expect(calls(fetchMock, '/api/alerts')).toBe(1)
     expect(calls(fetchMock, '/api/loans')).toBe(1)
     expect(screen.queryByText(/attention/i)).toBeNull()
@@ -585,7 +665,7 @@ describe('what needs attention on Home', () => {
   it('shows the first 5, then all of them, and the focus goes to the sixth', async () => {
     openHome(withCars, { alerts: alertReply([overdue(1, 'Westlake', 100), ...listed(7)]) })
 
-    const section = await attention()
+    const section = await toDo()
     expect(titles(section)).toHaveLength(5)
     const button = within(section).getByRole('button', { name: 'Show all 8 alerts' })
     button.focus()
@@ -596,26 +676,45 @@ describe('what needs attention on Home', () => {
     expect(document.activeElement?.getAttribute('href')).toBe('/cars/6')
   })
 
+  it('goes on from the first hidden one, also after two overdue loans', async () => {
+    const alerts = [overdue(1, 'Westlake', 100), overdue(2, 'NextGear', 200), ...listed(7)]
+    openHome(withCars, { alerts: alertReply(alerts) })
+
+    const button = within(await toDo()).getByRole('button', { name: 'Show all 9 alerts' })
+    button.focus()
+    fireEvent.click(button)
+    expect(document.activeElement?.getAttribute('href')).toBe('/cars/6')
+  })
+
+  it('counts seven alerts, and hides one when one of them is overdue', async () => {
+    openHome(withCars, { alerts: alertReply([overdue(1, 'Westlake', 100), ...listed(6)]) })
+
+    const section = await screen.findByRole('region', { name: 'To do 7' })
+    expect(within(section).getAllByRole('listitem')).toHaveLength(6)
+    expect(within(section).getByRole('button', { name: 'Show all 7 alerts' })).toBeDefined()
+  })
+
   it('has no Show all for 5', async () => {
     openHome(withCars, { alerts: alertReply(listed(5)) })
 
-    expect(titles(await attention())).toHaveLength(5)
+    expect(titles(await toDo())).toHaveLength(5)
     expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull()
   })
 
   it('shows the alerts under the start of an app without cars too', async () => {
     openHome(empty, { alerts: alertReply([backup]) })
 
-    expect(titles(await attention())).toEqual(['No good backup in the last 48 hours'])
+    expect(titles(await toDo())).toEqual(['No good backup in the last 48 hours'])
     expect(screen.getByText('No cars yet')).toBeDefined()
   })
 
   it('says it is still checking while the alerts load', async () => {
     openHome(withCars, { alerts: neverAnswers })
 
-    expect(await screen.findByText('Money tied up')).toBeDefined()
+    expect(await screen.findByText(CASH)).toBeDefined()
     expect(screen.getByText('Checking what needs attention…').getAttribute('role')).toBe('status')
-    expect(screen.queryByRole('region', { name: 'Needs attention' })).toBeNull()
+    expect(screen.queryByRole('region', { name: /^To do/ })).toBeNull()
+    expect(screen.queryByText(/Nothing to do/)).toBeNull()
   })
 
   it('says when the alerts fail, and Try again loads only the alerts', async () => {
@@ -626,7 +725,8 @@ describe('what needs attention on Home', () => {
       'Could not check what needs attentionCould not reach the server. Check the connection.',
     )
     // The rest of Home stays.
-    expect(screen.getByText('Money tied up')).toBeDefined()
+    expect(screen.getByText(CASH)).toBeDefined()
+    expect(screen.queryByText(/to do/i)).toBeNull()
 
     replies['GET /api/alerts'] = alertReply([overdue(7, 'Westlake', 86_500)])
     const retry = screen.getByRole('button', { name: 'Try again' })
@@ -639,7 +739,7 @@ describe('what needs attention on Home', () => {
     expect(calls(fetchMock, '/api/loans')).toBe(1)
     expect(calls(fetchMock, '/api/alerts')).toBe(2)
     await waitFor(() => {
-      expect(document.activeElement?.textContent).toBe('Needs attention')
+      expect(document.activeElement?.textContent).toMatch(/^To do/)
     })
   })
 
@@ -675,13 +775,30 @@ describe('what needs attention on Home', () => {
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('Could not load')
     expect(screen.getAllByRole('alert')).toHaveLength(1)
-    expect(screen.queryByText(/attention/)).toBeNull()
-    expect(screen.queryByText('Money tied up')).toBeNull()
+    expect(screen.queryByText(/attention|to do/i)).toBeNull()
+    expect(screen.queryByText(CASH)).toBeNull()
+    expect(document.body.textContent).not.toContain('$')
+  })
+
+  it('has no empty To do when everything fails to load again', async () => {
+    const { replies } = openHome(withCars, { alerts: alertReply([]) })
+    await toDo()
+
+    for (const path of ['/api/summary', '/api/alerts', '/api/loans']) {
+      replies[`GET ${path}`] = offline
+    }
+    await act(() => save(() => Promise.resolve()))
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not load')
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.queryByText(/to do/i)).toBeNull()
+    // The last figures stay under the error.
+    expect(screen.getByText(CASH)).toBeDefined()
   })
 
   it('keeps the alerts when only the summary fails to load again', async () => {
     const { replies } = openHome(withCars, { alerts: alertReply([overdue(1, 'Westlake', 100)]) })
-    await attention()
+    await toDo()
 
     replies['GET /api/summary'] = () => new Response('Bad gateway', { status: 502 })
     await act(() => save(() => Promise.resolve()))
@@ -730,8 +847,28 @@ describe('snoozing an alert on Home', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('button', { name: 'Snoozed: 1' })).toBeDefined()
     expect(screen.queryByRole('button', { name: /^Snooze Auction/ })).toBeNull()
-    // The row went with the button that had the focus.
-    expect(document.activeElement?.textContent).toBe('Needs attention')
+    // The row went with the button that had the focus. It moves right after the toast is there.
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toMatch(/^To do/)
+    })
+  })
+
+  it('changes only To do: a snoozed pickup keeps its date in the stage', async () => {
+    onNewYearsEve()
+    const pickup: Alert = { ...auctionTomorrow, kind: 'pickup', date: '2027-01-03' }
+    const { replies } = openHome(
+      {
+        ...withCars,
+        in_progress: [car({ id: 4, stage: 'bought', pickup_deadline: '2027-01-03' })],
+      },
+      { alerts: alertReply([pickup]) },
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /^Snooze Pick up/ }))
+    answers(replies, `PUT ${SNOOZE}`, list([], [snoozed(pickup, '2027-01-02')]))
+    fireEvent.click(screen.getByRole('button', { name: /^In 3 days/ }))
+
+    expect(await screen.findByText('Only what you snoozed.')).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Bought, 1 car, Pick up by Jan 3' })).toBeDefined()
   })
 
   it('puts it off until a date, from tomorrow to a year from today', async () => {
@@ -856,7 +993,7 @@ describe('snoozing an alert on Home', () => {
       expect(screen.queryByRole('link', { name: /Auction tomorrow/ })).toBeNull()
     })
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
-    expect(document.activeElement?.textContent).toBe('Needs attention')
+    expect(document.activeElement?.textContent).toMatch(/^To do/)
   })
 
   it('sends once, however often it is pressed while it saves', async () => {
@@ -913,8 +1050,10 @@ describe('snoozing an alert on Home', () => {
       ),
     })
 
-    const section = await attention()
+    // Without a count, as nothing is to be done now.
+    const section = await screen.findByRole('region', { name: 'To do' })
     expect(section.textContent).toContain('Only what you snoozed.')
+    expect(section.textContent).not.toContain('Nothing to do')
     const line = within(section).getByRole('button', { name: 'Snoozed: 2' })
     expect(line.getAttribute('aria-expanded')).toBe('false')
     expect(within(section).queryAllByRole('listitem')).toHaveLength(0)
@@ -948,9 +1087,11 @@ describe('snoozing an alert on Home', () => {
     fireEvent.click(button)
 
     expect(await screen.findByText('Back in the list')).toBeDefined()
-    expect(titles(await attention())).toEqual(['Auction tomorrow', 'Payment due Jan 5, 2027'])
+    expect(titles(await toDo())).toEqual(['Auction tomorrow', 'Payment due Jan 5, 2027'])
     expect(screen.queryByText(/Snoozed/)).toBeNull()
-    expect(document.activeElement?.textContent).toBe('Needs attention')
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toMatch(/^To do/)
+    })
   })
 
   it('says when bringing one back fails, and sends once', async () => {
