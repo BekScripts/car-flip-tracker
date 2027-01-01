@@ -250,17 +250,19 @@ describe('going back or forward to a screen', () => {
 
   it('stays at the place while parts above it still load', async () => {
     await open('/cars/1')
-    scrollBy(900)
+    scrollBy(400)
     await press('More')
     const answer = answerLater('GET /api/cars/1/bid-estimates', () => jsonResponse(500, {}))
     await goBack()
     await settle()
-    expect(window.scrollY).toBe(900)
+    expect(window.scrollY).toBe(400)
     // A browser that keeps what is on the screen in place moves the page when it grows.
     document.querySelector('main')?.append(document.createElement('section'))
-    setScroll(1300)
+    setScroll(800)
+    // Otherwise the page is too short, and the test would show nothing.
+    expect(window.scrollY).toBe(800)
     frame()
-    expect(window.scrollY).toBe(900)
+    expect(window.scrollY).toBe(400)
     await answer()
   })
 })
@@ -284,7 +286,7 @@ describe('giving up', () => {
 
   it('leaves a car that is gone as it is', async () => {
     await open('/cars/1')
-    scrollBy(900)
+    scrollBy(400)
     await press('More')
     replies['GET /api/cars/1'] = () => jsonResponse(404, { detail: 'Car not found' })
     await goBack()

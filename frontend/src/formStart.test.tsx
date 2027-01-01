@@ -532,6 +532,7 @@ describe('a form on a page, left while it saves and opened again', () => {
     server.hold({ writes: true })
     press('Save', sheet())
     press('Close', sheet())
+    press('More')
     await follow('Edit')
     expect(field('Asking price')).toBeNull()
     expect(waits()).toBe(true)

@@ -14,6 +14,7 @@ import {
   sentBody,
   stubApi,
 } from '../testing.ts'
+import { choose } from '../testing-server.ts'
 
 afterEach(() => {
   cleanup()
@@ -1343,7 +1344,7 @@ describe('selling a car with a loan', () => {
 
     const result = await screen.findByRole('region', { name: 'Result' })
     expect(await within(result).findByText('$4,884.00')).toBeDefined()
-    fireEvent.click(within(result).getByRole('button', { name: 'Undo sale' }))
+    await choose('More', 'Undo sale')
     const dialog = screen.getByRole('dialog', { name: 'Undo this sale?' })
     expect(
       await within(dialog).findByText(
