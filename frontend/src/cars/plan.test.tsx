@@ -201,6 +201,7 @@ function columns() {
 const settled = async () => {
   await carShown()
   expect(await screen.findByText('No expenses yet')).toBeDefined()
+  expect(await screen.findByText('Total cost so far')).toBeDefined()
 }
 
 /** Waits until the comparison was asked, answered and drawn, to see that it shows nothing. */
@@ -551,6 +552,7 @@ describe('plan vs. actual on the car page', () => {
       jsonResponse(200, { vendors: [], descriptions: [] })
 
     await findPlan()
+    await settled()
     expect(rows()[0]).toEqual(FEES_OVER)
 
     fireEvent.click(screen.getByRole('button', { name: 'Add expense' }))
