@@ -96,6 +96,11 @@
   flex: 0 0 auto;
 }
 
+/* Also where a screen puts something around its buttons. */
+.page-band--beside .page-band__actions .button {
+  width: auto;
+}
+
 .page-band__below {
   display: flex;
   flex-direction: column;

@@ -79,6 +79,13 @@ describe('stylesheets', () => {
     expect(rules?.[0]).toMatch(/\.tab-bar--longer \{\s*overscroll-behavior: contain;\s*\}/)
   })
 
+  it('keep a button beside the title as wide as its words, also inside something else', () => {
+    // At full width, two buttons in a row share the room and break their words.
+    expect(stylesheets['./components/PageBand.css']).toMatch(
+      /\.page-band--beside \.page-band__actions \.button \{\s*width: auto;\s*\}/,
+    )
+  })
+
   it('fix nothing to the window but the tab bar, sheets and toasts, which are not in the page', () => {
     const fixed = Object.entries(stylesheets).filter(([, css]) => /position:\s*fixed/.test(css))
     expect(fixed.map(([path]) => path).sort()).toEqual([
