@@ -4,7 +4,8 @@ import type { Note } from '../api/notes.ts'
 import App from '../App.tsx'
 import type { Stage } from '../domain/stages.ts'
 import { jsonResponse, makeCar } from '../testing.ts'
-import { settle, startServer, stopServer, type Records } from '../testing-server.ts'
+import { awayFor, settle, startServer, stopServer, type Records } from '../testing-server.ts'
+import css from './sections/CarNotes.css?raw'
 
 afterEach(async () => {
   await stopServer()
@@ -72,6 +73,13 @@ describe('the notes of a car', () => {
     expect(section().querySelector('b, script, a')).toBeNull()
   })
 
+  it('keeps the line breaks and spaces on the screen, and breaks a long word', () => {
+    // jsdom does not lay out the page.
+    const rule = /^\.car-note__text \{([^}]*)\}/m.exec(css)?.[1]
+    expect(rule).toContain('white-space: pre-wrap;')
+    expect(rule).toContain('overflow-wrap: anywhere;')
+  })
+
   it.each<Stage>(['bidding', 'bought', 'shipping', 'repair', 'listed', 'sold', 'lost'])(
     'is there in %s',
     async (stage) => {
@@ -85,8 +93,26 @@ describe('the notes of a car', () => {
         }),
       })
       expect(texts()).toEqual(['Two keys'])
+      // Right under the next step, or the result of a sold car.
+      expect(document.querySelectorAll('.car__column:first-child > section')[1]).toBe(section())
     },
   )
+
+  it('keeps what is typed when the car was sold meanwhile', async () => {
+    const server = await open()
+    type(field(), 'Half a no')
+    server.db.car = makeCar({
+      stage: 'sold',
+      purchase_price_cents: 900000,
+      purchase_date: '2026-11-01',
+      sale_price_cents: 1150000,
+      sale_date: '2026-12-01',
+    })
+    awayFor(5)
+    await settle()
+    expect(screen.getByRole('region', { name: 'Result' })).toBeDefined()
+    expect(field().value).toBe('Half a no')
+  })
 
   it('says in one line that there are none', async () => {
     await open({ notes: [] })

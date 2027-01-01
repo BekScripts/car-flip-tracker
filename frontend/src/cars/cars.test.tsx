@@ -1651,7 +1651,7 @@ describe('the parts of the car page', () => {
     await waitFor(() => {
       expect(layout()).toEqual({
         above: [],
-        left: ['Next step', 'Bid'],
+        left: ['Next step', 'Notes', 'Bid'],
         right: ['Progress', 'Details', 'Delete car'],
       })
     })
@@ -1666,7 +1666,7 @@ describe('the parts of the car page', () => {
     await waitFor(() => {
       expect(layout()).toEqual({
         above: ['Needs attention'],
-        left: ['Next step', 'Offers', 'Cost so far', 'Expenses'],
+        left: ['Next step', 'Notes', 'Offers', 'Cost so far', 'Expenses'],
         right: ['Loan', 'Paperwork', 'Progress', 'Details', 'Delete car'],
       })
     })
@@ -1685,7 +1685,7 @@ describe('the parts of the car page', () => {
     await waitFor(() => {
       expect(layout()).toEqual({
         above: [],
-        left: ['Result', 'Expenses'],
+        left: ['Result', 'Notes', 'Expenses'],
         right: ['Loan', 'Paperwork', 'Progress', 'Details', 'Delete car'],
       })
     })
@@ -1704,7 +1704,7 @@ describe('the parts of the car page', () => {
     await waitFor(() => {
       expect(layout()).toEqual({
         above: [],
-        left: ['Next step'],
+        left: ['Next step', 'Notes'],
         right: ['Progress', 'Details', 'Delete car'],
       })
     })
