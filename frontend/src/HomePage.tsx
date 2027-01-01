@@ -68,10 +68,9 @@ export default function HomePage() {
   )
   return (
     <div className="home">
-      <div className="home__head">
-        <PageHeader title="Home" action={desk && hasCars ? <Actions /> : undefined} />
-        <p className="home__date">{formatDayDate(today())}</p>
-      </div>
+      <PageHeader title="Home" action={desk && hasCars ? <Actions /> : undefined}>
+        {formatDayDate(today())}
+      </PageHeader>
       <LoadedState result={summary}>
         {(data) =>
           data.has_cars ? (

@@ -45,7 +45,9 @@
   outline-offset: -4px;
 }
 
+/* Every screen starts with its band, at the very top. */
 .page--tabs {
+  padding-top: 0;
   padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 1.5rem);
 }
 
@@ -91,7 +93,6 @@ html:has(.tab-bar) {
 
   .page--tabs {
     max-width: 60rem;
-    padding-top: 1.5rem;
     padding-bottom: 3rem;
   }
 

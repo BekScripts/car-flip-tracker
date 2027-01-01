@@ -1,7 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { Link } from 'wouter'
-import { Icon } from './Icon.tsx'
-import './PageHeader.css'
+import { PageBand } from './PageBand.tsx'
 
 interface PageHeaderProps {
   title: string
@@ -9,26 +7,25 @@ interface PageHeaderProps {
   back?: { to: string; label: string }
   /** A Button or ButtonLink. */
   action?: ReactNode
+  /** Facts under the title. */
+  children?: ReactNode
 }
 
-/** The top of every screen. Also names the browser tab. */
-export function PageHeader({ title, back, action }: PageHeaderProps) {
+/** The top of every screen: its band, first in the page. Also names the browser tab. */
+export function PageHeader({ title, back, action, children }: PageHeaderProps) {
   useEffect(() => {
     document.title = `${title} · Car Flip Tracker`
   }, [title])
 
   return (
-    <header className="page-header">
-      {back && (
-        <Link to={back.to} className="page-header__back">
-          <Icon name="back" />
-          {back.label}
-        </Link>
-      )}
-      <div className="page-header__row">
-        <h1>{title}</h1>
-        {action !== undefined && <div className="page-header__action">{action}</div>}
-      </div>
-    </header>
+    <PageBand
+      title={title}
+      back={back}
+      // A screen may say "loaded && …", and false is no button.
+      actions={action === false ? undefined : action}
+      actionsBeside
+    >
+      {children}
+    </PageBand>
   )
 }

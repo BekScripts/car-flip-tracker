@@ -8,12 +8,6 @@
   min-width: 0;
 }
 
-.home__date {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--font-size-detail);
-}
-
 /* Add car and Bid calculator side by side, under the money on a phone and beside the title at a desk. */
 .home-actions {
   display: grid;
