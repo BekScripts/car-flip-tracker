@@ -116,7 +116,7 @@ html:has(.tab-bar) {
     grid-template-columns: var(--menu-width) minmax(0, 1fr);
   }
 
-  /* As tall as the window. In a short one it scrolls by itself, and the page stays where it is. */
+  /* As tall as the window. In a short one it scrolls by itself. */
   .tab-bar {
     flex-direction: column;
     align-items: stretch;
@@ -129,8 +129,12 @@ html:has(.tab-bar) {
     background: var(--rail);
     color: var(--on-accent);
     overflow-y: auto;
-    overscroll-behavior: contain;
     scroll-padding-block: 1rem;
+  }
+
+  /* Only while it scrolls: otherwise it would keep the page from scrolling under the mouse. */
+  .tab-bar--longer {
+    overscroll-behavior: contain;
   }
 
   .tab-bar__brand {
@@ -157,8 +161,11 @@ html:has(.tab-bar) {
     box-shadow: inset 3px 0 var(--rail-mark);
   }
 
+  /* A menu that scrolls gets the focus itself in Firefox. Outside of it there is no room for a ring. */
+  .tab-bar:focus-visible,
   .tab:focus-visible {
     outline-color: var(--rail-mark);
+    outline-offset: -4px;
   }
 
   /*

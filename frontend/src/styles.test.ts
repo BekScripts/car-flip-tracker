@@ -73,6 +73,12 @@ describe('stylesheets', () => {
     expect(named.map(([path]) => path)).toEqual(['./AppShell.css'])
   })
 
+  it('keep the scrolling in the side menu only while it scrolls', () => {
+    const rules = (stylesheets['./AppShell.css'] ?? '').match(/[^{}]+\{[^{}]*overscroll-behavior[^{}]*\}/g)
+    expect(rules).toHaveLength(1)
+    expect(rules?.[0]).toMatch(/\.tab-bar--longer \{\s*overscroll-behavior: contain;\s*\}/)
+  })
+
   it('fix nothing to the window but the tab bar, sheets and toasts, which are not in the page', () => {
     const fixed = Object.entries(stylesheets).filter(([, css]) => /position:\s*fixed/.test(css))
     expect(fixed.map(([path]) => path).sort()).toEqual([

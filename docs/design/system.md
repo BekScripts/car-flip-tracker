@@ -31,7 +31,7 @@ One page for building every screen. It says what the app does: the values live i
 - **From 1,024px** it is the side menu, 196px wide, with Bid calculator as a sixth entry. The page beside it starts at the left and is at most 1,440px wide, with 24px on each side.
 - **One entry is marked:** the one of the screen that shows (`entryOf` in `screens.ts`). An address without a screen marks none. The tab bar has no Bid calculator, so it marks Cars there. A new screen needs an entry, and a test says so.
 - **`PageHeader`** comes first on every screen. It draws the `PageBand` across the whole page and names the browser tab.
-- **The side menu scrolls by itself** in a short window, and then the page stays where it is.
+- **The side menu scrolls by itself** in a short window, and then the page stays where it is. Where the whole menu fits, the page scrolls under the mouse there as anywhere.
 - **Larger text:** with the browser's zoom or font size the breakpoints move along, so the tab bar comes back. Where only the text is larger, the side menu takes at most a quarter of the window, and under 45rem of content the two columns go under each other.
 - **Nothing in `main` is fixed to the window.** From 1,024px `main` is a container, and a browser can take its edges for those of the window. Sheets are in the browser's top layer, and toasts are outside of `main`.
 

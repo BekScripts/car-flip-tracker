@@ -1,4 +1,12 @@
-import { lazy, Suspense, useLayoutEffect } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react'
 import { Link, Route, Switch, useLocation, useRouter } from 'wouter'
 import { ButtonLink } from './components/Button.tsx'
 import { Icon } from './components/Icon.tsx'
@@ -49,13 +57,15 @@ function TabBar() {
   const [location] = useLocation()
   const { parser } = useRouter()
   const menu = useMediaQuery(MENU)
+  const bar = useRef<HTMLDivElement>(null)
+  const longer = useLongerThanItsPlace(bar)
   const marked =
     // Not one of the screens, and only in the development build.
     import.meta.env.DEV && location === '/dev/components'
       ? '/more'
       : entryOf(location, menu, parser)
   return (
-    <div className="tab-bar">
+    <div ref={bar} className={longer ? 'tab-bar tab-bar--longer' : 'tab-bar'}>
       <span className="tab-bar__brand">Car Flip Tracker</span>
       <nav aria-label="Main">
         {TABS.filter(({ onlyInMenu }) => menu || onlyInMenu === undefined).map(
@@ -74,6 +84,29 @@ function TabBar() {
       </nav>
     </div>
   )
+}
+
+/**
+ * Whether the content of an element is higher than the element, kept up to date. For keeping the
+ * scrolling in a side menu that scrolls: on one that does not, the same style would stop the page
+ * from scrolling under the mouse.
+ */
+function useLongerThanItsPlace(ref: RefObject<HTMLElement | null>): boolean {
+  const [longer, setLonger] = useState(false)
+  useEffect(() => {
+    const element = ref.current
+    if (element === null || typeof ResizeObserver !== 'function') return
+    // Called once at the start. The content can also grow alone, such as with larger text.
+    const observer = new ResizeObserver(() => {
+      // Both are rounded, which can make a difference of 1 where everything fits.
+      setLonger(element.scrollHeight > element.clientHeight + 1)
+    })
+    for (const each of [element, ...element.children]) observer.observe(each)
+    return () => {
+      observer.disconnect()
+    }
+  }, [ref])
+  return longer
 }
 
 /**

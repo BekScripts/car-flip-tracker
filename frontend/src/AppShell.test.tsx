@@ -147,6 +147,48 @@ describe('the menu around every screen', () => {
     expect(marked()).toEqual(['Loans'])
   })
 
+  it('is known to be longer than its place only while it is', async () => {
+    const watched = new Map<Element, () => void>()
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private readonly changed: () => void
+        constructor(changed: () => void) {
+          this.changed = changed
+        }
+        observe(element: Element) {
+          watched.set(element, this.changed)
+        }
+        disconnect() {
+          watched.clear()
+        }
+      },
+    )
+    windowOf(DESK)
+    await open('/')
+    const bar = menu().parentElement
+    if (bar === null) throw new Error('The menu has nothing around it')
+    const sized = (content: number, place: number) => {
+      vi.spyOn(bar, 'scrollHeight', 'get').mockReturnValue(content)
+      vi.spyOn(bar, 'clientHeight', 'get').mockReturnValue(place)
+    }
+    const changed = (element: Element) => {
+      act(() => watched.get(element)?.())
+      return bar.classList.contains('tab-bar--longer')
+    }
+    sized(700, 700)
+    expect(changed(bar)).toBe(false)
+    // A lower window.
+    sized(342, 220)
+    expect(changed(bar)).toBe(true)
+    // A higher one, where rounding makes a difference of 1.
+    sized(701, 700)
+    expect(changed(bar)).toBe(false)
+    // The same window, and larger text.
+    sized(760, 700)
+    expect(changed(menu())).toBe(true)
+  })
+
   it('is not there when logged out', async () => {
     await stopServer()
     stubApi({ 'GET /api/auth/me': () => jsonResponse(401, { detail: 'Not logged in' }) })
