@@ -572,8 +572,12 @@ describe('which car it is', () => {
       [PHOTOS]: reply({ photos: [photo, { ...photo, id: 10 }], can_add: true }),
     })
     await ready()
-    const picture = top().querySelector('.page-band__picture img')
-    expect(picture?.getAttribute('src')).toBe('/api/files/9/small')
+    // Its room is there with the buttons. The photo comes a moment later: nothing waits for it.
+    expect(top().querySelector('.page-band__picture')).not.toBeNull()
+    await waitFor(() => {
+      const picture = top().querySelector('.page-band__picture img')
+      expect(picture?.getAttribute('src')).toBe('/api/files/9/small')
+    })
     expect([...top().querySelectorAll('.page-band__facts p')].map((line) => line.textContent)).toEqual([
       'VIN 4T1B11HK5JU000017',
       'Lot B-204',
