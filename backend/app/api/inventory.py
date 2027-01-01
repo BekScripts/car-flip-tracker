@@ -20,12 +20,13 @@ from app.api.alerts import Found, find_alerts, snoozes_of
 from app.api.bids import EstimatesBody, calculation
 from app.api.cars import Db, list_cars
 from app.api.comparison import saved_estimates
+from app.api.fields import WithoutInput
 from app.api.security import CurrentSession
 from app.cars import WORKING_STAGES
 from app.models import AlertKind, BidEstimate, Car, Stage, StoredFile, TitleType
 from app.results import CarResults, profit, results_of_cars
 
-router = APIRouter()
+router = APIRouter(route_class=WithoutInput)
 
 
 class ProfitKind(StrEnum):
