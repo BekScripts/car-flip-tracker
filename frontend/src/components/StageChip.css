@@ -1,0 +1,39 @@
+.stage-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 0.625rem;
+  border-radius: 0.25rem;
+  color: var(--on-accent);
+  font-size: var(--font-size-detail);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.stage-chip--bidding {
+  background: var(--stage-fill-bidding);
+}
+
+.stage-chip--bought {
+  background: var(--stage-fill-bought);
+}
+
+.stage-chip--shipping {
+  background: var(--stage-fill-shipping);
+}
+
+.stage-chip--repair {
+  background: var(--stage-fill-repair);
+}
+
+.stage-chip--listed {
+  background: var(--stage-fill-listed);
+}
+
+.stage-chip--sold {
+  background: var(--stage-fill-sold);
+}
+
+.stage-chip--lost {
+  background: var(--stage-fill-lost);
+}
