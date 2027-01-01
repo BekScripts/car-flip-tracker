@@ -7,6 +7,7 @@ import { DataTable } from './DataTable.tsx'
 import { EmptyLine } from './EmptyLine.tsx'
 import { FigureStrip } from './FigureStrip.tsx'
 import { PageBand } from './PageBand.tsx'
+import { PageHeader } from './PageHeader.tsx'
 import { Panel } from './Panel.tsx'
 import { Profit } from './Profit.tsx'
 import { SectionLinks } from './SectionLinks.tsx'
@@ -62,6 +63,31 @@ describe('PageBand', () => {
         (inOrder[i]?.compareDocumentPosition(element) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy()
     })
+  })
+})
+
+describe('PageHeader', () => {
+  it('passes on the parts of the band, with several buttons in a row of their own', () => {
+    const { container } = render(
+      <PageHeader
+        title="2018 Toyota Camry"
+        picture={<img src="/small.jpg" alt="" />}
+        beside={<StageChip stage="repair" />}
+        actions={<Button>List it</Button>}
+        below={<p>Below</p>}
+      >
+        <p>Lot B-204</p>
+      </PageHeader>,
+    )
+    expect(container.querySelector('.page-band__picture img')).not.toBeNull()
+    expect(container.querySelector('.page-band__name')?.textContent).toBe('2018 Toyota CamryRepair')
+    expect(container.querySelector('.page-band__facts')?.textContent).toBe('Lot B-204')
+    expect(screen.getByText('Below')).toBeDefined()
+    expect(container.querySelector('.page-band--beside')).toBeNull()
+    cleanup()
+    // One button stays beside the title, as before.
+    const one = render(<PageHeader title="Cars" action={<Button>Add car</Button>} />).container
+    expect(one.querySelector('.page-band--beside')).not.toBeNull()
   })
 })
 
@@ -140,6 +166,25 @@ describe('FigureStrip', () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'The car' }))
     })
+  })
+
+  it('has one line under the figures when only some of them failed', () => {
+    const some = [figures[0] ?? { label: '' }, { label: 'Expected sale', missing: 'Could not load' }]
+    const retry = vi.fn()
+    const partly = { title: 'Could not load all figures.', error: 'No connection.' }
+    const { container, rerender } = render(
+      <FigureStrip figures={some} partly={partly} onRetry={retry} />,
+    )
+    expect(container.querySelector('.figure-strip--waiting')).toBeNull()
+    expect(container.querySelector('dd')?.textContent).toBe('$10,907.08')
+    const line = container.querySelector('.figure-strip__state--under')
+    expect(line?.textContent).toBe('Could not load all figures. No connection.Try again')
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(retry).toHaveBeenCalledTimes(1)
+
+    rerender(<FigureStrip figures={some} partly="loading" />)
+    expect(screen.getByRole('status').className).toContain('figure-strip__state--under')
+    expect(container.querySelector('dd')?.textContent).toBe('$10,907.08')
   })
 })
 
