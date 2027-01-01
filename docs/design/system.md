@@ -2,17 +2,16 @@
 
 One page for building every screen. It says what the app does: the values live in `frontend/src/index.css` as custom properties, and every shared part, in each of its states, is on the component page (`/dev/components` in the development build). The mockups in [mockups/ledger.css](mockups/ledger.css) were the first draft of these rules. What was built is in [result.md](result.md).
 
-**The app is moving to the cockpit look (#156).** The rules and the shared parts below are ready, and no screen uses them yet. A new or changed screen follows them. The pages to aim for are in [mockups/cockpit/](mockups/cockpit/): open them in a browser at 1,366px (desk) or 390px (phone). They show layout and order. They are not code to copy, and where their words differ from the app's, the app's win. Until its issue is done, a screen keeps the old part:
+**The app is moving to the cockpit look (#156).** The rules and the shared parts below are ready. Every screen has the new menu, page band and ground (#159). What is inside the screens follows, and a new or changed screen uses the new parts. The pages to aim for are in [mockups/cockpit/](mockups/cockpit/): open them in a browser at 1,366px (desk) or 390px (phone). They show layout and order. They are not code to copy, and where their words differ from the app's, the app's win. Until its issue is done, a screen keeps the old part:
 
 | Old | New | Changes in |
 | --- | --- | --- |
-| `PageHeader` | `PageBand` | #159, for every page |
 | `StageBadge`, a bar before the name | `StageChip` at the top of a car, `StageMark` elsewhere | #160 to #163 |
 | `Figure` with smaller cents, `StatGroup` | `FigureStrip`, cents in full size | #160, #163, #164 |
 | The track under "Progress" | `StageStrip` | #160 |
 | One long car page | `SectionLinks` | #161 |
 | `EmptyState`, a dashed box | `EmptyLine` in a `Panel` | #161 to #164 |
-| Page `--bg`, stage marks `--stage-*` | `--page`, `--stage-mark-*` | with the screen |
+| Stage marks `--stage-*` | `--stage-mark-*` | with the screen |
 
 ## What goes where
 
@@ -24,6 +23,18 @@ One page for building every screen. It says what the app does: the values live i
 - **Empty is one line of text**, with its button in the heading row.
 - **The side menu** is dark in both themes.
 
+## The frame
+
+`AppShell` is around every screen: the menu, and the page beside it or above it.
+
+- **Up to 1,023px** the menu is a tab bar with five tabs: at the bottom on a phone, at the top from 768px.
+- **From 1,024px** it is the side menu, 196px wide, with Bid calculator as a sixth entry. The page beside it starts at the left and is at most 1,440px wide, with 24px on each side.
+- **One entry is marked:** the one of the screen that shows (`entryOf` in `screens.ts`). An address without a screen marks none. The tab bar has no Bid calculator, so it marks Cars there. A new screen needs an entry, and a test says so.
+- **`PageHeader`** comes first on every screen. It draws the `PageBand` across the whole page and names the browser tab.
+- **The side menu scrolls by itself** in a short window, and then the page stays where it is.
+- **Larger text:** with the browser's zoom or font size the breakpoints move along, so the tab bar comes back. Where only the text is larger, the side menu takes at most a quarter of the window, and under 45rem of content the two columns go under each other.
+- **Nothing in `main` is fixed to the window.** From 1,024px `main` is a container, and a browser can take its edges for those of the window. Sheets are in the browser's top layer, and toasts are outside of `main`.
+
 ## Color
 
 One accent, petrol teal. It marks the one main action of a screen, the current tab, links, the focus ring and selected filters, and nothing else. Status colors appear only together with a word or a sign. Warning is for what is late or over, never for a normal next step. Green and red are only for profit and loss, for errors, and for deleting.
@@ -34,17 +45,17 @@ Contrast is WCAG 2.2, measured for each pair by [contrast.py](contrast.py) (run 
 
 | Role | Color | On | Contrast |
 | --- | --- | --- | --- |
-| Text | `#16191d` | surface `#ffffff` / page `#f4f5f6` | 17.6 / 16.2 |
-| Secondary text | `#545e69` | surface / page / raised `#eceef0` | 6.6 / 6.1 / 5.7 |
-| Accent text, links | `#0d6470` | surface / page | 6.8 / 6.3 |
+| Text | `#16191d` | surface `#ffffff` / page `#eef0f2` | 17.6 / 15.4 |
+| Secondary text | `#545e69` | surface / page / raised `#eceef0` | 6.6 / 5.8 / 5.7 |
+| Accent text, links | `#0d6470` | surface / page | 6.8 / 6.0 |
 | Main button label, and the name, count and mark of a chosen filter | `#ffffff` | accent `#0d6470` | 6.8 |
 | Delete button in a confirmation, and "over your max" label | `#ffffff` | loss fill `#b3261e` | 6.5 |
 | Profit | `#17703a` | surface / profit band `#e8f5ec` | 6.2 / 5.5 |
 | Loss | `#b3261e` | surface / loss band `#fdecea` | 6.5 / 5.7 |
 | Overdue, warning | `#8f5200` | surface / warning band `#fff4e0` | 6.2 / 5.7 |
 | Text on the warning band, and a total row | `#16191d` | warning band / raised | 16.2 / 15.2 |
-| Edge of the warning band | `#8f5200` | page | 5.7 |
-| Field and button borders | `#7d8792` | surface / page | 3.7 / 3.3 |
+| Edge of the warning band | `#8f5200` | page | 5.4 |
+| Field and button borders | `#7d8792` | surface / page | 3.7 / 3.2 |
 | Focus ring | `#0d6470` | surface | 6.8 |
 | Hairlines between rows | `#dfe3e7` | surface | decoration only, never the only edge of a control |
 
@@ -146,7 +157,7 @@ Section headings are short sentences in sentence case ("In progress", "Cost so f
 - Rows are at least 60px tall, with 16px on each side. On a phone a row is about 65px, and about 89px when a long name takes its second line. A name never takes a third. Rows are separated by hairlines inside one panel, not boxed one by one.
 - Cells that sit side by side, such as the stage counts on Home, wrap onto a second line on a narrow phone rather than squeeze a word into the next cell. The stage track runs down its panel, and across once the panel is at least 544px wide. So it runs down in the right column at a desk too.
 - Two short amounts or facts under a row title, such as "Estimate $500.00 · So far $620.00", wrap between them, and the dot between them goes with the wrap: no line ends with a dot.
-- Two columns from 900px on: about 60% for the work and 40% for the money. The page is at most 1,200px wide.
+- Two columns from 900px on: about 60% for the work and 40% for the money. Beside the side menu they are 436 and 320px at 1,024px.
 
 ## Icons
 
@@ -158,7 +169,7 @@ Section headings are short sentences in sentence case ("In progress", "Cost so f
 
 Each is in `frontend/src/components/`, and on the component page in every state. They only show what they are given: none of them loads or works out anything.
 
-- **`PageBand`:** the band across the top of a page. Back link, picture, title with what stands beside it, facts, buttons, and below them what belongs to the whole page. No picture, no empty place for one. On a phone the buttons fill a row of their own. It does not name the browser tab.
+- **`PageBand`:** the band across the top of a page. Back link, picture, title with what stands beside it, facts, buttons, and below them what belongs to the whole page. No picture, no empty place for one. On a phone the buttons fill a row of their own, or stay beside the title with `actionsBeside`, as long as both fit. The band of a screen runs from edge to edge, and its words line up with the page. It does not name the browser tab: `PageHeader` does.
 - **`FigureStrip`:** three to five figures, each with a label, a value and one line under it. In one row at a desk, and two beside each other on a phone. An amount never breaks. What there is none of is said in words, such as "No plan yet", never as $0.00. Give it the labels while it loads, so that loading and a failed load take the same room. Try again is in the strip.
 - **`StageChip`, `StageMark`:** see Color. Always with the name.
 - **`StageStrip`:** the stages from Bought to Sold with their days, across at every width. With larger text the steps wrap to another row. On a phone it leaves out the dates, so they also have to be somewhere else. Bidding and lost have none.
@@ -259,7 +270,7 @@ Each signal has a non-color carrier, so it reads the same in grayscale or for co
 | Over the max bid | "Over your max by $1.00. Stop." and ✕ | red band (as now) |
 | Error | "Could not …" and a warning icon | red band |
 | Selected filter | filled background and `aria-pressed` | accent |
-| Current tab | heavier icon, underline on a desk, and `aria-current` | accent |
+| Current tab or entry of the menu | heavier icon, a line (above it on a phone, under it on a tablet, left of it in the side menu), and `aria-current` | accent, or `--rail-mark` in the side menu |
 
 ## States
 

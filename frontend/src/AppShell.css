@@ -178,8 +178,8 @@ html:has(.tab-bar) {
     padding-top: max(1rem, env(safe-area-inset-top));
   }
 
-  /* In the middle of the page, not of the window. */
-  .toast-area {
+  /* In the middle of the page, not of the window. Stronger than Toast.css, which comes later. */
+  body .toast-area {
     left: var(--menu-width);
   }
 
