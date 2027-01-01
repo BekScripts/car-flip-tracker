@@ -36,7 +36,7 @@ export const TABS: readonly Tab[] = [
   {
     path: '/cars',
     label: 'Cars',
-    icon: 'M5 17H3v-5l2-5h14l2 5v5h-2M3 12h18M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0m6 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+    icon: ICONS.car,
   },
   {
     path: '/loans',

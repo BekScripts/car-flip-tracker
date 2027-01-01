@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearch } from 'wouter'
 import { Button } from '../components/Button.tsx'
+import { CarPicture } from '../cars/SmallPicture.tsx'
 import { DataTable } from '../components/DataTable.tsx'
 import { EmptyLine } from '../components/EmptyLine.tsx'
 import { FigureStrip, type StripFigure } from '../components/FigureStrip.tsx'
@@ -206,6 +207,9 @@ export function CockpitExamples() {
         </Panel>
         <Panel title="In progress" count={CARS.length}>
           <CarTable />
+        </Panel>
+        <Panel title="The same, where each row opens something" count={CARS.length}>
+          <CarTable opens />
         </Panel>
       </Example>
     </>
@@ -447,12 +451,17 @@ const CARS: readonly ExampleCar[] = [
   },
 ]
 
-function CarTable() {
+/** With `opens` also a picture before each name. Here a row opens this page again. */
+function CarTable({ opens = false }: { opens?: boolean }) {
   return (
     <DataTable
       name="In progress"
       rows={CARS}
       rowKey={({ name }) => name}
+      {...(opens && {
+        to: () => '/dev/components',
+        picture: () => <CarPicture photoId={null} round={null} />,
+      })}
       columns={[
         {
           head: 'Car',
