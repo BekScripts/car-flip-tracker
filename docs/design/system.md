@@ -158,6 +158,7 @@ Section headings are short sentences in sentence case ("In progress", "Cost so f
 - Cells that sit side by side, such as the stage counts on Home, wrap onto a second line on a narrow phone rather than squeeze a word into the next cell. The stage track runs down its panel, and across once the panel is at least 544px wide. So it runs down in the right column at a desk too.
 - Two short amounts or facts under a row title, such as "Estimate $500.00 · So far $620.00", wrap between them, and the dot between them goes with the wrap: no line ends with a dot.
 - Two columns from 900px on: about 60% for the work and 40% for the money. Beside the side menu they are 436 and 320px at 1,024px.
+- The page of the bid calculator has its two columns from 1,024px: the maximum, the current bid and its answer on the left, which stay in view, and the plan on the right. In a window under 640px high, or where larger text leaves no room, they do not stay. On a car's page the calculator has one column.
 
 ## Icons
 

@@ -4,6 +4,7 @@ import type { BidDefaults, Calculation, SavedEstimates } from '../api/bids.ts'
 import type { CarDetail } from '../api/cars.ts'
 import App from '../App.tsx'
 import { jsonResponse, stubApi } from '../testing.ts'
+import bidsCss from './bids.css?raw'
 
 afterEach(() => {
   cleanup()
@@ -751,5 +752,118 @@ describe('the bidding defaults', () => {
     expect(within(section).getByRole('link', { name: 'Bid calculator' }).getAttribute('href')).toBe(
       '/bid',
     )
+  })
+})
+
+describe('the two places of the calculator', () => {
+  /** Headings, results and everything Tab can reach, in the order of the page. */
+  const inOrder = (part: HTMLElement) =>
+    [
+      ...part.querySelectorAll<HTMLElement>('h2, h3, [aria-label], .bid-answer, input, select, button'),
+    ]
+      .filter((element) => element.closest('[hidden]') === null)
+      .map((element) => {
+        if (element.matches('.bid-answer')) return element.textContent
+        if (element instanceof HTMLInputElement) return `[${element.labels?.[0]?.textContent ?? ''}]`
+        return element.getAttribute('aria-label') ?? element.textContent
+      })
+
+  const CALCULATOR = [
+    'Maximum bid',
+    '[Current bid]',
+    '✕ Over your max by $2,455.00. Stop.Expected profit at $9,000.00: −\u2060$300.00 (24.99%)' +
+      'Auction fees $754.60, total cost $9,600.60',
+    'Estimates',
+    '[Expected sale price]',
+    '[Repairs]',
+    '[Shipping]',
+    '[Selling costs]',
+    '[Other costs]',
+    'Fees 10% + $100.00 · Target 25% of the cost',
+  ]
+
+  const replies = {
+    'GET /api/auth/me': loggedIn,
+    'GET /api/bid-defaults': () => jsonResponse(200, DEFAULTS),
+    'GET /api/cars/9': () => jsonResponse(200, makeCar()),
+    'GET /api/cars/9/bid-estimates': () =>
+      jsonResponse(200, { ...ESTIMATES, saved: true, max_bid: CALCULATED.max_bid }),
+    'POST /api/bid-calculation': () => jsonResponse(200, atBid(900_000, -30_000)),
+  }
+
+  async function openAt(path: string) {
+    stubApi(replies)
+    window.history.replaceState(null, '', path)
+    render(<App />)
+    await screen.findByLabelText('Current bid')
+    if (path === '/bid') typeEstimates()
+    type('Current bid', '9,000')
+    await screen.findByText(/Over your max/)
+    const calculator = document.querySelector<HTMLElement>('.bid-calculator')
+    if (calculator === null) throw new Error('Expected the calculator')
+    return calculator
+  }
+
+  it('have the answer before the plan behind it, in one order, on its own page', async () => {
+    expect(inOrder(await openAt('/bid'))).toEqual([
+      ...CALCULATOR,
+      'Save as a car',
+      '[Year]',
+      '[Make]',
+      '[Model]',
+      'Save as a car',
+    ])
+    // Read out at once, where it stands.
+    expect(screen.getByRole('alert').textContent).toBe('✕ Over your max by $2,455.00. Stop.')
+  })
+
+  it('have the same order on the page of a car', async () => {
+    const calculator = await openAt('/cars/9')
+    expect(inOrder(calculator)).toEqual([
+      ...CALCULATOR,
+      'Save estimates',
+      'Use $6,545 as the car’s max bid',
+    ])
+    expect(screen.getByRole('alert').textContent).toBe('✕ Over your max by $2,455.00. Stop.')
+  })
+
+  it('keep the maximum, the current bid and its answer together, and apart from the plan', async () => {
+    const calculator = await openAt('/bid')
+    const [result, plan] = calculator.children
+    for (const part of [maxBid(), screen.getByLabelText('Current bid'), screen.getByRole('alert')]) {
+      expect(result?.contains(part)).toBe(true)
+    }
+    for (const part of [
+      screen.getByLabelText('Repairs'),
+      screen.getByRole('button', { name: 'Save as a car' }),
+    ]) {
+      expect(plan?.contains(part)).toBe(true)
+    }
+    expect(calculator.closest('.bid-page')).not.toBeNull()
+  })
+
+  it('leave the page of a car without the columns, what stays in view and the smaller headings', async () => {
+    const calculator = await openAt('/cars/9')
+    expect(calculator.closest('.bid-page')).toBeNull()
+
+    const css = bidsCss.replaceAll(/\/\*[^]*?\*\//g, '')
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector = '', body = '']) => ({
+      selector: selector.trim(),
+      body,
+    }))
+    const own = rules.filter(({ selector }) => selector.startsWith('.bid-page '))
+    const shared = rules.filter((rule) => !own.includes(rule))
+    expect(own.some(({ body }) => body.includes('position: sticky'))).toBe(true)
+    expect(shared.filter(({ body }) => /sticky|grid/.test(body))).toEqual([])
+    // The headings as they were, and the two groups as if they were not there.
+    const bodyOf = (selector: string) =>
+      shared.find((rule) => rule.selector === selector)?.body.replaceAll(/\s+/g, ' ').trim()
+    expect(bodyOf('.bid-calculator__heading')).toBe('margin: 0.5rem 0 0; font-size: 1rem;')
+    expect(bodyOf('.bid-calculator__result,\n.bid-calculator__plan')).toBe('display: contents;')
+
+    // And nothing of it on a phone or a tablet.
+    const [narrow = '', desk] = css.split('@media (min-width: 64rem)')
+    expect(desk).toBeDefined()
+    expect(narrow).not.toMatch(/sticky|grid/)
   })
 })

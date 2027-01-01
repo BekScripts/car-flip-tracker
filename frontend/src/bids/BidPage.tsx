@@ -29,9 +29,12 @@ export default function BidPage() {
 function Calculator({ defaults }: { defaults: BidDefaults }) {
   const [draft, setDraft] = useState(() => draftOf(defaults))
   return (
-    <BidCalculator draft={draft} onChange={setDraft}>
-      {(figures) => <SaveAsCar draft={draft} figures={figures} />}
-    </BidCalculator>
+    // The look of this page hangs on this class, so a car's page keeps its own.
+    <div className="bid-page">
+      <BidCalculator draft={draft} onChange={setDraft}>
+        {(figures) => <SaveAsCar draft={draft} figures={figures} />}
+      </BidCalculator>
+    </div>
   )
 }
 
