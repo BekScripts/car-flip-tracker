@@ -51,11 +51,34 @@ describe('stylesheets', () => {
     const css = stylesheets['./AppShell.css'] ?? ''
     const rules = [...css.matchAll(/html:has\(\.tab-bar\) \{([^}]*)\}/g)].map((match) => match[1])
     const besideTheBar = 'calc\\(var\\(--tab-bar-height\\) .*\\+ 1rem\\)'
-    // On a phone the tab bar is at the bottom, and from 48rem on at the top.
-    expect(rules).toHaveLength(2)
+    // On a phone the tab bar is at the bottom, from 48rem on at the top, and from 64rem on at the side.
+    expect(rules).toHaveLength(3)
     expect(rules[0]).toMatch(/scroll-padding-top: 1rem;/)
     expect(rules[0]).toMatch(new RegExp(`scroll-padding-bottom: ${besideTheBar};`))
     expect(rules[1]).toMatch(new RegExp(`scroll-padding-top: ${besideTheBar};`))
     expect(rules[1]).toMatch(/scroll-padding-bottom: 1rem;/)
+    expect(rules[2]).toMatch(/scroll-padding-top: 1rem;/)
+    expect(rules[2]).toMatch(/scroll-padding-bottom: 1rem;/)
+  })
+
+  it('only measure the page beside the side menu, so that a phone never gets the rules for it', () => {
+    const css = stylesheets['./AppShell.css'] ?? ''
+    const [before = '', beside = '', ...more] = css.split('@media (min-width: 64rem) {')
+    expect(more).toEqual([])
+    expect(before).not.toContain('container')
+    expect(beside).toContain('container: page / inline-size;')
+    expect(beside).toContain('@container page (width < 45rem)')
+    // The name is used nowhere else.
+    const named = Object.entries(stylesheets).filter(([, each]) => /@container page\b/.test(each))
+    expect(named.map(([path]) => path)).toEqual(['./AppShell.css'])
+  })
+
+  it('fix nothing to the window but the tab bar, sheets and toasts, which are not in the page', () => {
+    const fixed = Object.entries(stylesheets).filter(([, css]) => /position:\s*fixed/.test(css))
+    expect(fixed.map(([path]) => path).sort()).toEqual([
+      './AppShell.css',
+      './components/Sheet.css',
+      './components/Toast.css',
+    ])
   })
 })
