@@ -7,6 +7,7 @@ import datetime as dt
 import logging
 import threading
 import time
+import uuid
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -29,6 +30,7 @@ from app.models import (
     AlertSnooze,
     BidEstimate,
     Car,
+    CarNote,
     Expense,
     Loan,
     LoanPayment,
@@ -137,6 +139,7 @@ def left_behind(target: Car | Loan) -> dict[str, int]:
         children = [
             AlertSnooze,
             BidEstimate,
+            CarNote,
             Expense,
             LoanPayment,
             LoanShare,
@@ -214,6 +217,37 @@ def change_offer(client: TestClient, db: Session, owner: User) -> Race:
 def delete_offer(client: TestClient, db: Session, owner: User) -> Race:
     car = bought(db, owner)
     return Race(call("DELETE", f"/offers/{saved_offer(db, car).id}"), car)
+
+
+def saved_note(db: Session, car: Car) -> CarNote:
+    note = CarNote(car_id=car.id, key=uuid.uuid4(), body=BUYER)
+    db.add(note)
+    db.commit()
+    return note
+
+
+def add_note(client: TestClient, db: Session, owner: User) -> Race:
+    car = bought(db, owner)
+    body = {"key": str(uuid.uuid4()), "body": NOTE}
+    return Race(call("POST", f"/cars/{car.id}/notes", body), car)
+
+
+def change_note(client: TestClient, db: Session, owner: User) -> Race:
+    car = bought(db, owner)
+    note = saved_note(db, car)
+    body = {"body": NOTE, "updated_at": note.updated_at.isoformat()}
+    return Race(call("PUT", f"/cars/{car.id}/notes/{note.id}", body), car)
+
+
+def delete_note(client: TestClient, db: Session, owner: User) -> Race:
+    car = bought(db, owner)
+    note = saved_note(db, car)
+    path = f"/cars/{car.id}/notes/{note.id}"
+    return Race(lambda client: client.delete(f"/api{path}", params=as_sent(note)), car)
+
+
+def as_sent(note: CarNote) -> dict[str, str]:
+    return {"updated_at": note.updated_at.isoformat()}
 
 
 def saved_item(db: Session, car: Car, **fields: Any) -> PaperworkItem:
@@ -402,6 +436,9 @@ RACES: dict[str, tuple[Setup, int, int]] = {
     "add offer": (add_offer, 201, 404),
     "change offer": (change_offer, 200, 404),
     "delete offer": (delete_offer, 200, 404),
+    "add note": (add_note, 201, 404),
+    "change note": (change_note, 200, 404),
+    "delete note": (delete_note, 204, 404),
     "tick item": (tick_item, 200, 404),
     "change item": (change_item, 200, 404),
     "untick item": (untick_item, 200, 404),

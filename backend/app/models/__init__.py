@@ -10,6 +10,7 @@ from app.models.dealer import DealerLicense
 from app.models.expenses import Expense, ExpenseCategory
 from app.models.files import MediaType, StoredFile
 from app.models.loans import Loan, LoanPayment, LoanShare
+from app.models.notes import CarNote
 from app.models.offers import Offer
 from app.models.overhead import Overhead, OverheadAmountChange, OverheadCategory, Repeat
 from app.models.paperwork import ChecklistItem, PaperworkItem
@@ -23,6 +24,7 @@ __all__ = [
     "BidDefaults",
     "BidEstimate",
     "Car",
+    "CarNote",
     "ChecklistItem",
     "DealerLicense",
     "Expense",

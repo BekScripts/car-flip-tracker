@@ -7,6 +7,7 @@ import type { DealerLicense } from './api/dealer.ts'
 import type { Expense } from './api/expenses.ts'
 import type { SavedFile } from './api/files.ts'
 import type { LoanDetail, Payment } from './api/loans.ts'
+import type { Note } from './api/notes.ts'
 import type { Offer } from './api/offers.ts'
 import type { Overhead } from './api/overhead.ts'
 import type { PaperworkEntry } from './api/paperwork.ts'
@@ -19,6 +20,10 @@ export interface Records {
   expenses: Expense[]
   loan: LoanDetail
   offers: Offer[]
+  /** Of the car, newest first. */
+  notes: Note[]
+  /** What was added with each key, so that the same key never adds a second note. */
+  noteKeys: Record<string, Note>
   overhead: Overhead[]
   license: DealerLicense
   estimates: SavedEstimates
@@ -155,6 +160,8 @@ export function makeRecords(changes: Partial<Records> = {}): Records {
         with_payoff: null,
       },
     ],
+    notes: [{ ...times, id: 31, body: 'Two keys' }],
+    noteKeys: {},
     overhead: [
       {
         ...times,
@@ -317,6 +324,23 @@ function answer(db: Records, method: string, path: string, body: Body): unknown 
       return { break_even_cents: 1000000, offers: db.offers }
     case 'PUT /api/offers/1':
       return change(db.offers, 1)
+    case 'GET /api/cars/1/notes':
+      return { time_zone: 'America/New_York', notes: db.notes }
+    case 'POST /api/cars/1/notes': {
+      const key = body.key as string
+      const known = db.noteKeys[key]
+      if (known) return known
+      const now = new Date().toISOString()
+      const added = { id: 32 + db.notes.length, body: body.body as string, created_at: now, updated_at: now }
+      db.noteKeys[key] = added
+      db.notes = [added, ...db.notes]
+      return added
+    }
+    case 'PUT /api/cars/1/notes/31':
+      return change(db.notes, 31, { body: body.body, updated_at: '2026-12-30T15:00:00.123456Z' })
+    case 'DELETE /api/cars/1/notes/31':
+      db.notes = db.notes.filter(({ id }) => id !== 31)
+      return null
     case 'GET /api/cars/1/paperwork':
       return { items: db.paperwork, missing: 1 }
     case 'PUT /api/cars/1/paperwork/title_received':

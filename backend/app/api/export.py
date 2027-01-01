@@ -25,6 +25,7 @@ from app.models import (
     BidDefaults,
     BidEstimate,
     Car,
+    CarNote,
     DealerLicense,
     Expense,
     Loan,
@@ -85,6 +86,7 @@ TRANSACTIONS_HEADER = [
 # they were added. Nothing about logging in is exported: no password, session or failed login.
 EXPORTED: tuple[Any, ...] = (
     Car,
+    CarNote,
     StageChange,
     Expense,
     BidDefaults,

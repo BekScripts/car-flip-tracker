@@ -216,7 +216,7 @@ def test_deleting_a_car_deletes_its_expenses_and_stage_changes(db: Session) -> N
 @pytest.mark.parametrize(
     ("make_row", "column"),
     [
-        (lambda db: make_car(db, make_user(db)), "notes"),
+        (lambda db: make_car(db, make_user(db)), "damage_notes"),
         (lambda db: make_expense(db, make_car(db, make_user(db))), "vendor"),
     ],
     ids=["car", "expense"],

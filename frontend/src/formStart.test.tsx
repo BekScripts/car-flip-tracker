@@ -135,6 +135,17 @@ const SHEETS: SheetCase[] = [
     ownGuard: true,
   },
   {
+    name: 'a note',
+    path: '/cars/1',
+    openForm: () => {
+      press(/^Edit the note of/)
+    },
+    field: { label: 'Note', before: 'Two keys', after: 'One key', api: 'body', value: 'One key' },
+    other: { label: 'Note', value: 'One key' },
+    submit: 'Save',
+    request: 'PUT /api/cars/1/notes/31',
+  },
+  {
     name: 'a paperwork item',
     path: '/cars/1',
     openForm: () => {
@@ -262,6 +273,7 @@ describe('a sheet opened while everything loads again after coming back', () => 
     if (each.name === 'a payment') Object.assign(db.loan.payments[0] ?? {}, { [api]: value })
     if (each.name === 'a sale') Object.assign(db.car, { [api]: value })
     if (each.name === 'an offer') Object.assign(db.offers[0] ?? {}, { [api]: value })
+    if (each.name === 'a note') Object.assign(db.notes[0] ?? {}, { [api]: value })
     if (each.name === 'a paperwork item') Object.assign(db.paperwork[0] ?? {}, { [api]: value })
     if (each.name === 'an overhead cost') Object.assign(db.overhead[0] ?? {}, { [api]: value })
     if (each.name === 'the dealer license') Object.assign(db.license, { [api]: value })

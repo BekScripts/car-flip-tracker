@@ -32,6 +32,15 @@ export function formatDayOf(time: string): string {
   return onThisDevice.format(new Date(time))
 }
 
+/** A time that the API sends, in a time zone such as "America/New_York": "Dec 29, 2026, 8:00 PM". */
+export function formatMoment(time: string, timeZone: string): string {
+  const moment = new Date(time)
+  const show = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat('en-US', { ...options, timeZone }).format(moment)
+  // Apart, because Safari writes "at" between the two.
+  return `${show({ dateStyle: 'medium' })}, ${show({ timeStyle: 'short' })}`
+}
+
 /** Today on this device, as "2026-12-29". */
 export function today(): string {
   const now = new Date()
