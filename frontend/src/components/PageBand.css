@@ -86,6 +86,21 @@
   width: auto;
 }
 
+/* As an option beside the title, where both fit. */
+.page-band--beside .page-band__top {
+  align-items: center;
+}
+
+.page-band--beside .page-band__actions,
+.page-band--beside .page-band__actions > * {
+  flex: 0 0 auto;
+}
+
+/* Also where a screen puts something around its buttons. */
+.page-band--beside .page-band__actions .button {
+  width: auto;
+}
+
 .page-band__below {
   display: flex;
   flex-direction: column;
@@ -126,5 +141,24 @@
   .page-band__actions,
   .page-band__actions > * {
     flex: 0 0 auto;
+  }
+}
+
+/*
+ * The band of a screen. Its words line up with what is below it, and its fill and its line run on to
+ * both edges of the window. They are painted outside of the band as a border image, which takes no
+ * room: nothing scrolls sideways, and nothing is cut off for it, such as an open menu.
+ */
+.page-band--page {
+  padding-inline: 0;
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+  background: none;
+  border-image: linear-gradient(var(--surface) calc(100% - 1px), var(--hairline) 0) fill 0 / 0 / 0
+    100vw;
+}
+
+@media (min-width: 48rem) {
+  .page-band--page {
+    padding-top: 1rem;
   }
 }

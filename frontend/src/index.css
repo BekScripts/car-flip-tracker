@@ -5,7 +5,8 @@
  */
 :root {
   color-scheme: light dark;
-  --bg: #f4f5f6;
+  /* The ground of a page, and of a sheet. */
+  --page: #eef0f2;
   --surface: #ffffff;
   /* Under a total row, a hovered row and the track of a bar. */
   --raised: #eceef0;
@@ -41,16 +42,17 @@
   --stage-lost: #7d8792;
 
   /*
-   * The cockpit look (#156). Only the new shared parts use these, until each screen moves over.
-   * The ground of a page, and the side menu, which is dark in both themes. The accent is too weak
-   * on the menu, so its focus ring and its current entry take --rail-mark.
+   * The side menu, which is dark in both themes. The accent is too weak on it, so its focus ring
+   * and its current entry take --rail-mark.
    */
-  --page: #eef0f2;
   --rail: #131b22;
   --rail-text: #c3ccd5;
   --rail-current: #22303b;
   --rail-mark: #6fcfd9;
-  /* A stage as a fill under --on-accent text, the same in both themes. */
+  /*
+   * The stages of the cockpit look (#156). Only the new shared parts use these, until each screen
+   * moves over. As a fill under --on-accent text, the same in both themes.
+   */
   --stage-fill-bidding: #6d44a6;
   --stage-fill-bought: #2f64c2;
   --stage-fill-shipping: #0f6f86;
@@ -97,13 +99,13 @@
   /* Every amount: digits of the same width, so they line up. */
   font-variant-numeric: tabular-nums;
   color: var(--text);
-  background: var(--bg);
+  background: var(--page);
   -webkit-text-size-adjust: 100%;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1114;
+    --page: #0f1114;
     --surface: #171a1e;
     --raised: #20252a;
     --text: #ebeef1;
@@ -128,7 +130,6 @@
     --stage-listed: #a7c95a;
     --stage-sold: #5fd08b;
     --stage-lost: #8b95a0;
-    --page: #0f1114;
     --rail: #0a0d10;
     --stage-mark-bidding: #b28be8;
     --stage-mark-bought: #7fa7f0;

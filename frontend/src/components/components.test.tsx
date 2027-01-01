@@ -270,4 +270,22 @@ describe('PageHeader', () => {
     expect(back.textContent).toBe('Cars')
     expect(back.firstElementChild?.tagName).toBe('svg')
   })
+
+  it('draws the band of a screen, with its facts and its button, and names the browser tab', () => {
+    const { container } = render(
+      <PageHeader title="Home" action={<Button>Add car</Button>}>
+        Friday, Jan 1, 2027
+      </PageHeader>,
+    )
+    expect(document.title).toBe('Home · Car Flip Tracker')
+    const band = container.querySelector('header')
+    expect(band?.className).toBe('page-band page-band--page page-band--beside')
+    expect(band?.textContent).toBe('HomeFriday, Jan 1, 2027Add car')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Home')
+  })
+
+  it('leaves no empty place for a button that is not there yet', () => {
+    const { container } = render(<PageHeader title="Loans" action={false} />)
+    expect(container.querySelector('.page-band__top')?.childElementCount).toBe(1)
+  })
 })

@@ -1,6 +1,6 @@
 /** The color custom properties of index.css, as shown on the component page. */
 export const COLOR_TOKENS = [
-  'bg',
+  'page',
   'surface',
   'raised',
   'text',
@@ -25,7 +25,6 @@ export const COLOR_TOKENS = [
   'stage-listed',
   'stage-sold',
   'stage-lost',
-  'page',
   'rail',
   'rail-text',
   'rail-current',

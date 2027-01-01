@@ -5,7 +5,10 @@ import './PageBand.css'
 
 interface PageBandProps {
   title: string
-  /** The title is the h1 of a screen. Only an example on the component page is lower. */
+  /**
+   * The title is the h1 of a screen, and its band runs across the whole page. Only an example on the
+   * component page is lower.
+   */
   level?: 1 | 3
   /** Where the back link goes. The installed app has no browser back button. */
   back?: { to: string; label: string }
@@ -17,6 +20,8 @@ interface PageBandProps {
   children?: ReactNode
   /** One main Button, and others such as a MenuButton. */
   actions?: ReactNode
+  /** Keeps the actions beside the title on a phone too, where both fit. For one short button. */
+  actionsBeside?: boolean
   /** What belongs to the whole page: a StageStrip, a FigureStrip, SectionLinks. */
   below?: ReactNode
 }
@@ -33,11 +38,15 @@ export function PageBand({
   beside,
   children,
   actions,
+  actionsBeside = false,
   below,
 }: PageBandProps) {
   const Title = `h${String(level)}` as 'h1' | 'h3'
+  const classes = ['page-band']
+  if (level === 1) classes.push('page-band--page')
+  if (actionsBeside) classes.push('page-band--beside')
   return (
-    <header className="page-band">
+    <header className={classes.join(' ')}>
       {back && (
         <Link to={back.to} className="page-band__back">
           <Icon name="back" />

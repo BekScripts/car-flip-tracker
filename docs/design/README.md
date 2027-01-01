@@ -13,6 +13,19 @@ The new shared parts on the component page, before any screen uses them (#158). 
 | Light | [parts-390-light.webp](img/cockpit/parts-390-light.webp) | [parts-1280-light.webp](img/cockpit/parts-1280-light.webp) |
 | Dark | [parts-390-dark.webp](img/cockpit/parts-390-dark.webp) | [parts-1280-dark.webp](img/cockpit/parts-1280-dark.webp) |
 
+The frame around every page (#159). Each picture shows `main` at `9afc267` on the left and the new frame on the right:
+
+| | Phone, 390px | Small desk, 1,024px | Desk, 1,280px |
+| --- | --- | --- | --- |
+| Home | [light](img/cockpit/frame-home-390-light.webp) and [dark](img/cockpit/frame-home-390-dark.webp) | [light](img/cockpit/frame-home-1024-light.webp) and [dark](img/cockpit/frame-home-1024-dark.webp) | [light](img/cockpit/frame-home-1280-light.webp) and [dark](img/cockpit/frame-home-1280-dark.webp) |
+| Cars | [light](img/cockpit/frame-cars-390-light.webp) and [dark](img/cockpit/frame-cars-390-dark.webp) | [light](img/cockpit/frame-cars-1024-light.webp) and [dark](img/cockpit/frame-cars-1024-dark.webp) | [light](img/cockpit/frame-cars-1280-light.webp) and [dark](img/cockpit/frame-cars-1280-dark.webp) |
+| A car | [light](img/cockpit/frame-car-390-light.webp) and [dark](img/cockpit/frame-car-390-dark.webp) | [light](img/cockpit/frame-car-1024-light.webp) and [dark](img/cockpit/frame-car-1024-dark.webp) | [light](img/cockpit/frame-car-1280-light.webp) and [dark](img/cockpit/frame-car-1280-dark.webp) |
+| A loan | [light](img/cockpit/frame-loan-390-light.webp) and [dark](img/cockpit/frame-loan-390-dark.webp) |  | [light](img/cockpit/frame-loan-1280-light.webp) and [dark](img/cockpit/frame-loan-1280-dark.webp) |
+| Overhead | [light](img/cockpit/frame-overhead-390-light.webp) and [dark](img/cockpit/frame-overhead-390-dark.webp) |  | [light](img/cockpit/frame-overhead-1280-light.webp) and [dark](img/cockpit/frame-overhead-1280-dark.webp) |
+| Bid calculator | [light](img/cockpit/frame-bid-390-light.webp) and [dark](img/cockpit/frame-bid-390-dark.webp) |  | [light](img/cockpit/frame-bid-1280-light.webp) and [dark](img/cockpit/frame-bid-1280-dark.webp) |
+
+Made-up data in the development stack, and production builds of both. Captured like the images below, except that the window was made as high as the page. So the tab bar is at the bottom and the side menu goes all the way down, without moving anything.
+
 ## The redesign (#63)
 
 The proposal of #64: what the app looked like, two directions for the new look, and a plan to build the chosen one. **Aziz chose A, Ledger** ([decision.md](decision.md)), and **it is built**: all eight steps of [plan.md](plan.md) are done. The pages below the result are kept as the record of how it was decided.

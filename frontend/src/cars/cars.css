@@ -318,11 +318,6 @@ a.link-text {
   display: none;
 }
 
-/* The stage, and the price that goes with it, read as part of the title above. */
-.car > .page-header + .car-summary {
-  margin-top: -1rem;
-}
-
 .car-summary {
   display: flex;
   flex-wrap: wrap;

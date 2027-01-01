@@ -45,7 +45,9 @@
   outline-offset: -4px;
 }
 
+/* Every screen starts with its band, at the very top. */
 .page--tabs {
+  padding-top: 0;
   padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 1.5rem);
 }
 
@@ -91,12 +93,131 @@ html:has(.tab-bar) {
 
   .page--tabs {
     max-width: 60rem;
-    padding-top: 1.5rem;
     padding-bottom: 3rem;
   }
 
   /* No tab bar down here. */
   .toast-area {
     bottom: 1.5rem;
+  }
+}
+
+/* At a desk the menu stands on the left, with the page beside it. */
+@media (min-width: 64rem) {
+  html:has(.tab-bar) {
+    /* Less than a quarter of the window, also where only the text is larger. */
+    --menu-width: min(12.25rem, 25vw);
+    scroll-padding-top: 1rem;
+    scroll-padding-bottom: 1rem;
+  }
+
+  .shell {
+    display: grid;
+    grid-template-columns: var(--menu-width) minmax(0, 1fr);
+  }
+
+  /* As tall as the window. In a short one it scrolls by itself. */
+  .tab-bar {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 1rem;
+    height: 100dvh;
+    padding: max(1.25rem, env(safe-area-inset-top)) 0 max(1rem, env(safe-area-inset-bottom))
+      env(safe-area-inset-left);
+    border: none;
+    background: var(--rail);
+    color: var(--on-accent);
+    overflow-y: auto;
+    scroll-padding-block: 1rem;
+  }
+
+  /* Only while it scrolls: otherwise it would keep the page from scrolling under the mouse. */
+  .tab-bar--longer {
+    overscroll-behavior: contain;
+  }
+
+  .tab-bar__brand {
+    padding-inline: 1rem;
+  }
+
+  .tab-bar nav {
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+
+  .tab {
+    justify-content: flex-start;
+    gap: 0.75rem;
+    height: auto;
+    min-height: 2.75rem;
+    color: var(--rail-text);
+    font-size: var(--font-size-label);
+  }
+
+  .tab[aria-current] {
+    background: var(--rail-current);
+    color: var(--on-accent);
+    box-shadow: inset 3px 0 var(--rail-mark);
+  }
+
+  /* A menu that scrolls gets the focus itself in Firefox. Outside of it there is no room for a ring. */
+  .tab-bar:focus-visible,
+  .tab:focus-visible {
+    outline-color: var(--rail-mark);
+    outline-offset: -4px;
+  }
+
+  /*
+   * From the left, and as wide as there is room up to 1,440px. The screens set a smaller width for
+   * a tablet, which this is stronger than. Nothing in here may be fixed to the window: a browser
+   * can take the edges of a container for those of the window.
+   */
+  main.page.page--tabs {
+    width: 100%;
+    max-width: 90rem;
+    margin: 0;
+    padding-inline: 1.5rem max(1.5rem, env(safe-area-inset-right));
+    container: page / inline-size;
+  }
+
+  .page-band--page {
+    padding-top: max(1rem, env(safe-area-inset-top));
+  }
+
+  /* In the middle of the page, not of the window. Stronger than Toast.css, which comes later. */
+  body .toast-area {
+    left: var(--menu-width);
+  }
+
+  /*
+   * Where only the text is larger, the menu leaves too little room for two columns, and for the
+   * long cells of the cars. Never at the normal text size: 1,024px leaves 780px, which is 48.75rem.
+   */
+  @container page (width < 45rem) {
+    .page--tabs
+      :is(
+        .home__columns,
+        .car__columns,
+        .loan__columns,
+        .loan-panels,
+        .overhead__columns,
+        .reports__columns
+      ) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .page--tabs .cars-table :is(th, td) {
+      padding-inline: 0.375rem;
+      white-space: normal;
+    }
+
+    .page--tabs .cars-table .cars-table__car {
+      padding: 0;
+    }
+
+    .page--tabs .cars-table__car a {
+      padding-inline: 0.375rem;
+    }
   }
 }

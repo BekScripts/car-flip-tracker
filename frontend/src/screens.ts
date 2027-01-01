@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import { matchRoute, type Parser } from 'wouter'
 import BidPage from './bids/BidPage.tsx'
 import BusinessPage from './business/BusinessPage.tsx'
 import CarCountPage from './business/CarCountPage.tsx'
@@ -8,6 +9,7 @@ import AddCarPage from './cars/AddCarPage.tsx'
 import CarPage from './cars/CarPage.tsx'
 import CarsPage from './cars/CarsPage.tsx'
 import EditCarPage from './cars/EditCarPage.tsx'
+import { ICONS } from './components/icons.ts'
 import HomePage from './HomePage.tsx'
 import AddLoanPage from './loans/AddLoanPage.tsx'
 import EditLoanPage from './loans/EditLoanPage.tsx'
@@ -20,9 +22,11 @@ interface Tab {
   label: string
   /** The `d` of an SVG path in a 24 x 24 box, drawn as lines. */
   icon: string
+  /** The entry to mark instead where there is no room for this one: in the tab bar. */
+  onlyInMenu?: string
 }
 
-/** The tabs, in order. Add one together with its screen. */
+/** The entries of the side menu and the tab bar, in order. Add one together with its screen. */
 export const TABS: readonly Tab[] = [
   {
     path: '/',
@@ -44,6 +48,7 @@ export const TABS: readonly Tab[] = [
     label: 'Business',
     icon: 'M3 8h18v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM8 8V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3M3 13h18',
   },
+  { path: '/bid', label: 'Bid calculator', icon: ICONS.gavel, onlyInMenu: '/cars' },
   { path: '/more', label: 'More', icon: 'M4 7h16M4 12h16M4 17h16' },
 ]
 
@@ -69,4 +74,15 @@ export const SCREENS: Readonly<
   '/business/reports': ReportsPage,
   '/business/car-count': CarCountPage,
   '/more': MorePage,
+}
+
+/**
+ * The entry to mark at an address: the one of the screen that shows there, so none where nothing
+ * is. `menu` is whether the side menu shows, which has more entries than the tab bar.
+ */
+export function entryOf(address: string, menu: boolean, parser: Parser): string | undefined {
+  const screen = Object.keys(SCREENS).find((path) => matchRoute(parser, path, address)[0])
+  if (screen === undefined) return undefined
+  const entry = TABS.find(({ path }) => path === `/${screen.split('/')[1] ?? ''}`)
+  return menu ? entry?.path : (entry?.onlyInMenu ?? entry?.path)
 }
