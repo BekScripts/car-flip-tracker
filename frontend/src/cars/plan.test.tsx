@@ -225,8 +225,8 @@ describe('plan vs. actual on the car page', () => {
     await findPlan()
     await waitFor(() => {
       expect(columns()).toEqual({
-        left: ['Next step', 'Notes', 'Offers', 'Cost so far', 'Plan vs. actual', 'Expenses'],
-        right: ['Loan', 'Paperwork', 'Progress', 'Details', 'Delete car'],
+        left: ['Notes', 'Offers', 'Cost so far', 'Plan vs. actual', 'Expenses'],
+        right: ['Loan', 'Paperwork', 'Details'],
       })
     })
   })
@@ -238,7 +238,7 @@ describe('plan vs. actual on the car page', () => {
     await waitFor(() => {
       expect(columns()).toEqual({
         left: ['Result', 'Notes', 'Plan vs. actual', 'Expenses'],
-        right: ['Loan', 'Paperwork', 'Progress', 'Details', 'Delete car'],
+        right: ['Loan', 'Paperwork', 'Details'],
       })
     })
   })

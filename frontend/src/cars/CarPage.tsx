@@ -1,13 +1,11 @@
 import { useDeferredValue, useState, type ComponentType } from 'react'
 import { fetchCar, type CarDetail } from '../api/cars.ts'
 import { useLoad, type Loaded } from '../api/data.ts'
-import { fetchCarLoans, type LoanDetail } from '../api/loans.ts'
-import { ButtonLink } from '../components/Button.tsx'
-import { PageHeader } from '../components/PageHeader.tsx'
+import type { LoanDetail } from '../api/loans.ts'
 import { OutOfSight } from '../components/out-of-sight.ts'
 import { LoadedState, LoadingState } from '../components/States.tsx'
-import { carName } from '../domain/cars.ts'
 import { PURCHASED_STAGES } from '../domain/stages.ts'
+import { CarTop } from './CarTop.tsx'
 import { CarBid } from './sections/CarBid.tsx'
 import { CarCosts } from './sections/CarCosts.tsx'
 import { CarDetails } from './sections/CarDetails.tsx'
@@ -18,19 +16,15 @@ import { CarPaperwork } from './sections/CarPaperwork.tsx'
 import { CarPhotos } from './sections/CarPhotos.tsx'
 import { CarPlan } from './sections/CarPlan.tsx'
 import { CarResults } from './sections/CarResults.tsx'
-import { CarSummary } from './sections/CarSummary.tsx'
-import { DeleteCar } from './sections/DeleteCar.tsx'
 import { NeedsAttention } from './sections/NeedsAttention.tsx'
-import { NextStep } from './sections/NextStep.tsx'
-import { StageTracker } from './sections/StageTracker.tsx'
+import { useCarData, type CarData } from './useCarData.ts'
 import './cars.css'
 
-/** What a part of the page gets: the car, and its loans for a bought car. */
-export interface SectionProps {
+/** What a part of the page gets: the car, and what the page loads about it. */
+export interface SectionProps extends CarData {
   car: CarDetail
   /** The same car as it loads, for a form that starts from it. */
   loaded: Loaded<CarDetail>
-  loans: Loaded<LoanDetail[]>
 }
 
 /**
@@ -40,7 +34,6 @@ export interface SectionProps {
  * keeps an open sheet, what was typed and the focus.
  */
 const LEFT: readonly ComponentType<SectionProps>[] = [
-  NextStep,
   CarNotes,
   CarOffers,
   CarBid,
@@ -50,7 +43,7 @@ const LEFT: readonly ComponentType<SectionProps>[] = [
   // A sold car shows its result first.
   SoldOffers,
 ]
-/** So the notes stand second there too. */
+/** So the notes come after the result there. */
 const LEFT_SOLD = LEFT.filter((part) => part !== CarNotes).toSpliced(
   LEFT.indexOf(CarResults),
   0,
@@ -60,9 +53,7 @@ const RIGHT: readonly ComponentType<SectionProps>[] = [
   CarLoans,
   CarPaperwork,
   CarPhotos,
-  StageTracker,
   CarDetails,
-  DeleteCar,
 ]
 
 export default function CarPage({ params }: { params: Record<string, string | undefined> }) {
@@ -72,44 +63,51 @@ export default function CarPage({ params }: { params: Record<string, string | un
 }
 
 function CarScreen({ id }: { id: string }) {
-  const car = useLoad(`car ${id}`, (signal) => fetchCar(id, signal))
+  const loaded = useLoad(`car ${id}`, (signal) => fetchCar(id, signal))
+  const about = useCarData(loaded.data)
+  // The picture stands beside the name and the overdue check under the buttons. Waiting for the
+  // first answer of each, also when it is that it failed, keeps the buttons and what is under them
+  // from moving under a finger when it comes. The picture itself is not waited for.
+  const checked = useLastAnswer(about.loans)
+  const photosAsked = useLastAnswer(about.photos) !== null
+  const car = loaded.data
+  const bought = car !== undefined && PURCHASED_STAGES.includes(car.stage)
+  const waiting = (bought && checked === null) || !photosAsked
   return (
     <div className="car">
-      <PageHeader
-        title={car.data ? carName(car.data) : 'Car'}
-        back={{ to: '/cars', label: 'Cars' }}
-        action={
-          car.data && (
-            <ButtonLink to={`/cars/${id}/edit`} variant="secondary" icon="edit">
-              Edit
-            </ButtonLink>
-          )
-        }
-      />
-      <LoadedState result={car}>{(data) => <CarSections car={data} loaded={car} />}</LoadedState>
+      <CarTop loaded={loaded} about={about} ready={!waiting} />
+      <LoadedState result={loaded}>
+        {(data) => (
+          <CarSections
+            {...about}
+            car={data}
+            loaded={loaded}
+            checked={bought ? checked : null}
+            waiting={waiting}
+          />
+        )}
+      </LoadedState>
     </div>
   )
 }
 
-function CarSections({ car, loaded }: Omit<SectionProps, 'loans'>) {
-  // Only a bought car can be in a loan. For the others nothing is asked, but the hook stays in its
-  // place, so the page keeps its state when the stage changes.
-  const bought = PURCHASED_STAGES.includes(car.stage)
-  const loans = useLoad(bought ? `loans of car ${String(car.id)}` : 'no loans', (signal) =>
-    bought ? fetchCarLoans(car.id, signal) : Promise.resolve([]),
-  )
-  const checked = useLastAnswer(loans)
-  // The overdue check stands above the next step. Waiting for its first answer keeps the main
-  // button from moving under a finger when it comes. The parts are there but hidden meanwhile, so
-  // they ask for their own data at the same time: in the render right after the loans are asked.
-  const waiting = bought && checked === null
-  // Once the loans have answered they show at once, even when that answer came first.
+function CarSections({
+  checked,
+  waiting,
+  ...props
+}: SectionProps & {
+  /** The last answer about the car's loans. None before the first, and for a car not bought. */
+  checked: Loaded<LoanDetail[]> | null
+  waiting: boolean
+}) {
+  const { car } = props
+  // The parts are there but hidden while the page waits, so those that load for themselves ask at
+  // the same time: in the render right after the page has asked. Once it is ready they show at once.
   const asked = useDeferredValue(true, !waiting) || !waiting
-  const props = { car, loaded, loans }
   return (
     <>
-      {waiting ? <LoadingState /> : <CarSummary car={car} />}
-      {bought && checked && <NeedsAttention loans={checked} />}
+      {waiting && <LoadingState />}
+      {!waiting && checked && <NeedsAttention loans={checked} />}
       {asked && (
         <OutOfSight value={waiting}>
           <div className="car__columns" hidden={waiting}>

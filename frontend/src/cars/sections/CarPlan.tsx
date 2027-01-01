@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { CarDetail } from '../../api/cars.ts'
-import { fetchComparison, type Comparison, type GroupComparison } from '../../api/comparison.ts'
-import { useLoad } from '../../api/data.ts'
+import type { Comparison, GroupComparison } from '../../api/comparison.ts'
+import type { Loaded } from '../../api/data.ts'
 import { useTryingAgain } from '../../components/focus.ts'
 import { Ledger, LedgerRow } from '../../components/Ledger.tsx'
 import { Profit } from '../../components/Profit.tsx'
@@ -15,15 +15,18 @@ import './CarPlan.css'
  * A bought car's saved estimates next to what happened: the profit, then each cost. Only figures
  * from the API, as they are. Only for bought cars, and left out without saved estimates.
  */
-export function CarPlan({ car }: { car: CarDetail }) {
+export function CarPlan({
+  car,
+  comparison,
+}: {
+  car: CarDetail
+  comparison: Loaded<Comparison>
+}) {
   if (!PURCHASED_STAGES.includes(car.stage)) return null
-  return <LoadedPlan carId={car.id} />
+  return <LoadedPlan comparison={comparison} />
 }
 
-function LoadedPlan({ carId }: { carId: number }) {
-  const comparison = useLoad(`comparison ${String(carId)}`, (signal) =>
-    fetchComparison(carId, signal),
-  )
+function LoadedPlan({ comparison }: { comparison: Loaded<Comparison> }) {
   const tryingAgain = useTryingAgain(comparison)
   // Nothing while it loads for the first time, as it may not be there at all. The last figures
   // stay while it loads again, after a save, but never beside an error.

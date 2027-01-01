@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CarDetail } from '../api/cars.ts'
+import { loadAgain } from '../api/data.ts'
 import type { Offer } from '../api/offers.ts'
 import App from '../App.tsx'
 import { today } from '../format/date.ts'
@@ -133,6 +134,8 @@ type FetchMock = ReturnType<typeof stubApi>
 
 const section = () => screen.getByRole('region', { name: 'Offers' })
 const findSection = () => screen.findByRole('region', { name: 'Offers' })
+/** Under Asking at the top, the same is said once more. */
+const findNone = async () => within(await findSection()).findByText('No offers yet')
 const rows = () =>
   [...section().querySelectorAll('.offer__open')].map((row) =>
     [...row.children].map((line) => line.textContent).join(' | '),
@@ -327,6 +330,49 @@ describe('what a sale at a price would bring', () => {
     })
   })
 
+  it('uses the answer of the page only for the asking price, whatever comes last', async () => {
+    const slow = held(reply(makeSaleAt(1100000, [100000, 1000, 1100000])))
+    const { replies, fetchMock } = openCar(listedCar, listOf(), { [saleToday(1100000)]: slow.reply })
+    await waitFor(() => {
+      expect(answer()).toContain('+$2,000.00')
+    })
+
+    type('If it sells for', '11,000')
+    await waitFor(() => {
+      expect(asked(fetchMock, saleToday(1100000))).toHaveLength(1)
+    })
+    // The asking price again: its answer is there already, and the older one comes last.
+    type('If it sells for', '12,000')
+    expect(answer()).toContain('Profit+$2,000.00')
+    slow.release()
+    await settle()
+    await pause()
+    expect(answer()).toContain('Profit+$2,000.00')
+    expect(asked(fetchMock, saleToday(1200000))).toHaveLength(1)
+
+    // Another price stays, with its own answer, when the asking price changes on another device.
+    type('If it sells for', '11,000')
+    await waitFor(() => {
+      expect(answer()).toContain('Profit+$1,000.00')
+    })
+    replies['GET /api/cars/1'] = reply({ ...listedCar, asking_price_cents: 1300000 })
+    replies[saleToday(1300000)] = reply(makeSaleAt(1300000, [300000, 3000, 1300000]))
+    act(() => {
+      loadAgain()
+    })
+    await pause()
+    expect(priceField()).toHaveProperty('value', '11,000')
+    expect(answer()).toContain('Profit+$1,000.00')
+    // Typed once more, the new asking price has the answer of the page, and the old one its own.
+    type('If it sells for', '13,000')
+    expect(answer()).toContain('Profit+$3,000.00')
+    type('If it sells for', '12,000')
+    expect(answer()).toBe('Working it out…')
+    await waitFor(() => {
+      expect(answer()).toContain('Profit+$2,000.00')
+    })
+  })
+
   it('shows no figures after a failed answer, and tries again', async () => {
     const { replies } = openCar(listedCar, listOf(), { [saleToday(1200000)]: reply({}, 500) })
 
@@ -381,13 +427,12 @@ describe('the offers of a car', () => {
     const before = main.compareDocumentPosition(section())
     expect(before & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // Everything above the main button is there already, and stays the same.
-    const column = main.closest('.car__column')
-    expect(column?.firstElementChild?.contains(main)).toBe(true)
-    const above = document.querySelector('.car-summary')?.textContent
+    const top = () => document.querySelector('.page-band__who')?.textContent
+    const above = top()
     slow.release()
     await findRows()
     expect(screen.getByRole('button', { name: 'Mark as sold' })).toBe(main)
-    expect(document.querySelector('.car-summary')?.textContent).toBe(above)
+    expect(top()).toBe(above)
   })
 
   it('come in the order of the API, each with its figures, two of the same amount too', async () => {
@@ -456,14 +501,14 @@ describe('the offers of a car', () => {
   it('say when there are none yet', async () => {
     openCar()
 
-    expect(await screen.findByText('No offers yet')).toBeDefined()
+    expect(await findNone()).toBeDefined()
     expect(within(section()).getByRole('button', { name: 'Add offer' })).toBeDefined()
   })
 
   it('show no list after a failed load, and try again', async () => {
     const { replies } = openCar(listedCar, listOf(), { [LIST]: reply({}, 500) })
 
-    const failed = await screen.findByText('Could not load the offers')
+    const failed = await within(await findSection()).findByText('Could not load the offers')
     expect(rows()).toEqual([])
     expect(screen.queryByText('No offers yet')).toBeNull()
     replies[LIST] = reply(listOf(makeOffer()))
@@ -474,7 +519,7 @@ describe('the offers of a car', () => {
   it.each(['bidding', 'lost'] as const)('are not there and not asked in %s', async (stage) => {
     const { fetchMock } = openCar(makeCar({ stage }))
 
-    expect(await screen.findByRole('region', { name: 'Progress' })).toBeDefined()
+    expect(await screen.findByRole('button', { name: 'More' })).toBeDefined()
     expect(screen.queryByRole('region', { name: 'Offers' })).toBeNull()
     expect(fetchMock.mock.calls.some(([path]) => /offers|sale-at/.test(path))).toBe(false)
   })
@@ -483,7 +528,7 @@ describe('the offers of a car', () => {
 describe('adding, changing and deleting an offer', () => {
   it('adds one, today unless another date is picked', async () => {
     const { replies, fetchMock } = openCar()
-    await screen.findByText('No offers yet')
+    await findNone()
 
     press('Add offer')
     const sheet = screen.getByRole('dialog', { name: 'Add offer' })
@@ -513,7 +558,7 @@ describe('adding, changing and deleting an offer', () => {
 
   it('needs only the amount', async () => {
     const { replies, fetchMock } = openCar()
-    await screen.findByText('No offers yet')
+    await findNone()
     press('Add offer')
     const sheet = screen.getByRole('dialog', { name: 'Add offer' })
     press('Save', sheet)
@@ -586,7 +631,7 @@ describe('adding, changing and deleting an offer', () => {
     replies['DELETE /api/offers/1'] = reply(offer)
     replies[LIST] = reply(listOf())
     press('Delete offer', screen.getByRole('dialog', { name: 'Edit offer' }))
-    expect(await screen.findByText('No offers yet')).toBeDefined()
+    expect(await findNone()).toBeDefined()
     expect(toast()).toBe('Deleted the offer of $11,500.00Undo')
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add offer' }))
 
@@ -609,7 +654,7 @@ describe('adding, changing and deleting an offer', () => {
     const { fetchMock } = openCar(listedCar, listOf(), {
       [ADD]: refused('The car is already sold.'),
     })
-    await screen.findByText('No offers yet')
+    await findNone()
     press('Add offer')
     const sheet = screen.getByRole('dialog', { name: 'Add offer' })
     type('Offer', '11,500')
@@ -650,7 +695,7 @@ describe('adding, changing and deleting an offer', () => {
         422,
       ),
     })
-    await screen.findByText('No offers yet')
+    await findNone()
     press('Add offer')
     const sheet = screen.getByRole('dialog', { name: 'Add offer' })
     type('Offer', '11,500')
@@ -664,7 +709,7 @@ describe('adding, changing and deleting an offer', () => {
   it('sends once when Save is pressed again while it saves', async () => {
     const slow = held(reply(makeOffer(), 201))
     const { fetchMock } = openCar(listedCar, listOf(), { [ADD]: slow.reply })
-    await screen.findByText('No offers yet')
+    await findNone()
     press('Add offer')
     const sheet = screen.getByRole('dialog', { name: 'Add offer' })
     type('Offer', '11,500')
@@ -893,7 +938,7 @@ describe('the offers of a sold car', () => {
   it('say so when they cannot be loaded', async () => {
     const { replies } = openCar(soldCar, soldList(), { [LIST]: reply({}, 500) })
 
-    const failed = await screen.findByText('Could not load the offers')
+    const failed = await within(await findSection()).findByText('Could not load the offers')
     replies[LIST] = reply(soldList(makeOffer()))
     press('Try again', failed.closest('section') ?? undefined)
     expect(await findRows()).toHaveLength(1)

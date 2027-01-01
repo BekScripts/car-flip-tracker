@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
-import { fetchEstimates, saveEstimates, type SavedEstimates } from '../../api/bids.ts'
+import { saveEstimates, type SavedEstimates } from '../../api/bids.ts'
 import { updateCar, type CarDetail } from '../../api/cars.ts'
 import { describeError } from '../../api/client.ts'
-import { save, useLoad } from '../../api/data.ts'
+import { save, type Loaded } from '../../api/data.ts'
 import { BidCalculator } from '../../bids/BidCalculator.tsx'
 import { draftOf, estimatesOf } from '../../bids/draft.ts'
 import { Button } from '../../components/Button.tsx'
@@ -11,15 +11,14 @@ import { useToast } from '../../components/toast.ts'
 import { formatDollars } from '../../format/money.ts'
 
 /** The maximum bid while bidding, and the estimates behind it. */
-export function CarBid({ car }: { car: CarDetail }) {
+export function CarBid({
+  car,
+  estimates,
+}: {
+  car: CarDetail
+  estimates: Loaded<SavedEstimates>
+}) {
   if (car.stage !== 'bidding') return null
-  return <BidSection car={car} />
-}
-
-function BidSection({ car }: { car: CarDetail }) {
-  const estimates = useLoad(`bid estimates of car ${String(car.id)}`, (signal) =>
-    fetchEstimates(car.id, signal),
-  )
   return (
     <section className="section" aria-labelledby="bid-title">
       <h2 id="bid-title">Bid</h2>
