@@ -334,13 +334,17 @@ describe('the figures at the top of a car', () => {
         offers: [makeOffer(2, 1160000), makeOffer(1, 1100000)],
       }),
     })
-    expect(await findFigures()).toEqual([
-      'Cost so far: $10,000.00 | Also the break-even',
-      'Asking: $12,495.00 | Best offer $11,600.00',
-      'Profit at asking: +$2,491.23 | Without selling fees',
-      'Your cash in it: $10,000.00',
-      'Held: 30 days',
-    ])
+    await findFigures()
+    // The offers are only a line under Asking, so the figures do not wait for them.
+    await waitFor(() => {
+      expect(figures()).toEqual([
+        'Cost so far: $10,000.00 | Also the break-even',
+        'Asking: $12,495.00 | Best offer $11,600.00',
+        'Profit at asking: +$2,491.23 | Without selling fees',
+        'Your cash in it: $10,000.00',
+        'Held: 30 days',
+      ])
+    })
     expect(region('Offers').querySelector('.sale-price')?.textContent).toContain('Profit+$2,491.23')
     // One answer for both places.
     expect(asked(saleToday(1249500))).toBe(1)
@@ -348,10 +352,13 @@ describe('the figures at the top of a car', () => {
 
   it('once listed say what is missing, or a loss', async () => {
     const { fetchMock } = openCar(carIn('listed'))
-    expect((await findFigures()).slice(1, 3)).toEqual([
-      'Asking: No price yet | No offers yet',
-      'Profit at asking: No price yet',
-    ])
+    await findFigures()
+    await waitFor(() => {
+      expect(figures().slice(1, 3)).toEqual([
+        'Asking: No price yet | No offers yet',
+        'Profit at asking: No price yet',
+      ])
+    })
     expect(fetchMock.mock.calls.some(([path]) => path.includes('sale-at'))).toBe(false)
     cleanup()
     openCar(carIn('listed', { asking_price_cents: 800000 }), {
@@ -414,6 +421,7 @@ describe('figures that load or fail', () => {
   it('come together the first time, in the room of their labels', async () => {
     const slow = held(reply(makeComparison()))
     openCar(carIn('repair'), { [PLAN]: slow.reply })
+    await ready()
     await screen.findByText('Total cost so far')
     expect(top().querySelector('.figure-strip--waiting')).not.toBeNull()
     expect(top().querySelectorAll('dt')).toHaveLength(5)
@@ -503,9 +511,29 @@ describe('figures that load or fail', () => {
     await findFigures()
     replies[RESULTS] = down
     await change(replies, carIn('repair'))
+    const alert = await within(top()).findByRole('alert')
     expect(figures()[0]).toBe('Cost so far: $10,000.00 | Also the break-even')
     expect(region('Cost so far').textContent).toContain('$10,000.00')
-    expect(within(top()).getByRole('alert').textContent).toContain('Could not load the latest figures.')
+    expect(alert.textContent).toContain('Could not load the latest figures.')
+  })
+
+  it('never keep the expected sale and profit beside the error when the plan cannot be loaded again', async () => {
+    const { replies } = openCar(carIn('repair'), { [PLAN]: reply(makeComparison()) })
+    expect((await findFigures()).slice(1, 3)).toEqual([
+      'Expected sale: $13,990.03',
+      'Expected profit: +$2,770.67 | Planned +$2,945.07',
+    ])
+    replies[PLAN] = down
+    await change(replies, carIn('repair'))
+    const alert = await within(top()).findByRole('alert')
+    expect(figures()).toEqual([
+      'Cost so far: $10,000.00 | Also the break-even',
+      'Expected sale: Could not load',
+      'Expected profit: Could not load',
+      'Your cash in it: $10,000.00',
+      'Held: 30 days',
+    ])
+    expect(alert.textContent).toContain('Could not load all figures.')
   })
 
   it('only say under Asking that the offers failed', async () => {
@@ -513,7 +541,10 @@ describe('figures that load or fail', () => {
       [OFFERS]: down,
       [saleToday(1200000)]: reply(makeSaleAt(1200000, [200000, 2000, 1200000])),
     })
-    expect((await findFigures())[1]).toBe('Asking: $12,000.00 | Could not load the offers')
+    await findFigures()
+    await waitFor(() => {
+      expect(figures()[1]).toBe('Asking: $12,000.00 | Could not load the offers')
+    })
     expect(within(top()).queryByRole('alert')).toBeNull()
     expect(within(region('Offers')).getByRole('button', { name: 'Try again' })).toBeDefined()
   })
@@ -545,6 +576,9 @@ describe('figures that load or fail', () => {
     const slow = held(reply({ total_cost_cents: 910000, profit_cents: 189001 }))
     replies[atBid(700000)] = slow.reply
     await change(replies, carIn('bidding', { max_bid_cents: 700000 }))
+    await waitFor(() => {
+      expect(figures()[0]).toBe('Your max bid: $7,000.00')
+    })
     expect(figures()).toEqual([
       'Your max bid: $7,000.00',
       'All in at that bid: Loading…',
@@ -771,7 +805,9 @@ describe('the focus, once the stage is another one', () => {
     within(top()).getByRole('button', { name: 'Photo' }).focus()
     replies[PHOTOS] = reply({ photos: [], can_add: false })
     await change(replies, carIn('repair'))
-    expect(within(top()).queryByRole('button', { name: 'Photo' })).toBeNull()
+    await waitFor(() => {
+      expect(within(top()).queryByRole('button', { name: 'Photo' })).toBeNull()
+    })
     expect(document.activeElement).toBe(add)
   })
 })
@@ -825,9 +861,9 @@ describe('a car that is changed on another device', () => {
     })
     // Pressed before the new answer is there.
     press('List it')
-    await settle()
-    await settle()
-    expect(screen.getByRole('dialog').textContent).toContain('This car is in another stage now.')
+    await waitFor(() => {
+      expect(screen.getByRole('dialog').textContent).toContain('This car is in another stage now.')
+    })
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
   })
 })
