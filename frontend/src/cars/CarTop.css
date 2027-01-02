@@ -1,0 +1,34 @@
+/*
+ * The buttons of a car are in one element for the focus, and their forms and questions in another.
+ * Neither is there in the layout: the buttons stand in the row of the band, with the rules of that
+ * row, and the forms take no room in it.
+ */
+.car-buttons,
+.car-forms {
+  display: contents;
+}
+
+.car-buttons > :is(.button, .menu) {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+@media (min-width: 48rem) {
+  .car-buttons > :is(.button, .menu) {
+    flex: 0 0 auto;
+  }
+}
+
+/* A small picture, and the words when it cannot be loaded, fill the room they are in. */
+.page-band__picture {
+  position: relative;
+}
+
+.page-band__picture > .photo-tile__broken {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--muted);
+  text-align: center;
+}

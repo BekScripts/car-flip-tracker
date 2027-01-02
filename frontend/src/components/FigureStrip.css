@@ -75,6 +75,13 @@
   color: var(--muted);
 }
 
+/* A row of its own, as tall while it loads again as with its button. */
+.figure-strip > .figure-strip__state--under {
+  grid-row: 2;
+  min-height: 3.5rem;
+  border-top: 1px solid var(--hairline);
+}
+
 .figure-strip__state .button {
   width: auto;
 }

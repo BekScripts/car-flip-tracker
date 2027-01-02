@@ -1,16 +1,20 @@
 import { useRef, useState } from 'react'
 import { useLocation } from 'wouter'
-import { deleteCar, fetchDeletion, type CarDetail, type Deletion } from '../../api/cars.ts'
-import { describeError } from '../../api/client.ts'
-import { Button } from '../../components/Button.tsx'
-import { ConfirmDialog } from '../../components/ConfirmDialog.tsx'
-import { Sheet } from '../../components/Sheet.tsx'
-import { useToast } from '../../components/toast.ts'
-import { carName } from '../../domain/cars.ts'
-import { forgetPlaces } from '../../files/uploads.ts'
+import { deleteCar, fetchDeletion, type CarDetail, type Deletion } from '../api/cars.ts'
+import { describeError } from '../api/client.ts'
+import { Button } from '../components/Button.tsx'
+import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
+import { Sheet } from '../components/Sheet.tsx'
+import { useToast } from '../components/toast.ts'
+import { carName } from '../domain/cars.ts'
+import { forgetPlaces } from '../files/uploads.ts'
 
-/** Delete the car, after a warning that says what goes with it, or say why it cannot be. */
-export function DeleteCar({ car }: { car: CarDetail }) {
+/**
+ * Deletes the car, after a warning that says what goes with it, or says why it cannot be. `ask`
+ * checks that first. `dialogs` goes in the page next to the control that asks, which keeps the
+ * focus while it is `checking`, so the dialogs can give it back when they close.
+ */
+export function useDeleteCar(car: CarDetail) {
   const [, navigate] = useLocation()
   const showToast = useToast()
   const [checking, setChecking] = useState(false)
@@ -33,15 +37,8 @@ export function DeleteCar({ car }: { car: CarDetail }) {
     }
   }
 
-  return (
-    <section className="section">
-      {/*
-        Never disabled, so it keeps the focus while the check runs, and the dialogs can give it
-        back when they close. A screen reader hears that it is busy.
-      */}
-      <Button variant="danger" aria-disabled={checking} onClick={() => void ask()}>
-        Delete car
-      </Button>
+  const dialogs = (
+    <>
       <span className="visually-hidden" aria-live="polite">
         {checking ? 'Checking what goes with the car…' : ''}
       </span>
@@ -82,8 +79,9 @@ export function DeleteCar({ car }: { car: CarDetail }) {
           <p>{whatGoes(deletion)} This cannot be undone.</p>
         </ConfirmDialog>
       )}
-    </section>
+    </>
   )
+  return { checking, ask: () => void ask(), dialogs }
 }
 
 /** "This also deletes 2 expenses, 3 photos or PDFs and its stage history (2 changes)." */
