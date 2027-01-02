@@ -2098,7 +2098,7 @@ describe('the loans of a car', () => {
   })
 
   it('keeps the last band after a save until the new answer is there', async () => {
-    const { replies } = openCar(repairCar, [makeLoan()])
+    const { replies, fetchMock } = openCar(repairCar, [makeLoan()])
     await screen.findByRole('link', { name: /Overdue loan payment/ })
     let answer: (response: Response) => void = () => undefined
     replies['GET /api/loans'] = () =>
@@ -2115,6 +2115,10 @@ describe('the loans of a car', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }))
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    // The sheet can be gone a moment before the page asks again, and only then is there an answer.
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.filter(([path]) => path === '/api/loans')).toHaveLength(2)
     })
 
     expect(screen.getByRole('link', { name: /Overdue loan payment/ })).toBeDefined()
