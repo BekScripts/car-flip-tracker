@@ -41,6 +41,18 @@ The answer that stays in view, in a window of 1,024 by 640px scrolled down by 50
 
 Made-up data, and production builds of both. Captured in Chromium on a Mac with its own font, San Francisco, with the window as high as the page.
 
+The list of cars (#162). Each picture shows `main` at `3176e3e` on the left and the new list on the right:
+
+| | Cars in every stage | Long names and amounts over a million |
+| --- | --- | --- |
+| 320px | [light](img/cockpit/cars-list-320-light.webp) and [dark](img/cockpit/cars-list-320-dark.webp) |  |
+| 390px | [light](img/cockpit/cars-list-390-light.webp) and [dark](img/cockpit/cars-list-390-dark.webp) | [light](img/cockpit/cars-list-large-390-light.webp) and [dark](img/cockpit/cars-list-large-390-dark.webp) |
+| 1,024px | [light](img/cockpit/cars-list-1024-light.webp) and [dark](img/cockpit/cars-list-1024-dark.webp) |  |
+| 1,280px | [light](img/cockpit/cars-list-1280-light.webp) and [dark](img/cockpit/cars-list-1280-dark.webp) | [light](img/cockpit/cars-list-large-1280-light.webp) and [dark](img/cockpit/cars-list-large-1280-dark.webp) |
+| 1,440px | [light](img/cockpit/cars-list-1440-light.webp) and [dark](img/cockpit/cars-list-1440-dark.webp) |  |
+
+Made-up data and drawn pictures, and production builds of both. Captured in Chromium on a Mac with its own font, San Francisco, with the window as high as the page.
+
 ## The redesign (#63)
 
 The proposal of #64: what the app looked like, two directions for the new look, and a plan to build the chosen one. **Aziz chose A, Ledger** ([decision.md](decision.md)), and **it is built**: all eight steps of [plan.md](plan.md) are done. The pages below the result are kept as the record of how it was decided.
