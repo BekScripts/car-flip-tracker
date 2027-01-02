@@ -460,4 +460,45 @@ describe('DataTable', () => {
     wide(300)
     expect(room.hasAttribute('tabindex')).toBe(false)
   })
+
+  it('opens nothing and has no picture unless it is told to', () => {
+    const { container } = show()
+    expect(container.querySelector('a, [class*=opens], [class*=wide], [class*=picture]')).toBeNull()
+    expect(container.querySelector('.table__name')?.innerHTML).toBe('Shipping')
+    fireEvent.click(screen.getByText('Not planned', { selector: 'tr:first-child > td' }))
+    expect(window.location.pathname).toBe('/')
+  })
+
+  it('opens the address of a row from its name, and with a plain click anywhere in it', () => {
+    const { container } = render(
+      <DataTable
+        name="Costs"
+        columns={columns}
+        rows={rows}
+        rowKey={({ name }) => name}
+        to={({ name }) => `/costs/${name}`}
+        picture={({ name }) => <i>{name[0]}</i>}
+      />,
+    )
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/costs/Shipping',
+      '/costs/Repairs',
+    ])
+    expect(container.querySelector('.table__name')?.textContent).toBe('SShipping')
+
+    const cell = within(screen.getByRole('row', { name: /Repairs/ })).getAllByRole('cell')[1]
+    if (!cell) throw new Error('No cell')
+    fireEvent.click(cell, { metaKey: true })
+    expect(window.location.pathname).toBe('/')
+    fireEvent.click(cell)
+    expect(window.location.pathname).toBe('/costs/Repairs')
+    // The link itself does it once, not once more for its row.
+    const steps = window.history.length
+    fireEvent.click(screen.getByRole('link', { name: 'Shipping' }))
+    expect(window.location.pathname).toBe('/costs/Shipping')
+    expect(window.history.length).toBe(steps + 1)
+    // The total row opens nothing.
+    fireEvent.click(screen.getByText('Total so far'))
+    expect(window.location.pathname).toBe('/costs/Shipping')
+  })
 })

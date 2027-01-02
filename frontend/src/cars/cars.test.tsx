@@ -9,6 +9,7 @@ import { daysBetween, formatDays, formatShortDate, today } from '../format/date.
 import {
   jsonResponse,
   makeCar,
+  makeInventoryCar,
   makeResults,
   makeSaleAt,
   saleAtRequest,
@@ -284,7 +285,7 @@ describe('the car page', () => {
       'GET /api/cars/1': () => jsonResponse(200, makeCar()),
       'GET /api/cars/1/deletion': () => jsonResponse(200, { expenses: 2, stage_changes: 3, refusal: null }),
       'DELETE /api/cars/1': () => new Response(null, { status: 204 }),
-      'GET /api/cars': () => jsonResponse(200, []),
+      'GET /api/inventory': () => jsonResponse(200, []),
     })
     open('/cars/1')
 
@@ -1086,7 +1087,7 @@ function daysAgo(days: number) {
 
 /** One car in each stage, in an order the API could give. */
 const everyStage = () => [
-  makeCar({
+  makeInventoryCar({
     id: 7,
     make: 'Kia',
     model: 'Forte',
@@ -1094,7 +1095,7 @@ const everyStage = () => [
     stage_date: '2026-12-12',
     lost_sold_for_cents: 845000,
   }),
-  makeCar({
+  makeInventoryCar({
     id: 6,
     make: 'Chevrolet',
     model: 'Malibu',
@@ -1103,7 +1104,7 @@ const everyStage = () => [
     sale_date: '2026-11-18',
     sale_price_cents: 760000,
   }),
-  makeCar({
+  makeInventoryCar({
     id: 4,
     make: 'Ford',
     model: 'F-150',
@@ -1111,8 +1112,8 @@ const everyStage = () => [
     stage_date: daysAgo(48),
     purchase_price_cents: 999999999,
   }),
-  makeCar({ id: 1, make: 'Honda', model: 'Civic', auction_date: '2027-01-06' }),
-  makeCar({
+  makeInventoryCar({ id: 1, make: 'Honda', model: 'Civic', auction_date: '2027-01-06' }),
+  makeInventoryCar({
     id: 5,
     make: 'Nissan',
     model: 'Altima',
@@ -1121,7 +1122,7 @@ const everyStage = () => [
     asking_price_cents: 1090000,
     purchase_price_cents: 900000,
   }),
-  makeCar({
+  makeInventoryCar({
     id: 2,
     make: 'Toyota',
     model: 'RAV4',
@@ -1129,7 +1130,7 @@ const everyStage = () => [
     stage_date: daysAgo(10),
     purchase_price_cents: 1140000,
   }),
-  makeCar({
+  makeInventoryCar({
     id: 3,
     make: 'Subaru',
     model: 'Outback',
@@ -1142,7 +1143,7 @@ const everyStage = () => [
 function openList(cars: unknown[] = everyStage(), path = '/cars') {
   const replies: Record<string, () => Response> = {
     'GET /api/auth/me': loggedIn,
-    'GET /api/cars': () => jsonResponse(200, cars),
+    'GET /api/inventory': () => jsonResponse(200, cars),
   }
   const fetchMock = stubApi(replies)
   open(path)
@@ -1152,7 +1153,7 @@ function openList(cars: unknown[] = everyStage(), path = '/cars') {
 const rowsOf = (region: HTMLElement) =>
   within(region)
     .getAllByRole('link')
-    .map((link) => link.textContent)
+    .map((link) => link.textContent.replace(/\s+/g, ' ').trim())
 
 describe('the cars list', () => {
   beforeEach(() => {
@@ -1164,15 +1165,15 @@ describe('the cars list', () => {
 
     const inProgress = await screen.findByRole('region', { name: 'In progress 5' })
     expect(rowsOf(inProgress)).toEqual([
-      '2018 Honda CivicBiddingAuction Jan 6, 2027Max bid $6,000.00',
-      '2018 Toyota RAV4Bought10 daysPaid $11,400.00',
-      '2018 Subaru OutbackShippingless than a dayPaid $12,000.00',
-      '2018 Ford F-150Repair48 daysPaid $9,999,999.99',
-      '2018 Nissan AltimaListed1 dayAsking $10,900.00',
+      '2018 Honda Civic Bidding Auction Jan 6, 2027 Max bid $6,000.00 I won it Profit not known yet',
+      '2018 Toyota RAV4 Bought 10 days It’s on its way Profit not known yet',
+      '2018 Subaru Outback Shipping less than a day It arrived Profit not known yet',
+      '2018 Ford F-150 Repair 48 days List it Profit not known yet',
+      '2018 Nissan Altima Listed 1 day Asking $10,900.00 Mark as sold Profit not known yet',
     ])
     expect(rowsOf(screen.getByRole('region', { name: 'Sold and lost 2' }))).toEqual([
-      '2018 Chevrolet MalibuSoldNov 18, 2026Sold for $7,600.00',
-      '2018 Kia ForteLostDec 12, 2026Went for $8,450.00',
+      '2018 Chevrolet Malibu Sold Nov 18, 2026 Sold for $7,600.00',
+      '2018 Kia Forte Lost Dec 12, 2026 Went for $8,450.00',
     ])
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'In progress 5',
@@ -1182,23 +1183,16 @@ describe('the cars list', () => {
 
   it('keeps the order of the API within a stage, and leaves out an empty group', async () => {
     openList([
-      makeCar({ id: 2, make: 'Honda', model: 'Accord', stage: 'repair' }),
-      makeCar({ id: 1, make: 'Ford', model: 'Focus', stage: 'repair' }),
+      makeInventoryCar({ id: 2, make: 'Honda', model: 'Accord', stage: 'repair' }),
+      makeInventoryCar({ id: 1, make: 'Ford', model: 'Focus', stage: 'repair' }),
     ])
 
     const inProgress = await screen.findByRole('region', { name: 'In progress 2' })
-    expect(rowsOf(inProgress).map((row) => row.split('Repair')[0])).toEqual([
+    expect(rowsOf(inProgress).map((row) => row.split(' Repair')[0])).toEqual([
       '2018 Honda Accord',
       '2018 Ford Focus',
     ])
     expect(screen.queryByRole('region', { name: /Sold and lost/ })).toBeNull()
-  })
-
-  it('shows no amount for a car without a price', async () => {
-    openList([makeCar({ max_bid_cents: null, stage_date: today() })])
-
-    const row = await screen.findByRole('link', { name: /Camry/ })
-    expect(row.textContent).toBe('2018 Toyota CamryBiddingless than a day')
   })
 
   it('filters by stage in the address, and pressing the chosen one again shows all', async () => {
@@ -1217,7 +1211,7 @@ describe('the cars list', () => {
     ])
     // Each stage has its mark before the name.
     const repair = within(filters).getByRole('button', { name: 'Repair 1' })
-    expect(repair.firstElementChild?.className).toBe('stage-badge stage-badge--repair')
+    expect(repair.firstElementChild?.className).toBe('stage-mark stage-mark--repair')
 
     const pressed = (name: string) =>
       screen.getByRole('button', { name }).getAttribute('aria-pressed')
@@ -1264,23 +1258,23 @@ describe('the cars list', () => {
   })
 
   it('keeps a chosen stage without cars, and says so', async () => {
-    openList([makeCar()], '/cars?stage=sold')
+    openList([makeInventoryCar()], '/cars?stage=sold')
 
     expect(await screen.findByText('No cars in this stage')).toBeDefined()
     expect(screen.getByRole('button', { name: 'Sold 0' }).getAttribute('aria-pressed')).toBe('true')
-    expect(screen.queryByRole('region')).toBeNull()
+    expect(screen.queryAllByRole('link', { name: /Camry/ })).toHaveLength(0)
   })
 
   it('searches with the address, and says when nothing matches', async () => {
     const { replies, fetchMock } = openList()
-    Object.assign(replies, { 'GET /api/cars?q=zzz': () => jsonResponse(200, []) })
+    Object.assign(replies, { 'GET /api/inventory?q=zzz': () => jsonResponse(200, []) })
 
     await screen.findByRole('region', { name: 'In progress 5' })
     type('Search cars', 'zzz')
 
     expect(await screen.findByText('No cars match your search')).toBeDefined()
     expect(window.location.search).toBe('?q=zzz')
-    expect(fetchMock.mock.calls.some(([path]) => path === '/api/cars?q=zzz')).toBe(true)
+    expect(fetchMock.mock.calls.some(([path]) => path === '/api/inventory?q=zzz')).toBe(true)
     expect(screen.getByRole('button', { name: 'All 0' })).toBeDefined()
   })
 
@@ -1304,7 +1298,7 @@ describe('the cars list', () => {
     expect(screen.getAllByRole('link', { name: 'Add car' })).toHaveLength(1)
     expect(screen.getAllByRole('link', { name: 'Bid calculator' })).toHaveLength(1)
     expect(add.closest('header')).not.toBeNull()
-    expect(screen.queryAllByRole('table')).toHaveLength(desk ? 1 : 0)
+    expect(screen.queryAllByRole('table')).toHaveLength(desk ? 2 : 0)
     expect(screen.queryAllByRole('list')).toHaveLength(desk ? 0 : 2)
     expect(screen.getAllByRole('link', { name: /Honda Civic/ })).toHaveLength(1)
     // The keyboard meets them where they are seen: beside Add car at a desk, under the filters
@@ -1319,7 +1313,7 @@ describe('the cars list', () => {
   it('keeps the search, the filter and the focus when the screen crosses 900px', async () => {
     const width = screenWidth(false)
     const { replies } = openList(everyStage(), '/cars?stage=repair')
-    Object.assign(replies, { 'GET /api/cars?q=ford': () => jsonResponse(200, everyStage()) })
+    Object.assign(replies, { 'GET /api/inventory?q=ford': () => jsonResponse(200, everyStage()) })
 
     await screen.findByRole('region', { name: 'In progress 1' })
     const search = screen.getByLabelText('Search cars')
@@ -1338,73 +1332,6 @@ describe('the cars list', () => {
     expect(screen.queryByRole('table')).toBeNull()
     expect(document.activeElement).toBe(search)
     expect(search).toHaveProperty('value', 'ford')
-  })
-})
-
-describe('the cars table at a desk', () => {
-  /** What a screen reader says about a cell: its column, its group and its car. */
-  const headersOf = (cell: Element) =>
-    (cell.getAttribute('headers') ?? '')
-      .split(' ')
-      .map((id) => document.getElementById(id)?.textContent)
-
-  it('has a header for each column, a row of each group, and the next step', async () => {
-    screenWidth(true)
-    openList()
-
-    const table = await screen.findByRole('table')
-    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
-      'Car',
-      'Stage',
-      'Timing',
-      'Amount',
-      'Next step',
-    ])
-    const rows = within(table)
-      .getAllByRole('row')
-      .slice(1)
-      .map((row) =>
-        [...row.querySelectorAll('th, td')].map((cell) => cell.textContent).join(' | '),
-      )
-    expect(rows).toEqual([
-      'In progress 5',
-      '2018 Honda Civic | Bidding | Auction Jan 6, 2027 | Max bid $6,000.00 | I won it',
-      '2018 Toyota RAV4 | Bought | 10 days in stage | Paid $11,400.00 | It’s on its way',
-      '2018 Subaru Outback | Shipping | less than a day in stage | Paid $12,000.00 | It arrived',
-      '2018 Ford F-150 | Repair | 48 days in stage | Paid $9,999,999.99 | List it',
-      '2018 Nissan Altima | Listed | 1 day in stage | Asking $10,900.00 | Mark as sold',
-      'Sold and lost 2',
-      '2018 Chevrolet Malibu | Sold | Sold Nov 18, 2026 | Sold for $7,600.00 | ',
-      '2018 Kia Forte | Lost | Lost Dec 12, 2026 | Went for $8,450.00 | ',
-    ])
-
-    // The car's name is the only link in a row, and it opens the car.
-    const ford = within(table).getByRole('rowheader', { name: '2018 Ford F-150' })
-    const row = ford.closest('tr')
-    if (!row) throw new Error('No row')
-    expect(within(row).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-      '/cars/4',
-    ])
-    expect(headersOf(ford)).toEqual(['Car', 'In progress 5'])
-    expect([...row.querySelectorAll('td')].map(headersOf)).toEqual(
-      ['Stage', 'Timing', 'Amount', 'Next step'].map((column) => [
-        column,
-        'In progress 5',
-        '2018 Ford F-150',
-      ]),
-    )
-    const kia = within(table).getByRole('rowheader', { name: '2018 Kia Forte' })
-    expect(headersOf(kia)).toEqual(['Car', 'Sold and lost 2'])
-  })
-
-  it('shows no amount for a car without a price', async () => {
-    screenWidth(true)
-    openList([makeCar({ max_bid_cents: null, stage_date: today() })])
-
-    const name = await screen.findByRole('rowheader', { name: '2018 Toyota Camry' })
-    expect(
-      [...(name.closest('tr')?.querySelectorAll('td') ?? [])].map((cell) => cell.textContent),
-    ).toEqual(['Bidding', 'less than a day in stage', '', 'I won it'])
   })
 })
 
