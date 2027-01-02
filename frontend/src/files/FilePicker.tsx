@@ -26,20 +26,37 @@ export function FilePicker({
       <Button ref={ref} variant="secondary" icon={icon} onClick={() => input.current?.click()}>
         {label}
       </Button>
-      {/* The button stands for it, for everyone. It has no name, so a form around it skips it. */}
-      <input
-        ref={input}
-        type="file"
-        accept={accept}
-        multiple
-        hidden
-        onChange={(event) => {
-          const files = [...(event.target.files ?? [])]
-          // So that the same file can be chosen again, and nothing holds on to it.
-          event.target.value = ''
-          if (files.length > 0) onChoose(files)
-        }}
-      />
+      <FileInput ref={input} accept={accept} onChoose={onChoose} />
     </>
+  )
+}
+
+/**
+ * What opens the phone's own choice of files, with `click()`. Never seen: the control that does it
+ * stands for it, for everyone. It has no name, so a form around it skips it.
+ */
+export function FileInput({
+  accept,
+  onChoose,
+  ref,
+}: {
+  accept: string
+  onChoose: (files: File[]) => void
+  ref: Ref<HTMLInputElement>
+}) {
+  return (
+    <input
+      ref={ref}
+      type="file"
+      accept={accept}
+      multiple
+      hidden
+      onChange={(event) => {
+        const files = [...(event.target.files ?? [])]
+        // So that the same file can be chosen again, and nothing holds on to it.
+        event.target.value = ''
+        if (files.length > 0) onChoose(files)
+      }}
+    />
   )
 }

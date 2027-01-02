@@ -8,6 +8,7 @@ import { formatDayOf } from '../format/date.ts'
 import { jsonResponse, makeCar } from '../testing.ts'
 import {
   awayFor,
+  choose as chooseFrom,
   makeFile,
   makeRecords,
   returnToApp,
@@ -79,6 +80,10 @@ const tiles = () =>
 /** The small pictures that were asked for, by their address. */
 const pictures = () =>
   [...part().querySelectorAll<HTMLImageElement>('.photo-tile__picture img')]
+/** With the one at the top of the page, which takes its turn first. */
+const everyPicture = () => [
+  ...document.querySelectorAll<HTMLImageElement>('main .photo-tile__picture img'),
+]
 /** What stands on the ones that are not saved. */
 const pending = () =>
   [...part().querySelectorAll('li.photo-tile')].map((tile) => tile.textContent)
@@ -124,12 +129,12 @@ const offline = () => new TypeError('Failed to fetch')
 
 describe('the photos of a car', () => {
   it.each(Object.keys(STAGES) as Stage[])('are there and can be added in %s', async (stage) => {
-    const server = await openCar(1, { car: makeCar({ ...makeRecords().car, stage }) })
+    const server = await openCar(1, { car: makeCar({ ...makeRecords().car, stage, location: 'Lot B' }) })
     const right = [...document.querySelectorAll('.car__column:last-child > section h2')]
     const names = right.map((title) => title.textContent)
     const before = ['bidding', 'lost'].includes(stage) ? undefined : 'Paperwork'
     expect(names[names.indexOf('Photos') - 1]).toBe(before)
-    expect(names[names.indexOf('Photos') + 1]).toBe('Progress')
+    expect(names.slice(names.indexOf('Photos') + 1)).toEqual(['Details'])
 
     await choose(...named('a'))
     expect(tiles()).toEqual([1, 100])
@@ -168,20 +173,21 @@ describe('the photos of a car', () => {
 
   it('asks for at most six pictures at a time, until all are there', async () => {
     await openCar(60)
-    expect(pictures()).toHaveLength(6)
-    const [first, second] = pictures()
+    expect(everyPicture()).toHaveLength(6)
+    const [first, second] = everyPicture()
     if (!first || !second) throw new Error('No pictures')
     fireEvent.load(first)
     fireEvent.error(second)
     // One is there and one failed, so two more get their turn.
-    expect(pictures()).toHaveLength(7)
+    expect(everyPicture()).toHaveLength(7)
     const loaded = new Set([first])
-    for (let next; (next = pictures().find((each) => !loaded.has(each))); ) {
+    for (let next; (next = everyPicture().find((each) => !loaded.has(each))); ) {
       loaded.add(next)
       fireEvent.load(next)
-      expect(pictures().length - loaded.size).toBeLessThanOrEqual(6)
+      expect(everyPicture().length - loaded.size).toBeLessThanOrEqual(6)
     }
-    expect(loaded.size).toBe(59)
+    // The 60 of the part and the one at the top, without the one that failed.
+    expect(loaded.size).toBe(60)
   })
 
   it('gives the turns of a page that was left to the next one', async () => {
@@ -193,7 +199,7 @@ describe('the photos of a car', () => {
     })
     await settle()
     await settle()
-    expect(pictures()).toHaveLength(6)
+    expect(everyPicture()).toHaveLength(6)
   })
 
   it('does not ask for a picture out of the window, also when it was there for a moment', async () => {
@@ -217,15 +223,16 @@ describe('the photos of a car', () => {
     )
     await openCar(8)
     expect(pictures()).toHaveLength(0)
+    // The one at the top, and the first six of the part.
     for (const tell of told.slice(0, 7)) tell(true)
-    expect(pictures()).toHaveLength(6)
+    expect(everyPicture()).toHaveLength(6)
     // The seventh waits for its turn, and is scrolled out of the window meanwhile.
     told[6]?.(false)
     told[7]?.(true)
-    const [first] = pictures()
+    const [first] = everyPicture()
     if (first) fireEvent.load(first)
-    expect(pictures().map((each) => each.getAttribute('src'))).toContain('/api/files/8/small')
-    expect(pictures()).toHaveLength(7)
+    expect(pictures().map((each) => each.getAttribute('src'))).toContain('/api/files/7/small')
+    expect(everyPicture()).toHaveLength(7)
   })
 
   it('has the day on this device, not in UTC', () => {
@@ -247,6 +254,25 @@ describe('the photos of a car', () => {
 })
 
 describe('adding photos', () => {
+  it('works from Add at the top in the same way, and goes to where they show', async () => {
+    const server = await openCar(1)
+    const top = document.querySelector('header.page-band')
+    const input = top?.querySelector<HTMLInputElement>('input[type=file]')
+    if (!input) throw new Error('No picker at the top')
+    const clicked = vi.spyOn(input, 'click')
+    const add = await chooseFrom('Add', 'Photo')
+    expect(clicked).toHaveBeenCalledTimes(1)
+    // Nothing chosen: the focus stays.
+    expect(document.activeElement).toBe(add)
+    expect([input.accept, input.multiple]).toEqual(['image/*', true])
+
+    fireEvent.change(input, { target: { files: named('a') } })
+    expect(document.activeElement).toBe(heading())
+    await settle()
+    expect(tiles()).toEqual([1, 100])
+    expect(puts(server)).toHaveLength(1)
+  })
+
   it('sends the small JPEG and never the original', async () => {
     await openCar()
     await choose(...named('a'))

@@ -3,6 +3,7 @@ import { fetchBidDefaults, saveBidDefaults, type BidDefaults } from '../api/bids
 import { save, useLoad } from '../api/data.ts'
 import { Form, SubmitButton } from '../components/Form.tsx'
 import { List, ListRow } from '../components/List.tsx'
+import { Panel } from '../components/Panel.tsx'
 import { LoadedForm } from '../components/States.tsx'
 import { useToast } from '../components/toast.ts'
 import { FeeAndTargetFields } from './BidCalculator.tsx'
@@ -12,17 +13,18 @@ import { defaultsOf, draftOf } from './draft.ts'
 export function BidDefaultsSection() {
   const defaults = useLoad('bid defaults', fetchBidDefaults)
   return (
-    <section className="section" aria-labelledby="bidding-title">
-      <h2 id="bidding-title">Bidding</h2>
+    <Panel title="Bidding">
       {/* Only these words, which also name the link. */}
       <List>
         <ListRow to="/bid" title="Bid calculator" />
       </List>
-      <p className="account">
-        New estimates start from these. Estimates already saved for a car keep their own.
-      </p>
-      <LoadedForm result={defaults}>{(start) => <DefaultsForm defaults={start} />}</LoadedForm>
-    </section>
+      <div className="section more__body">
+        <p className="account">
+          New estimates start from these. Estimates already saved for a car keep their own.
+        </p>
+        <LoadedForm result={defaults}>{(start) => <DefaultsForm defaults={start} />}</LoadedForm>
+      </div>
+    </Panel>
   )
 }
 

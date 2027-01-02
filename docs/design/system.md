@@ -6,9 +6,8 @@ One page for building every screen. It says what the app does: the values live i
 
 | Old | New | Changes in |
 | --- | --- | --- |
-| `StageBadge`, a bar before the name | `StageChip` at the top of a car, `StageMark` elsewhere | #160 to #163 |
-| `Figure` with smaller cents, `StatGroup` | `FigureStrip`, cents in full size | #160, #163, #164 |
-| The track under "Progress" | `StageStrip` | #160 |
+| `StageBadge`, a bar before the name | `StageChip` at the top of a car, `StageMark` elsewhere | the top of a car has it (#160), the rest in #161 to #163 |
+| `Figure` with smaller cents, `StatGroup` | `FigureStrip`, cents in full size | the top of a car has it (#160), the rest in #163, #164 |
 | One long car page | `SectionLinks` | #161 |
 | `EmptyState`, a dashed box | `EmptyLine` in a `Panel` | #161 to #164 |
 | Stage marks `--stage-*` | `--stage-mark-*` | with the screen |
@@ -30,7 +29,7 @@ One page for building every screen. It says what the app does: the values live i
 - **Up to 1,023px** the menu is a tab bar with five tabs: at the bottom on a phone, at the top from 768px.
 - **From 1,024px** it is the side menu, 196px wide, with Bid calculator as a sixth entry. The page beside it starts at the left and is at most 1,440px wide, with 24px on each side.
 - **One entry is marked:** the one of the screen that shows (`entryOf` in `screens.ts`). An address without a screen marks none. The tab bar has no Bid calculator, so it marks Cars there. A new screen needs an entry, and a test says so.
-- **`PageHeader`** comes first on every screen. It draws the `PageBand` across the whole page and names the browser tab.
+- **`PageHeader`** comes first on every screen. It draws the `PageBand` across the whole page and names the browser tab. It has one `action`, which stays beside the title, or several `actions`, and takes the other parts of the band as they are.
 - **The side menu scrolls by itself** in a short window, and then the page stays where it is. Where the whole menu fits, the page scrolls under the mouse there as anywhere.
 - **Larger text:** with the browser's zoom or font size the breakpoints move along, so the tab bar comes back. Where only the text is larger, the side menu takes at most a quarter of the window, and under 45rem of content the two columns go under each other.
 - **Nothing in `main` is fixed to the window.** From 1,024px `main` is a container, and a browser can take its edges for those of the window. Sheets are in the browser's top layer, and toasts are outside of `main`.
@@ -158,6 +157,7 @@ Section headings are short sentences in sentence case ("In progress", "Cost so f
 - Cells that sit side by side, such as the stage counts on Home, wrap onto a second line on a narrow phone rather than squeeze a word into the next cell. The stage track runs down its panel, and across once the panel is at least 544px wide. So it runs down in the right column at a desk too.
 - Two short amounts or facts under a row title, such as "Estimate $500.00 · So far $620.00", wrap between them, and the dot between them goes with the wrap: no line ends with a dot.
 - Two columns from 900px on: about 60% for the work and 40% for the money. Beside the side menu they are 436 and 320px at 1,024px.
+- The page of the bid calculator has its two columns from 1,024px: the maximum, the current bid and its answer on the left, which stay in view, and the plan on the right. In a window under 640px high, or where larger text leaves no room, they do not stay. On a car's page the calculator has one column.
 
 ## Icons
 
@@ -170,9 +170,9 @@ Section headings are short sentences in sentence case ("In progress", "Cost so f
 Each is in `frontend/src/components/`, and on the component page in every state. They only show what they are given: none of them loads or works out anything.
 
 - **`PageBand`:** the band across the top of a page. Back link, picture, title with what stands beside it, facts, buttons, and below them what belongs to the whole page. No picture, no empty place for one. On a phone the buttons fill a row of their own, or stay beside the title with `actionsBeside`, as long as both fit. The band of a screen runs from edge to edge, and its words line up with the page. It does not name the browser tab: `PageHeader` does.
-- **`FigureStrip`:** three to five figures, each with a label, a value and one line under it. In one row at a desk, and two beside each other on a phone. An amount never breaks. What there is none of is said in words, such as "No plan yet", never as $0.00. Give it the labels while it loads, so that loading and a failed load take the same room. Try again is in the strip.
+- **`FigureStrip`:** three to five figures, each with a label, a value and one line under it. In one row at a desk, and two beside each other on a phone. An amount never breaks. What there is none of is said in words, such as "No plan yet", never as $0.00. Give it the labels while it loads, so that loading and a failed load take the same room. Try again is in the strip. When only some figures failed, those say "Could not load", the others stay, and `partly` has the reason and Try again in one line under them.
 - **`StageChip`, `StageMark`:** see Color. Always with the name.
-- **`StageStrip`:** the stages from Bought to Sold with their days, across at every width. With larger text the steps wrap to another row. On a phone it leaves out the dates, so they also have to be somewhere else. Bidding and lost have none.
+- **`StageStrip`:** the stages from Bought to Sold with their days, across at every width. With larger text the steps wrap to another row. On a phone it leaves out the dates, so they also have to be somewhere else: at the top of a car they are under "Every stage change". Bidding and lost have none.
 - **`SectionLinks`:** links with their own address, not tabs. The line under one says which is open. They wrap when they do not fit.
 - **`MenuButton`:** for "Add" and "More". A button with `aria-expanded`, and right after it a list of ordinary buttons and links, not a `role="menu"`.
   - Enter and Space open and close it, and the focus stays on the button. Down opens it and goes to the first entry.
@@ -235,6 +235,14 @@ The part "Photos" on the car page, in every stage: `sections/CarPhotos.tsx`, wit
 - **The viewer** is `PhotoSheet` with `steady`: every photo gets the same height and its name one line, so no button moves from one photo to the next. Previous and Next are right under the photo, and the left and right arrow keys do the same. They stop at the first and the last one.
 - **Deleting** one shows the next one, or the one before it at the end. After no clear answer, the list that loads again decides whether it is gone.
 
+**The top of a car (#160)** uses most of them. Made-up data, a production build in Chromium on a Mac:
+
+| | Phone, 390px | Desk, 1,280px |
+| --- | --- | --- |
+| A car in repair, main at `598d950` on the left | [light](img/cockpit/car-top-repair-390-light.webp) and [dark](img/cockpit/car-top-repair-390-dark.webp) | [light](img/cockpit/car-top-repair-1280-light.webp) and [dark](img/cockpit/car-top-repair-1280-dark.webp) |
+| The same at 760px high | [light](img/cockpit/car-top-repair-390x760-light.webp) and [dark](img/cockpit/car-top-repair-390x760-dark.webp) | |
+| Every stage | [light](img/cockpit/car-top-stages-390-light.webp) and [dark](img/cockpit/car-top-stages-390-dark.webp) | [light](img/cockpit/car-top-stages-1280-light.webp) and [dark](img/cockpit/car-top-stages-1280-dark.webp) |
+
 ## Focus
 
 When the control that has the focus goes away, the browser puts the focus back at the top of the page. Someone on a keyboard or a screen reader then has to find their place again. So the focus never goes away with its control: it stays, or moves to a place nearby. `frontend/src/components/focus.ts` has the helpers.
@@ -243,7 +251,7 @@ When the control that has the focus goes away, the browser puts the focus back a
 | --- | --- |
 | Saving fails, with a field to fix | that field, as before |
 | Saving fails without a field to fix, or a question's button fails, such as Delete car | stays on the button, which is `aria-disabled` while it waits |
-| Try again fails again | the new Try again |
+| Try again fails again | the new Try again, in the part where it was pressed |
 | Try again loads | the heading of the part that loaded, or the title of the screen when that part is gone |
 | A sheet closes after its row was deleted, such as Delete expense or Delete payment | the button that adds one: Add expense, Record payment |
 | A car changes stage and the button that did it goes, such as Undo sale or Undo the win | the main button of the next step, or the title of the screen for a sold car |

@@ -51,7 +51,7 @@ const STEPS: readonly StageStep[] = [
   { stage: 'sold', state: 'later' },
 ]
 
-/** The shared parts of the cockpit look (#158). No screen uses them yet. */
+/** The shared parts of the cockpit look (#158). */
 export function CockpitExamples() {
   return (
     <>
@@ -116,6 +116,16 @@ export function CockpitExamples() {
 
       <Example title="Figure strip that loads">
         <FigureStrip figures={FIGURES.map(({ label }) => ({ label, note: '\u00a0' }))} loading />
+      </Example>
+
+      <Example title="Figure strip with some that failed">
+        <FigureStrip
+          figures={FIGURES.map((figure, i) =>
+            i === 1 || i === 2 ? { label: figure.label, missing: 'Could not load' } : figure,
+          )}
+          partly={{ title: 'Could not load all figures.', error: 'No connection.' }}
+          onRetry={() => undefined}
+        />
       </Example>
 
       {/* A part of its own: after Try again, the focus goes to the heading of the part that loaded. */}

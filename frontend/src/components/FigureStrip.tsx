@@ -21,12 +21,18 @@ export function FigureStrip({
   figures,
   loading = false,
   error = null,
+  partly = null,
   onRetry,
 }: {
   figures: readonly StripFigure[]
   /** Without figures yet. While the ones from before load again, they stay. */
   loading?: boolean
   error?: string | null
+  /**
+   * For when only some figures could not be loaded: those say so themselves, and the others stay.
+   * Then one line under them has the reason, or says that they are being asked for again.
+   */
+  partly?: { title: string; error: string } | 'loading' | null
   onRetry?: () => void
 }) {
   const waiting = loading || error !== null
@@ -46,23 +52,43 @@ export function FigureStrip({
         ))}
       </dl>
       {error !== null ? (
-        <div className="figure-strip__state">
-          <p className="figure-strip__error" role="alert">
-            <Icon name="warning" />
-            <span>
-              <strong>Could not load the figures.</strong> {error}
-            </span>
-          </p>
-          {onRetry && <RetryButton onRetry={onRetry} />}
+        <Failed title="Could not load the figures." error={error} onRetry={onRetry} />
+      ) : loading || partly === 'loading' ? (
+        <div className={stateClass(!loading)} role="status" data-loading>
+          <span className="spinner" aria-hidden="true" />
+          Loading…
         </div>
       ) : (
-        loading && (
-          <div className="figure-strip__state" role="status" data-loading>
-            <span className="spinner" aria-hidden="true" />
-            Loading…
-          </div>
-        )
+        partly !== null && <Failed under {...partly} onRetry={onRetry} />
       )}
+    </div>
+  )
+}
+
+/** In the room of the figures, or under them. */
+const stateClass = (under: boolean) =>
+  under ? 'figure-strip__state figure-strip__state--under' : 'figure-strip__state'
+
+function Failed({
+  title,
+  error,
+  under = false,
+  onRetry,
+}: {
+  title: string
+  error: string
+  under?: boolean
+  onRetry?: () => void
+}) {
+  return (
+    <div className={stateClass(under)}>
+      <p className="figure-strip__error" role="alert">
+        <Icon name="warning" />
+        <span>
+          <strong>{title}</strong> {error}
+        </span>
+      </p>
+      {onRetry && <RetryButton onRetry={onRetry} />}
     </div>
   )
 }
