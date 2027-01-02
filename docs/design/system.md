@@ -6,8 +6,8 @@ One page for building every screen. It says what the app does: the values live i
 
 | Old | New | Changes in |
 | --- | --- | --- |
-| `StageBadge`, a bar before the name | `StageChip` at the top of a car, `StageMark` elsewhere | the top of a car has it (#160), the rest in #161 to #163 |
-| `Figure` with smaller cents, `StatGroup` | `FigureStrip`, cents in full size | the top of a car has it (#160), the rest in #163, #164 |
+| `StageBadge`, a bar before the name | `StageChip` at the top of a car, `StageMark` elsewhere | the top of a car (#160), the list of cars (#162) and Home (#163) have it, the rest in #161 and #164 |
+| `Figure` with smaller cents, `StatGroup` | `FigureStrip`, cents in full size | the top of a car (#160) and Home (#163) have it, the rest in #164 |
 | One long car page | `SectionLinks` | #161 |
 | `EmptyState`, a dashed box | `EmptyLine` in a `Panel` | #161 to #164 |
 | Stage marks `--stage-*` | `--stage-mark-*` | with the screen |
