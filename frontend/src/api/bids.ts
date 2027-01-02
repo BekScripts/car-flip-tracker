@@ -1,4 +1,4 @@
-import { getJson, sendJson } from './client.ts'
+import { ApiError, getJson, sendJson } from './client.ts'
 
 /** Exactly one of the two is set: an amount, or a percentage of the total cost. */
 export interface Target {
@@ -70,6 +70,26 @@ export const calculateBid = async (estimates: Estimates, bidCents: number | null
 
 export const fetchEstimates = async (carId: number, signal: AbortSignal) =>
   (await getJson(`/api/cars/${String(carId)}/bid-estimates`, signal)) as SavedEstimates
+
+/**
+ * What the saved estimates of a car lead to at a bid. Without their expected sale price there are no
+ * figures, and then it says why.
+ */
+export const fetchAtBid = async (
+  carId: number,
+  bidCents: number,
+  signal: AbortSignal,
+): Promise<AtBid | { refusal: string }> => {
+  try {
+    return (await getJson(
+      `/api/cars/${String(carId)}/bid-estimates/at?bid_cents=${String(bidCents)}`,
+      signal,
+    )) as AtBid
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) return { refusal: error.message }
+    throw error
+  }
+}
 
 export const saveEstimates = async (carId: number, estimates: Estimates) =>
   (await sendJson('PUT', `/api/cars/${String(carId)}/bid-estimates`, estimates)) as SavedEstimates

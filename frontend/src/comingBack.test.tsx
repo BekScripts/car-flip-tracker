@@ -331,7 +331,7 @@ describe('coming back in the middle of something', () => {
     const server = await open('/cars?q=camry&stage=listed')
     awayFor(60)
     await settle()
-    expect(server.taken()).toEqual(['GET /api/cars?q=camry'])
+    expect(server.taken()).toEqual(['GET /api/inventory?q=camry'])
     expect(window.location.search).toBe('?q=camry&stage=listed')
     expect(screen.getByRole('searchbox')).toHaveProperty('value', 'camry')
   })

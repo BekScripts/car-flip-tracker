@@ -5,6 +5,7 @@ import type { ChecklistItem, Paperwork, PaperworkEntry } from '../api/paperwork.
 import App from '../App.tsx'
 import { today } from '../format/date.ts'
 import { jsonResponse, makeCar, makeResults, sentBody, stubApi } from '../testing.ts'
+import { choose } from '../testing-server.ts'
 
 afterEach(() => {
   cleanup()
@@ -157,14 +158,14 @@ const calls = (fetchMock: ReturnType<typeof stubApi>, method: string, path: stri
   fetchMock.mock.calls.filter(([p, init]) => p === path && (init?.method ?? 'GET') === method)
 
 describe('the paperwork part of the car page', () => {
-  it('stands after Loan and before Progress, when there are no photos', async () => {
+  it('stands after Loan and before Details, when there are no photos', async () => {
     openPaperwork()
 
     await findSection()
     await waitFor(() => {
       const right = [...document.querySelectorAll('.car__column:last-child > section')]
       const names = right.map((part) => part.querySelector('h2')?.textContent ?? null)
-      expect(names.slice(0, 3)).toEqual(['Loan', 'Paperwork', 'Progress'])
+      expect(names.slice(0, 3)).toEqual(['Loan', 'Paperwork', 'Details'])
     })
   })
 
@@ -176,7 +177,7 @@ describe('the paperwork part of the car page', () => {
     window.history.replaceState(null, '', '/cars/1')
     render(<App />)
 
-    expect(await screen.findByRole('region', { name: 'Progress' })).toBeDefined()
+    expect(await screen.findByRole('button', { name: 'More' })).toBeDefined()
     expect(screen.queryByRole('region', { name: 'Paperwork' })).toBeNull()
     expect(fetchMock.mock.calls.some(([path]) => path.includes('paperwork'))).toBe(false)
   })
@@ -1106,7 +1107,7 @@ describe('the warning before deleting a car', () => {
           refusal: null,
         })
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Delete car' }))
+      await choose('More', 'Delete car')
       const dialog = await screen.findByRole('dialog', { name: 'Delete this car?' })
       expect(dialog.querySelector('p')?.textContent).toBe(sentence)
     },

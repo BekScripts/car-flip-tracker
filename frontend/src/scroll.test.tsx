@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Car } from './api/cars.ts'
+import type { InventoryCar } from './api/inventory.ts'
 import App from './App.tsx'
-import { jsonResponse, makeCar, stubApi } from './testing.ts'
+import { jsonResponse, makeCar, makeInventoryCar, stubApi } from './testing.ts'
 
 // jsdom does not lay out the page. This is just enough of a browser for scrolling: a window of
 // 800px on a page that is as tall as its parts and rows, drawn by calling frame().
@@ -55,8 +55,10 @@ function scrollBy(distance: number) {
   frame()
 }
 
-const cars = (count: number): Car[] =>
-  Array.from({ length: count }, (_, i) => makeCar({ id: i + 1, model: `Camry ${String(i + 1)}` }))
+const cars = (count: number): InventoryCar[] =>
+  Array.from({ length: count }, (_, i) =>
+    makeInventoryCar({ id: i + 1, model: `Camry ${String(i + 1)}` }),
+  )
 
 type Replies = Parameters<typeof stubApi>[0]
 let replies: Replies
@@ -90,7 +92,7 @@ beforeEach(() => {
   vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(WINDOW)
   replies = {
     'GET /api/auth/me': () => jsonResponse(200, { email: 'owner@example.com' }),
-    'GET /api/cars': () => jsonResponse(200, cars(30)),
+    'GET /api/inventory': () => jsonResponse(200, cars(30)),
     'GET /api/cars/1': () => jsonResponse(200, makeCar()),
   }
   fetchMock = stubApi(replies)
@@ -198,8 +200,8 @@ describe('going back or forward to a screen', () => {
 
   it('waits for a slow answer, without asking twice', async () => {
     await openCarFromList()
-    const answer = answerLater('GET /api/cars', () => jsonResponse(200, cars(30)))
-    const asked = () => fetchMock.mock.calls.filter(([path]) => path === '/api/cars').length
+    const answer = answerLater('GET /api/inventory', () => jsonResponse(200, cars(30)))
+    const asked = () => fetchMock.mock.calls.filter(([path]) => path === '/api/inventory').length
     const before = asked()
 
     await goBack()
@@ -214,14 +216,14 @@ describe('going back or forward to a screen', () => {
 
   it('remembers the place when leaving again before the answer', async () => {
     await openCarFromList()
-    const late = answerLater('GET /api/cars', () => jsonResponse(200, cars(30)))
+    const late = answerLater('GET /api/inventory', () => jsonResponse(200, cars(30)))
     await goBack()
     await settle()
     await goForward()
     await late()
     expect(window.scrollY).toBe(0)
 
-    replies['GET /api/cars'] = () => jsonResponse(200, cars(30))
+    replies['GET /api/inventory'] = () => jsonResponse(200, cars(30))
     await goBack()
     await settle()
     expect(window.scrollY).toBe(1500)
@@ -250,17 +252,19 @@ describe('going back or forward to a screen', () => {
 
   it('stays at the place while parts above it still load', async () => {
     await open('/cars/1')
-    scrollBy(900)
+    scrollBy(400)
     await press('More')
     const answer = answerLater('GET /api/cars/1/bid-estimates', () => jsonResponse(500, {}))
     await goBack()
     await settle()
-    expect(window.scrollY).toBe(900)
+    expect(window.scrollY).toBe(400)
     // A browser that keeps what is on the screen in place moves the page when it grows.
     document.querySelector('main')?.append(document.createElement('section'))
-    setScroll(1300)
+    setScroll(800)
+    // Otherwise the page is too short, and the test would show nothing.
+    expect(window.scrollY).toBe(800)
     frame()
-    expect(window.scrollY).toBe(900)
+    expect(window.scrollY).toBe(400)
     await answer()
   })
 })
@@ -268,14 +272,14 @@ describe('going back or forward to a screen', () => {
 describe('giving up', () => {
   it('leaves a screen that could not load as it is', async () => {
     await openCarFromList()
-    replies['GET /api/cars'] = () => jsonResponse(500, {})
+    replies['GET /api/inventory'] = () => jsonResponse(500, {})
     await goBack()
     await settle()
     expect(screen.getByRole('alert')).toBeDefined()
     expect(window.scrollY).toBe(0)
 
     // Try again was pressed, so what loads now does not move the page.
-    replies['GET /api/cars'] = () => jsonResponse(200, cars(30))
+    replies['GET /api/inventory'] = () => jsonResponse(200, cars(30))
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await settle()
     expect(screen.getByRole('link', { name: /Camry 30$/ })).toBeDefined()
@@ -284,7 +288,7 @@ describe('giving up', () => {
 
   it('leaves a car that is gone as it is', async () => {
     await open('/cars/1')
-    scrollBy(900)
+    scrollBy(400)
     await press('More')
     replies['GET /api/cars/1'] = () => jsonResponse(404, { detail: 'Car not found' })
     await goBack()
@@ -295,7 +299,7 @@ describe('giving up', () => {
 
   it('leaves a screen that got shorter as it is', async () => {
     await openCarFromList()
-    replies['GET /api/cars'] = () => jsonResponse(200, cars(5))
+    replies['GET /api/inventory'] = () => jsonResponse(200, cars(5))
     await goBack()
     await settle()
     expect(screen.getByRole('link', { name: /Camry 5$/ })).toBeDefined()
@@ -310,7 +314,7 @@ describe('giving up', () => {
     ['pressed something', () => fireEvent.click(document.body)],
   ])('does not scroll once the person has %s', async (_, doIt) => {
     await openCarFromList()
-    const answer = answerLater('GET /api/cars', () => jsonResponse(200, cars(30)))
+    const answer = answerLater('GET /api/inventory', () => jsonResponse(200, cars(30)))
     await goBack()
     await settle()
     doIt()
@@ -321,7 +325,7 @@ describe('giving up', () => {
 
   it('does not scroll once the person has scrolled, also with the scrollbar', async () => {
     await openCarFromList()
-    const answer = answerLater('GET /api/cars', () => jsonResponse(200, cars(30)))
+    const answer = answerLater('GET /api/inventory', () => jsonResponse(200, cars(30)))
     await goBack()
     // Something short to scroll in while it loads.
     document.querySelector('main')?.append(document.createElement('section'))
@@ -333,7 +337,7 @@ describe('giving up', () => {
 
   it('does not scroll a phone that was turned on its side while loading', async () => {
     await openCarFromList()
-    const answer = answerLater('GET /api/cars', () => jsonResponse(200, cars(30)))
+    const answer = answerLater('GET /api/inventory', () => jsonResponse(200, cars(30)))
     await goBack()
     await settle()
     vi.stubGlobal('innerWidth', 390)

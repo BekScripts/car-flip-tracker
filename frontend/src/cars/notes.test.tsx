@@ -4,7 +4,7 @@ import type { Note } from '../api/notes.ts'
 import App from '../App.tsx'
 import type { Stage } from '../domain/stages.ts'
 import { jsonResponse, makeCar } from '../testing.ts'
-import { awayFor, settle, startServer, stopServer, type Records } from '../testing-server.ts'
+import { awayFor, choose, settle, startServer, stopServer, type Records } from '../testing-server.ts'
 import css from './sections/CarNotes.css?raw'
 
 afterEach(async () => {
@@ -93,8 +93,9 @@ describe('the notes of a car', () => {
         }),
       })
       expect(texts()).toEqual(['Two keys'])
-      // Right under the next step, or the result of a sold car.
-      expect(document.querySelectorAll('.car__column:first-child > section')[1]).toBe(section())
+      // First, or right under the result of a sold car.
+      const place = stage === 'sold' ? 1 : 0
+      expect(document.querySelectorAll('.car__column:first-child > section')[place]).toBe(section())
     },
   )
 
@@ -425,7 +426,8 @@ describe('the rest of the car', () => {
         ? jsonResponse(200, { ...deletion, notes: 3, refusal: null })
         : undefined,
     )
-    await press('Delete car', document.body)
+    await choose('More', 'Delete car')
+    await settle()
     expect(dialog().textContent).toContain(
       'This also deletes 1 offer, 3 notes and its stage history (2 changes).',
     )

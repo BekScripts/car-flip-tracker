@@ -44,6 +44,61 @@
   overflow-wrap: anywhere;
 }
 
+/* A name that opens its row takes the room that is left, and wraps before the table scrolls. */
+.table__name--wide {
+  width: auto;
+  min-width: 8.5rem;
+  max-width: none;
+}
+
+.table__name--picture {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.table__name--picture.table__name--wide {
+  min-width: 12.5rem;
+}
+
+.table__name--picture > :last-child {
+  min-width: 0;
+}
+
+.table__link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.table__row--opens {
+  cursor: pointer;
+}
+
+.table__row--opens:active {
+  background: var(--hairline);
+}
+
+/* The ring of the link goes around the whole row, inside what would cut it off. */
+.table__row--opens:has(.table__link:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.table__row--opens .table__link:focus-visible {
+  outline: none;
+}
+
+@media (hover: hover) {
+  .table__row--opens:hover {
+    background: var(--raised);
+  }
+
+  .table__row--opens:hover .table__link {
+    text-decoration: underline;
+  }
+}
+
 .table thead th {
   height: auto;
   border-top: none;

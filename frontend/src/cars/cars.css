@@ -79,7 +79,8 @@
   cursor: pointer;
 }
 
-.chip .stage-badge {
+.chip .stage-mark {
+  color: inherit;
   font-size: inherit;
 }
 
@@ -90,12 +91,12 @@
   color: var(--on-accent);
 }
 
-.chip[aria-pressed='true'] :is(.count, .stage-badge) {
+.chip[aria-pressed='true'] .count {
   color: inherit;
 }
 
-.chip[aria-pressed='true'] .stage-badge {
-  --stage-color: var(--on-accent);
+.chip[aria-pressed='true'] .stage-mark::before {
+  background: var(--on-accent);
 }
 
 .car-row__stage {
@@ -119,88 +120,6 @@
 
 .list-row:has(.car-row__stage) .list-row__value {
   white-space: nowrap;
-}
-
-/* At a desk: one table with both groups. */
-.cars-table {
-  width: 100%;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius);
-  border-spacing: 0;
-  background: var(--surface);
-  font-size: var(--font-size-label);
-}
-
-.cars-table :is(th, td) {
-  padding: 0.75rem 1rem;
-  border-top: 1px solid var(--hairline);
-  text-align: start;
-  vertical-align: middle;
-}
-
-.cars-table thead th {
-  padding-block: 0.625rem;
-  border-top: none;
-  color: var(--muted);
-  font-size: var(--font-size-detail);
-  font-weight: 600;
-}
-
-.cars-table__group th {
-  padding-top: 1rem;
-  background: var(--raised);
-  font-size: var(--font-size-detail);
-  font-weight: 700;
-}
-
-/* The two groups' rows are the table's last, so its corners stay round. */
-.cars-table tbody:last-child tr:last-child > :first-child {
-  border-end-start-radius: var(--radius);
-}
-
-.cars-table tbody:last-child tr:last-child > :last-child {
-  border-end-end-radius: var(--radius);
-}
-
-.cars-table .cars-table__number {
-  text-align: end;
-  white-space: nowrap;
-}
-
-.cars-table td:last-child {
-  white-space: nowrap;
-}
-
-.cars-table .stage-badge {
-  vertical-align: middle;
-}
-
-/* The name fills its cell, so the whole cell opens the car. It wraps, and is never cut. */
-.cars-table .cars-table__car {
-  padding: 0;
-  font-weight: 600;
-}
-
-.cars-table__car a {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0.75rem 1rem;
-  color: var(--accent-text);
-  overflow-wrap: anywhere;
-  text-decoration: none;
-}
-
-.cars-table__label {
-  color: var(--muted);
-  font-size: var(--font-size-small);
-  font-weight: 600;
-}
-
-@media (hover: hover) {
-  .cars-table__car a:hover {
-    text-decoration: underline;
-  }
 }
 
 @media (min-width: 56.25rem) {
@@ -318,41 +237,6 @@ a.link-text {
   display: none;
 }
 
-.car-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem 1rem;
-}
-
-.car-summary__stage {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.5rem;
-  margin: 0;
-  color: var(--muted);
-}
-
-.car-summary__price {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  margin: 0;
-}
-
-.car-summary__price dt {
-  color: var(--muted);
-}
-
-.car-summary__price dd {
-  margin: 0;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 @media (min-width: 56.25rem) {
   .page--tabs:has(> .car) {
     max-width: 75rem;
@@ -362,24 +246,6 @@ a.link-text {
     display: grid;
     grid-template-columns: minmax(0, 1.55fr) minmax(20rem, 1fr);
     align-items: start;
-  }
-}
-
-/* The other moves, out of the way of the main button. They wrap, and a long one wraps inside. */
-.next-step__more {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0 0.5rem;
-}
-
-.next-step__more .button--quiet {
-  max-width: 100%;
-}
-
-@media (min-width: 48rem) {
-  .next-step__more {
-    justify-content: start;
   }
 }
 
@@ -428,17 +294,6 @@ a.link-text {
   margin: 0.25rem 0 0;
   color: var(--muted);
   font-size: var(--font-size-detail);
-}
-
-/* Edit sale and Undo sale side by side. */
-.car-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-
-.car-actions .button {
-  padding-inline: 0.5rem;
 }
 
 /* A loan of the car: the lender, which opens it, then the car's share. */
@@ -528,144 +383,6 @@ a.link-text {
   max-width: none;
   font-weight: 400;
   text-align: start;
-}
-
-/*
- * The stage track: down, with each date on the right, and across where its own column has room
- * for every name and date. The lost car's two steps have room at any width.
- */
-.car-progress {
-  container-type: inline-size;
-}
-
-.tracker {
-  margin: 0;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius);
-  background: var(--surface);
-  list-style: none;
-}
-
-.tracker__step {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 2.25rem;
-  color: var(--muted);
-}
-
-/* The line from the mark before. */
-.tracker__step + .tracker__step::before {
-  content: '';
-  position: absolute;
-  inset-inline-start: calc(0.5rem - 1px);
-  bottom: calc(50% + 0.5rem);
-  height: 1.25rem;
-  border-inline-start: 2px solid var(--hairline);
-}
-
-.tracker__step--done + .tracker__step::before {
-  border-color: var(--accent);
-}
-
-.tracker__mark {
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-  border: 2px solid var(--control);
-  border-radius: 50%;
-  background: var(--surface);
-}
-
-.tracker__step--done .tracker__mark {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
-.tracker__step--current {
-  color: var(--text);
-  font-weight: 700;
-}
-
-.tracker__step--current .tracker__mark {
-  border: 4px solid var(--accent);
-}
-
-.tracker__date {
-  margin-inline-start: auto;
-  font-size: var(--font-size-small);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-
-@container (min-width: 34rem) {
-  .tracker--6 {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 0.5rem;
-    padding-block: 0.75rem;
-  }
-
-  .tracker--6 .tracker__step {
-    flex-direction: column;
-    align-items: start;
-    gap: 0.25rem;
-    min-height: 0;
-  }
-
-  .tracker--6 .tracker__step + .tracker__step::before {
-    inset-inline: calc(1rem - 100% - 0.5rem) 100%;
-    top: calc(0.5rem - 1px);
-    bottom: auto;
-    height: 0;
-    border-inline-start: none;
-    border-top: 2px solid var(--hairline);
-  }
-
-  .tracker--6 .tracker__step--done + .tracker__step::before {
-    border-color: var(--accent);
-  }
-
-  .tracker--6 :is(.tracker__name, .tracker__date) {
-    margin: 0;
-    white-space: nowrap;
-  }
-}
-
-@container (min-width: 14rem) {
-  .tracker--2 {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-    padding-block: 0.75rem;
-  }
-
-  .tracker--2 .tracker__step {
-    flex-direction: column;
-    align-items: start;
-    gap: 0.25rem;
-    min-height: 0;
-  }
-
-  .tracker--2 .tracker__step + .tracker__step::before {
-    inset-inline: calc(1rem - 100% - 0.5rem) 100%;
-    top: calc(0.5rem - 1px);
-    bottom: auto;
-    height: 0;
-    border-inline-start: none;
-    border-top: 2px solid var(--hairline);
-  }
-
-  .tracker--2 .tracker__step--done + .tracker__step::before {
-    border-color: var(--accent);
-  }
-
-  .tracker--2 :is(.tracker__name, .tracker__date) {
-    margin: 0;
-    white-space: nowrap;
-  }
 }
 
 .history summary {

@@ -1,21 +1,22 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'wouter'
-import { fetchCars, type Car } from '../api/cars.ts'
+import { useSearchParams } from 'wouter'
 import { useLoad } from '../api/data.ts'
+import { fetchInventory, type InventoryCar } from '../api/inventory.ts'
 import { ButtonLink } from '../components/Button.tsx'
+import { EmptyLine } from '../components/EmptyLine.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { List } from '../components/List.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
-import { StageBadge } from '../components/StageBadge.tsx'
-import { EmptyState, LoadedState } from '../components/States.tsx'
-import { carName, carTiming, keyPrice } from '../domain/cars.ts'
-import { nextStep, STAGES, WORKING_STAGES, type Stage } from '../domain/stages.ts'
+import { Panel } from '../components/Panel.tsx'
+import { StageMark } from '../components/StageMark.tsx'
+import { LoadedState } from '../components/States.tsx'
+import { STAGES, WORKING_STAGES, type Stage } from '../domain/stages.ts'
 import { today } from '../format/date.ts'
-import { formatMoney } from '../format/money.ts'
 import { useDebounced } from '../useDebounced.ts'
 import { useMediaQuery } from '../useMediaQuery.ts'
 import '../components/Form.css'
-import { CarRow } from './CarRow.tsx'
+import { InventoryRow } from './InventoryRow.tsx'
+import { InventoryTable } from './InventoryTable.tsx'
 import './cars.css'
 
 const ALL_STAGES = Object.keys(STAGES) as Stage[]
@@ -23,6 +24,9 @@ const SEARCH_DELAY_MS = 300
 
 /** Where the rows become a table, and Bid calculator moves up beside Add car. */
 const DESK = '(min-width: 56.25rem)'
+
+/** Where the days held get a column of their own. */
+const WIDE = '(min-width: 80rem)'
 
 /** The two groups of the list, each in stage order. */
 const GROUPS: readonly { id: string; title: string; stages: readonly Stage[] }[] = [
@@ -33,7 +37,7 @@ const GROUPS: readonly { id: string; title: string; stages: readonly Stage[] }[]
 interface Group {
   id: string
   title: string
-  cars: Car[]
+  cars: InventoryCar[]
 }
 
 export default function CarsPage() {
@@ -45,6 +49,7 @@ export default function CarsPage() {
   const query = useDebounced(search.trim(), SEARCH_DELAY_MS)
   // Each control is drawn in one place at a time, so the keyboard meets it where it is seen.
   const desk = useMediaQuery(DESK)
+  const wide = useMediaQuery(WIDE)
 
   useEffect(() => {
     setParams(
@@ -58,9 +63,9 @@ export default function CarsPage() {
     )
   }, [query, setParams])
 
-  const cars = useLoad(`cars ${query}`, (signal) => fetchCars(query, signal))
+  const cars = useLoad(`inventory ${query}`, (signal) => fetchInventory(query, signal))
   // Keep showing the last list while a new search loads, instead of a spinner on every key.
-  const [shown, setShown] = useState<Car[]>()
+  const [shown, setShown] = useState<InventoryCar[]>()
   if (cars.data !== undefined && cars.data !== shown) setShown(cars.data)
   const list = cars.data ?? shown
   const searching = query !== ''
@@ -123,7 +128,9 @@ export default function CarsPage() {
         {!desk && bid('quiet')}
       </div>
       <LoadedState result={{ ...cars, data: list }}>
-        {(loaded) => <CarGroups cars={loaded} stage={stage} searching={searching} desk={desk} />}
+        {(loaded) => (
+          <CarGroups cars={loaded} stage={stage} searching={searching} desk={desk} wide={wide} />
+        )}
       </LoadedState>
     </div>
   )
@@ -135,7 +142,7 @@ function StageFilter({
   stage,
   onStage,
 }: {
-  cars: Car[]
+  cars: InventoryCar[]
   stage: Stage | null
   onStage: (stage: Stage | null) => void
 }) {
@@ -153,7 +160,7 @@ function StageFilter({
       {ALL_STAGES.filter((s) => count(s) > 0 || s === stage).map((s) => (
         <FilterChip
           key={s}
-          label={<StageBadge stage={s} />}
+          label={<StageMark stage={s} />}
           count={count(s)}
           pressed={stage === s}
           onClick={() => {
@@ -201,20 +208,26 @@ function CarGroups({
   stage,
   searching,
   desk,
+  wide,
 }: {
-  cars: Car[]
+  cars: InventoryCar[]
   stage: Stage | null
   searching: boolean
   desk: boolean
+  wide: boolean
 }) {
   if (cars.length === 0 && !searching) {
     return (
-      <EmptyState
+      <Panel
         title="No cars yet"
-        action={<ButtonLink to="/cars/new">Add your first car</ButtonLink>}
+        action={
+          <ButtonLink to="/cars/new" variant="quiet">
+            Add your first car
+          </ButtonLink>
+        }
       >
-        Add a car you are bidding on, or one you already have.
-      </EmptyState>
+        <EmptyLine>Add a car you are bidding on, or one you already have.</EmptyLine>
+      </Panel>
     )
   }
 
@@ -229,98 +242,33 @@ function CarGroups({
   const now = today()
 
   if (groups.length === 0) {
-    return <EmptyState title={searching ? 'No cars match your search' : 'No cars in this stage'} />
+    return (
+      <Panel title={!searching && stage !== null ? STAGES[stage] : 'Cars'}>
+        <EmptyLine>{searching ? 'No cars match your search' : 'No cars in this stage'}</EmptyLine>
+      </Panel>
+    )
   }
-  if (desk) return <CarTable groups={groups} today={now} />
+  // By all cars of the answer, so that choosing a stage moves nothing.
+  const pictures = cars.some((car) => car.photo_id !== null)
   return groups.map((group) => (
-    <section key={group.id} className="section" aria-labelledby={`cars-group-${group.id}`}>
-      <h2 id={`cars-group-${group.id}`}>
-        {group.title} <span className="count">{group.cars.length}</span>
-      </h2>
-      <List>
-        {group.cars.map((car) => (
-          <CarRow key={car.id} car={car} today={now} />
-        ))}
-      </List>
-    </section>
-  ))
-}
-
-const COLUMNS = [
-  { id: 'car', label: 'Car' },
-  { id: 'stage', label: 'Stage' },
-  { id: 'timing', label: 'Timing', number: true },
-  { id: 'amount', label: 'Amount', number: true },
-  { id: 'next', label: 'Next step' },
-] as const
-
-/**
- * Both groups in one table. Each cell names its column, its group and its car in `headers`, so a
- * screen reader says them. The car's name is the only link: the next step is done on the car page.
- */
-function CarTable({ groups, today: now }: { groups: Group[]; today: string }) {
-  const col = (id: (typeof COLUMNS)[number]['id']) => `cars-col-${id}`
-  return (
-    <table className="cars-table">
-      <thead>
-        <tr>
-          {COLUMNS.map((column) => (
-            <th
-              key={column.id}
-              id={col(column.id)}
-              scope="col"
-              className={'number' in column ? 'cars-table__number' : undefined}
-            >
-              {column.label}
-            </th>
+    <Panel key={group.id} title={group.title} count={group.cars.length}>
+      {desk ? (
+        <InventoryTable
+          name={group.title}
+          done={group.id === 'done'}
+          cars={group.cars}
+          today={now}
+          wide={wide}
+          pictures={pictures}
+          round={cars}
+        />
+      ) : (
+        <List>
+          {group.cars.map((car) => (
+            <InventoryRow key={car.id} car={car} today={now} pictures={pictures} round={cars} />
           ))}
-        </tr>
-      </thead>
-      {groups.map((group) => {
-        const groupId = `cars-group-${group.id}`
-        return (
-          <tbody key={group.id}>
-            <tr className="cars-table__group">
-              <th id={groupId} scope="rowgroup" colSpan={COLUMNS.length}>
-                {group.title} <span className="count">{group.cars.length}</span>
-              </th>
-            </tr>
-            {group.cars.map((car) => {
-              const carId = `cars-car-${String(car.id)}`
-              const headers = (column: (typeof COLUMNS)[number]['id']) =>
-                `${col(column)} ${groupId} ${carId}`
-              const price = keyPrice(car)
-              return (
-                <tr key={car.id}>
-                  <th
-                    id={carId}
-                    scope="row"
-                    headers={`${col('car')} ${groupId}`}
-                    className="cars-table__car"
-                  >
-                    <Link to={`/cars/${String(car.id)}`}>{carName(car)}</Link>
-                  </th>
-                  <td headers={headers('stage')}>
-                    <StageBadge stage={car.stage} />
-                  </td>
-                  <td headers={headers('timing')} className="cars-table__number">
-                    {carTiming(car, now).long}
-                  </td>
-                  <td headers={headers('amount')} className="cars-table__number">
-                    {price && (
-                      <>
-                        <span className="cars-table__label">{price.label}</span>{' '}
-                        {formatMoney(price.cents)}
-                      </>
-                    )}
-                  </td>
-                  <td headers={headers('next')}>{nextStep(car.stage)}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        )
-      })}
-    </table>
-  )
+        </List>
+      )}
+    </Panel>
+  ))
 }

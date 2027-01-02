@@ -13,6 +13,12 @@
   }
 }
 
+/* What to bid, and the plan behind it. As if these two were not there, except in two columns. */
+.bid-calculator__result,
+.bid-calculator__plan {
+  display: contents;
+}
+
 .bid-calculator__heading {
   margin: 0.5rem 0 0;
   font-size: 1rem;
@@ -192,4 +198,59 @@
 
 .bid-fold__fields[hidden] {
   display: none;
+}
+
+/*
+ * The page of the calculator. Everything from here on hangs on .bid-page, which only BidPage sets,
+ * so the calculator on a car's page stays as it is.
+ */
+
+/* On a line as high as before, so nothing moves under it on a phone. */
+.bid-page .bid-calculator__heading {
+  font-size: var(--font-size-label);
+  line-height: 1.5rem;
+}
+
+/*
+ * Beside the side menu: what to bid on the left, which stays in view, and the plan on the right.
+ * Where only the text is larger there is no room for two columns. This measures the page of the
+ * calculator, which is as wide as what the frame leaves, with the same limit as in AppShell.css.
+ */
+@media (min-width: 64rem) {
+  .bid-page {
+    container: bid-page / inline-size;
+  }
+
+  @container bid-page (width >= 45rem) {
+    .bid-page .bid-calculator {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(20rem, 1fr);
+      align-items: start;
+      gap: 1.5rem;
+      /* The left column is then at most 40rem, as in one column. */
+      max-width: 67rem;
+    }
+
+    .bid-page :is(.bid-calculator__result, .bid-calculator__plan) {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      min-width: 0;
+    }
+
+    /*
+     * In a window under 40rem high (640px) the whole answer may not fit, and then it does not stick:
+     * the place to stick at is far above the window. Not a media query, because that does not see
+     * larger text, which makes the answer higher too. The half pixel is for a window of exactly 40rem.
+     */
+    .bid-page .bid-calculator__result {
+      position: sticky;
+      top: min(1rem, (100dvh - 40rem + 0.5px) * 1000);
+    }
+
+    /* Level with the maximum beside it. */
+    .bid-page .bid-calculator__plan > .bid-calculator__heading:first-child {
+      margin-top: 0;
+    }
+  }
 }

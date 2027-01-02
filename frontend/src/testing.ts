@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import type { CarDetail } from './api/cars.ts'
+import type { InventoryCar } from './api/inventory.ts'
 import type { Results } from './api/results.ts'
 import type { SaleAt } from './api/sales.ts'
 
@@ -85,6 +86,20 @@ export function makeCar(fields: Partial<CarDetail> = {}): CarDetail {
     ...fields,
   }
   return car
+}
+
+/** A car as the list has it, in bidding and without any figure unless fields say otherwise. */
+export function makeInventoryCar(fields: Partial<InventoryCar> = {}): InventoryCar {
+  return {
+    ...makeCar(),
+    total_cost_cents: null,
+    days_held: null,
+    profit_cents: null,
+    profit_kind: null,
+    alert: null,
+    photo_id: null,
+    ...fields,
+  }
 }
 
 /** The results of a bought car: $9,000 paid and $1,000 of repairs, held 30 days. */

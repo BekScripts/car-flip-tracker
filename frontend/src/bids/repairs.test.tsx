@@ -110,6 +110,7 @@ function openCar(repairs: Reply) {
     'GET /api/auth/me': () => jsonResponse(200, { email: 'owner@example.com' }),
     'GET /api/cars/1': () => jsonResponse(200, makeCar()),
     'GET /api/cars/1/bid-estimates': () => jsonResponse(200, SAVED),
+    'GET /api/cars/1/bid-estimates/at?bid_cents=600000': () => jsonResponse(200, AT_BID.at_bid),
     'POST /api/bid-calculation': () => jsonResponse(200, CALCULATED),
     [REPAIRS]: repairs,
   }

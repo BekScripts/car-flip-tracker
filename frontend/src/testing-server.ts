@@ -1,4 +1,4 @@
-import { act } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { vi } from 'vitest'
 import type { Alert, AlertList, SnoozedAlert } from './api/alerts.ts'
 import type { SavedEstimates } from './api/bids.ts'
@@ -12,7 +12,20 @@ import type { Offer } from './api/offers.ts'
 import type { Overhead } from './api/overhead.ts'
 import type { PaperworkEntry } from './api/paperwork.ts'
 import { today } from './format/date.ts'
-import { jsonResponse, makeCar, makeResults, makeSaleAt } from './testing.ts'
+import { jsonResponse, makeCar, makeInventoryCar, makeResults, makeSaleAt } from './testing.ts'
+
+/** The button of a menu, such as "More" of a car. */
+export const findMenu = (menu: string) => screen.findByRole('button', { name: menu })
+
+/** Press an entry of a menu, from the keyboard. Returns the menu's button, which has the focus then. */
+export async function choose(menu: string, entry: string): Promise<HTMLElement> {
+  const button = await findMenu(menu)
+  button.focus()
+  fireEvent.click(button)
+  const list = within(button.closest<HTMLElement>('.menu') ?? document.body).getByRole('list')
+  fireEvent.click(within(list).getByText(entry))
+  return button
+}
 
 /** What the server keeps. All made up: one car, with one of everything. */
 export interface Records {
@@ -280,6 +293,8 @@ function answer(db: Records, method: string, path: string, body: Body): unknown 
     }
     case 'GET /api/cars':
       return [db.car]
+    case 'GET /api/inventory':
+      return [makeInventoryCar(db.car)]
     case 'GET /api/cars/1':
       return db.car
     case 'PATCH /api/cars/1':
@@ -350,6 +365,10 @@ function answer(db: Records, method: string, path: string, body: Body): unknown 
       return { photos: db.photos, can_add: db.canAddFiles }
     case 'GET /api/cars/1/bid-estimates':
       return db.estimates
+    case 'GET /api/cars/1/bid-estimates/at': {
+      const bid = Number(params.get('bid_cents'))
+      return { total_cost_cents: bid, profit_cents: (db.estimates.expected_sale_price_cents ?? 0) - bid }
+    }
     case 'PUT /api/cars/1/bid-estimates':
       db.estimates = { ...db.estimates, ...body, saved: true }
       return db.estimates

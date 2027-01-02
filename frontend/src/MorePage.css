@@ -7,6 +7,15 @@
   min-width: 0;
 }
 
+/* What is not a list in a panel: the words, the fields and the button. */
+.more__body {
+  padding: 1rem;
+}
+
+.panel > :is(.list, .ledger) + .more__body {
+  border-top: 1px solid var(--hairline);
+}
+
 .health {
   display: flex;
   flex-direction: column;
@@ -28,6 +37,16 @@
 .health__line .icon {
   flex: none;
   margin-top: 0.125rem;
+}
+
+/* The panel is the box already, and has the room on both sides. */
+.health .ledger {
+  border: none;
+  border-radius: 0;
+}
+
+.health .ledger__row {
+  padding-inline: 0;
 }
 
 /* From 768px, More is at most 40rem wide, so a field is not stretched across a desk. */
