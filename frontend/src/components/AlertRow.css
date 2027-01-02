@@ -1,9 +1,12 @@
+/* The amount goes under the words where they have too little room, as with larger text. */
 .alert-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.25rem 0.75rem;
   min-height: 3.75rem;
-  padding: 0.625rem 1rem;
+  /* Less on the sides only where 1rem is a lot, so that an amount over a million still fits. */
+  padding: 0.625rem min(1rem, 6%);
   border: 1px solid var(--warning);
   border-radius: var(--radius);
   background: var(--warning-bg);
@@ -15,8 +18,9 @@
   color: var(--warning);
 }
 
+/* At least 5.5rem, and never more than the room beside the icon, so they stay next to it. */
 .alert-row__words {
-  flex: 1;
+  flex: 1 1 min(5.5rem, calc(100% - 2rem));
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -27,9 +31,10 @@
   font-size: var(--font-size-detail);
 }
 
-/* Never broken inside the number. The words take the room that is left. */
+/* Never broken inside the number, and always on the right. */
 .alert-row__amount {
   flex: none;
+  margin-inline-start: auto;
   font-weight: 700;
   text-align: end;
   font-variant-numeric: tabular-nums;

@@ -13,23 +13,6 @@ export function carName(car: Pick<Car, 'year' | 'make' | 'model' | 'trim'>): str
   return [car.year, car.make, car.model, car.trim].filter(Boolean).join(' ')
 }
 
-/** The price that matters most in the car's stage, if it is known. */
-export function keyPrice(car: Car): { label: string; cents: number } | null {
-  const price = (label: string, cents: number | null) => (cents === null ? null : { label, cents })
-  switch (car.stage) {
-    case 'bidding':
-      return price('Max bid', car.max_bid_cents)
-    case 'listed':
-      return price('Asking', car.asking_price_cents) ?? price('Paid', car.purchase_price_cents)
-    case 'sold':
-      return price('Sold for', car.sale_price_cents)
-    case 'lost':
-      return price('Went for', car.lost_sold_for_cents)
-    default:
-      return price('Paid', car.purchase_price_cents)
-  }
-}
-
 /**
  * When the car did what, for the cars list: `short` after the stage's name in a row, `long` in the
  * table's Timing column. "Auction Jan 6, 2027", "48 days in stage", "Sold Nov 18, 2026".

@@ -6,8 +6,8 @@ One page for building every screen. It says what the app does: the values live i
 
 | Old | New | Changes in |
 | --- | --- | --- |
-| `StageBadge`, a bar before the name | `StageChip` at the top of a car, `StageMark` elsewhere | the top of a car has it (#160), the rest in #161 to #163 |
-| `Figure` with smaller cents, `StatGroup` | `FigureStrip`, cents in full size | the top of a car has it (#160), the rest in #163, #164 |
+| `StageBadge`, a bar before the name | `StageChip` at the top of a car, `StageMark` elsewhere | the top of a car (#160), the list of cars (#162) and Home (#163) have it, the rest in #161 and #164 |
+| `Figure` with smaller cents, `StatGroup` | `FigureStrip`, cents in full size | the top of a car (#160) and Home (#163) have it, the rest in #164 |
 | One long car page | `SectionLinks` | #161 |
 | `EmptyState`, a dashed box | `EmptyLine` in a `Panel` | #161 to #164 |
 | Stage marks `--stage-*` | `--stage-mark-*` | with the screen |
@@ -33,6 +33,14 @@ One page for building every screen. It says what the app does: the values live i
 - **The side menu scrolls by itself** in a short window, and then the page stays where it is. Where the whole menu fits, the page scrolls under the mouse there as anywhere.
 - **Larger text:** with the browser's zoom or font size the breakpoints move along, so the tab bar comes back. Where only the text is larger, the side menu takes at most a quarter of the window, and under 45rem of content the two columns go under each other.
 - **Nothing in `main` is fixed to the window.** From 1,024px `main` is a container, and a browser can take its edges for those of the window. Sheets are in the browser's top layer, and toasts are outside of `main`.
+
+## Home
+
+- **The stages** come first: five links to Cars, each with the stage's color on top, how many cars, and the one date or age that matters (`domain/stageDates.ts`). Five in a row, three and two at 320px, and one under the other with larger text. Their dates are short (`formatShortDate`): with the year only more than 180 days from today.
+- **To do** is one panel with every alert, and the count of those that are not snoozed. Overdue loans come first, on the warning band, and always show. Of the others the first 5 do. A row is one link, with its buttons beside it.
+- **"How to fix"** opens what to do about the backup under its row.
+- **"Nothing to do right now."** is only said when the alerts have loaded, none is snoozed and there are cars.
+- **The cash** is the one large figure, in a box of its own.
 
 ## Color
 
@@ -147,7 +155,7 @@ Section headings are short sentences in sentence case ("In progress", "Cost so f
 ### Overdue amounts
 
 - The API's overdue amount (`overdue_cents`) is for the **whole loan**. On the car page, the payoff and the principal are only this car's share. So when a loan covers more than one car, the overdue line says so ("Overdue on the whole loan, for 2 cars") and does not sit in the car's share as if it were the car's own. On Home and on Loans it is labelled with the lender, which is already per loan.
-- Home loads the loans on their own, next to the summary. When only the loans fail to load, Home says "Could not check for overdue payments" with "Try again", where the overdue band would be. Showing nothing would look like nothing is overdue.
+- Home gets the overdue amount with the alerts, and loads the loans only to name their cars. When only the loans fail to load, the row still shows the lender and the amount. When the alerts fail, Home says "Could not check what needs attention" with "Try again". Showing nothing would look like nothing is overdue.
 
 ## Spacing and shape
 

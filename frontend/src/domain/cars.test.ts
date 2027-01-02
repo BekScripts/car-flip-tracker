@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeCar } from '../testing.ts'
-import { carTiming, keyPrice } from './cars.ts'
+import { carTiming } from './cars.ts'
 import { nextStep, STAGES, type Stage } from './stages.ts'
 
 const TODAY = '2026-12-30'
@@ -55,12 +55,6 @@ describe('carTiming', () => {
     ],
   ])('says when a car %s did what', (_, fields, short, long) => {
     expect(carTiming(makeCar(fields), TODAY)).toEqual({ short, long })
-  })
-})
-
-describe('keyPrice', () => {
-  it('is none for a car without a price', () => {
-    expect(keyPrice(makeCar({ stage: 'bidding', max_bid_cents: null }))).toBeNull()
   })
 })
 

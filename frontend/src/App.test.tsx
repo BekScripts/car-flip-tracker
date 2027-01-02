@@ -233,7 +233,7 @@ describe('the login page', () => {
     stubApi(replies)
 
     render(<App />)
-    expect(await screen.findByText('$27,947')).toBeDefined()
+    expect(await screen.findByText('$27,947.50')).toBeDefined()
     // The session ends elsewhere, and the next load of Home finds out.
     replies['GET /api/summary'] = unauthorized
     replies['GET /api/alerts'] = unauthorized
@@ -242,7 +242,7 @@ describe('the login page', () => {
 
     expect(await screen.findByLabelText('Email')).toBeDefined()
     expect(document.body.textContent).not.toContain('$')
-    expect(screen.queryByText('Money tied up')).toBeNull()
+    expect(screen.queryByText(/^Your cash in/)).toBeNull()
   })
 })
 

@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Link } from 'wouter'
 import {
@@ -13,92 +13,76 @@ import { ApiError, describeError } from './api/client.ts'
 import { save, useLoad, type Loaded } from './api/data.ts'
 import { fetchLoans, type LoanList } from './api/loans.ts'
 import { fetchSummary, type Summary } from './api/summary.ts'
-import { CarRow } from './cars/CarRow.tsx'
-import { AlertRow } from './components/AlertRow.tsx'
 import { Button, ButtonLink } from './components/Button.tsx'
 import { Day } from './components/Details.tsx'
+import { EmptyLine } from './components/EmptyLine.tsx'
 import { DateField } from './components/fields.tsx'
+import { FigureStrip } from './components/FigureStrip.tsx'
 import { focusLost, focusOn, focusTitle, useTryingAgain } from './components/focus.ts'
 import { Form, SubmitButton } from './components/Form.tsx'
 import { Icon } from './components/Icon.tsx'
 import { List, ListRow } from './components/List.tsx'
 import { PageHeader } from './components/PageHeader.tsx'
+import { Panel } from './components/Panel.tsx'
 import { Profit } from './components/Profit.tsx'
 import { Sheet } from './components/Sheet.tsx'
-import { StageBadge } from './components/StageBadge.tsx'
-import { Figure, Stat, StatGroup } from './components/Stat.tsx'
-import { EmptyState, ErrorState, LoadedState, LoadingState } from './components/States.tsx'
+import { ErrorState, LoadedState, LoadingState } from './components/States.tsx'
 import { useToast } from './components/toast.ts'
 import { carName } from './domain/cars.ts'
 import { addMonths, carNames } from './domain/loans.ts'
-import { WORKING_STAGES } from './domain/stages.ts'
+import { stageLines } from './domain/stageDates.ts'
+import { STAGES } from './domain/stages.ts'
 import { daysBetween, formatDate, formatDayDate, formatDays, today } from './format/date.ts'
 import { formatMoney } from './format/money.ts'
-import { useMediaQuery } from './useMediaQuery.ts'
 import './HomePage.css'
-
-/** Where Home takes two columns, and Add car and Bid calculator move up beside the title. */
-const DESK = '(min-width: 56.25rem)'
-
-/** The stages of a car in progress, each counted under the money tied up. */
-const IN_PROGRESS_STAGES = ['bidding', ...WORKING_STAGES] as const
 
 /** How many alerts show before "Show all". Overdue loans always show, and do not count here. */
 const FIRST_ALERTS = 5
 
 /**
- * What needs attention, then the owner's money, then the cars being worked on. The alerts load
- * on their own, so a failure there never hides the rest, and never reads as nothing to do.
+ * Where the cars stand, what needs doing, then the money. The alerts load on their own, so a failure
+ * there never hides the rest, and never reads as nothing to do.
  */
 export default function HomePage() {
   const summary = useLoad('summary', fetchSummary)
   const alerts = useLoad('alerts', fetchAlerts)
   // Only to name the cars of an overdue loan.
   const loans = useLoad('loans', fetchLoans)
-  // Drawn in one place at a time, so the keyboard meets them where they are seen.
-  const desk = useMediaQuery(DESK)
   const hasCars = summary.data?.has_cars === true
-  const attention = (
-    <NeedsAttention
+  const toDo = (
+    <ToDo
       alerts={alerts}
       loans={loans}
+      hasCars={hasCars}
       // Beside the summary's own error, a message about the alerts would only add noise.
       quiet={summary.error !== null}
     />
   )
   return (
     <div className="home">
-      <PageHeader title="Home" action={desk && hasCars ? <Actions /> : undefined}>
+      <PageHeader title="Home" action={hasCars && <Actions />}>
         {formatDayDate(today())}
       </PageHeader>
       <LoadedState result={summary}>
         {(data) =>
           data.has_cars ? (
-            <Overview
-              summary={data}
-              attention={attention}
-              actions={!desk}
-            />
+            <>
+              <Stages cars={data.in_progress} />
+              {/* One column in this order, and from 900px the money on the right. */}
+              <div className="home__columns">
+                <div className="home__column">{toDo}</div>
+                <div className="home__column">
+                  <Cash cars={data.in_progress} cents={data.money_tied_up_cents} />
+                  <TheYear summary={data} />
+                  <RecentlySold sold={data.recently_sold} />
+                </div>
+              </div>
+            </>
           ) : (
             <>
-              <EmptyState
-                title="No cars yet"
-                action={
-                  <div className="home-start">
-                    <ButtonLink to="/cars/new" icon="plus">
-                      Add your first car
-                    </ButtonLink>
-                    <ButtonLink to="/bid" variant="secondary" icon="gavel">
-                      Work out a bid first
-                    </ButtonLink>
-                  </div>
-                }
-              >
-                Add a car you are bidding on, or one you already have. The money tied up in your
-                cars and your profit will show up here.
-              </EmptyState>
+              <NoCars />
               {/* Such as the backup. Below, so the buttons stay in place when it loads. */}
-              {attention}
+              {toDo}
             </>
           )
         }
@@ -120,28 +104,59 @@ function Actions() {
   )
 }
 
-/** On a phone one column in this order. From 900px the year and the sales move to the right. */
-function Overview({
-  summary,
-  attention,
-  actions,
-}: {
-  summary: Summary
-  attention: ReactNode
-  actions: boolean
-}) {
+function NoCars() {
   return (
-    <div className="home__columns">
-      <div className="home__column">
-        {attention}
-        <MoneyTiedUp cars={summary.in_progress} cents={summary.money_tied_up_cents} />
-        {actions && <Actions />}
-        <InProgress cars={summary.in_progress} />
+    <Panel title="No cars yet">
+      <div className="home-start">
+        <p>
+          Add a car you are bidding on, or one you already have. The money tied up in your cars and
+          your profit will show up here.
+        </p>
+        <ButtonLink to="/cars/new" icon="plus">
+          Add your first car
+        </ButtonLink>
+        <ButtonLink to="/bid" variant="secondary" icon="gavel">
+          Work out a bid first
+        </ButtonLink>
       </div>
-      <div className="home__column">
-        <TheYear summary={summary} />
-        <RecentlySold sold={summary.recently_sold} />
-      </div>
+    </Panel>
+  )
+}
+
+/** Each stage of a car in progress. It opens Cars with only that stage. */
+function Stages({ cars }: { cars: Summary['in_progress'] }) {
+  return (
+    <div className="home-stages">
+      <ul aria-label="Cars by stage" role="list">
+        {stageLines(cars, today()).map(({ stage, count, line }) => (
+          <li key={stage}>
+            <Link to={`/cars?stage=${stage}`} className={`home-stage home-stage--${stage}`}>
+              {/* Said at once. Of parts under each other a browser would make "Bidding , 2 cars". */}
+              <span className="visually-hidden">
+                {STAGES[stage]}, {count} {count === 1 ? 'car' : 'cars'}
+                {line && `, ${[line.words, line.date].filter(Boolean).join(' ')}`}
+              </span>
+              <span className="home-stage__count" aria-hidden="true">
+                {count}
+              </span>
+              <span className="home-stage__name" aria-hidden="true">
+                {STAGES[stage]}
+              </span>
+              {line && (
+                <span className="home-stage__line" aria-hidden="true">
+                  {line.words}
+                  {line.date !== undefined && (
+                    <>
+                      {' '}
+                      <Day>{line.date}</Day>
+                    </>
+                  )}
+                </span>
+              )}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -153,14 +168,17 @@ const keyOf = ({ kind, car, loan }: Alert) =>
 /**
  * What needs attention, the most urgent first, and what is snoozed. While the alerts load or after
  * they fail, it says so: silence would read as nothing to do. When quiet, only that is left out.
+ * "Nothing to do" is only said once they have loaded, and not before there are cars.
  */
-function NeedsAttention({
+function ToDo({
   alerts,
   loans,
+  hasCars,
   quiet,
 }: {
   alerts: Loaded<AlertList>
   loans: Loaded<LoanList>
+  hasCars: boolean
   quiet: boolean
 }) {
   const showToast = useToast()
@@ -171,13 +189,13 @@ function NeedsAttention({
   // The alerts being changed. The ref is set at once, so a second press sends nothing either.
   const sending = useRef(new Set<string>())
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
-  const heading = useRef<HTMLHeadingElement>(null)
+  const part = useRef<HTMLElement>(null)
   const [moves, setMoves] = useState(0)
   const tryingAgain = useTryingAgain(alerts)
 
   // A row that goes takes the focus with it, so it moves to the heading, or without one the title.
   useEffect(() => {
-    if (moves > 0 && !focusOn(heading.current)) focusTitle()
+    if (moves > 0 && !focusOn(part.current?.querySelector('h2'))) focusTitle()
   }, [moves])
   const focusHeading = () => {
     setMoves((n) => n + 1)
@@ -230,7 +248,7 @@ function NeedsAttention({
     loans.data === undefined &&
     list?.alerts.some((alert) => alert.kind === 'loan_overdue')
   let content: ReactNode = null
-  let named = false
+  let listed = false
   if (alerts.error !== null) {
     if (!quiet) {
       content = (
@@ -246,24 +264,32 @@ function NeedsAttention({
     }
   } else if (list === undefined || tryingAgain || naming) {
     if (!quiet) content = <LoadingState label="Checking what needs attention…" />
-  } else if (list.alerts.length > 0 || list.snoozed.length > 0) {
-    named = true
-    content = (
-      <AlertLists
-        list={list}
-        loans={loans.error === null ? loans.data : undefined}
-        heading={heading}
-        busy={busy}
-        onSnooze={setSnoozing}
-        onBringBack={bringBack}
-      />
-    )
+  } else {
+    listed = list.alerts.length > 0 || list.snoozed.length > 0
+    if (listed || hasCars) {
+      content = (
+        // The snoozed ones are not counted, and 0 is never shown.
+        <Panel title="To do" count={list.alerts.length || undefined}>
+          {listed ? (
+            <AlertLists
+              list={list}
+              loans={loans.error === null ? loans.data : undefined}
+              busy={busy}
+              onSnooze={setSnoozing}
+              onBringBack={bringBack}
+            />
+          ) : (
+            <EmptyLine>Nothing to do right now.</EmptyLine>
+          )}
+        </Panel>
+      )
+    }
   }
   return (
     <>
       {content !== null && (
         // One section for every state, so that the focus finds its heading after Try again.
-        <section className="section" aria-labelledby={named ? 'attention-title' : undefined}>
+        <section className="section" ref={part}>
           {content}
         </section>
       )}
@@ -275,7 +301,7 @@ function NeedsAttention({
             setSnoozing(null)
             // Its row went meanwhile, so the browser has no button to give the focus back to.
             const key = keyOf(snoozing)
-            const there = named && list?.alerts.some((alert) => keyOf(alert) === key)
+            const there = listed && list?.alerts.some((alert) => keyOf(alert) === key)
             if (!there) focusHeading()
           }}
         />
@@ -287,7 +313,6 @@ function NeedsAttention({
 function AlertLists({
   list,
   loans,
-  heading,
   busy,
   onSnooze,
   onBringBack,
@@ -295,7 +320,6 @@ function AlertLists({
   list: AlertList
   /** Undefined when they could not be loaded. The lender is then all that names a loan. */
   loans: LoanList | undefined
-  heading: RefObject<HTMLHeadingElement | null>
   busy: ReadonlySet<string>
   onSnooze: (alert: Alert) => void
   onBringBack: (alert: Alert) => Promise<void>
@@ -304,7 +328,7 @@ function AlertLists({
   const [all, setAll] = useState(false)
   const [open, setOpen] = useState(false)
   const rows = useRef<HTMLUListElement>(null)
-  useKeepFocus(heading)
+  const lists = useKeepFocus()
 
   const now = today()
   const overdue = list.alerts.filter((alert) => alert.kind === 'loan_overdue')
@@ -316,31 +340,27 @@ function AlertLists({
       setAll(true)
     })
     // The keyboard goes on from the first alert that was hidden, which is where the button was.
-    focusOn(rows.current?.children.item(FIRST_ALERTS)?.querySelector<HTMLElement>('a, button'))
+    focusOn(
+      rows.current?.children
+        .item(overdue.length + FIRST_ALERTS)
+        ?.querySelector<HTMLElement>('a, button'),
+    )
   }
 
   return (
-    <>
-      <h2 id="attention-title" ref={heading}>
-        Needs attention
-      </h2>
-      {overdue.map((alert) => {
-        const cars = loans?.loans.find((loan) => loan.id === alert.loan?.id)?.cars
-        return (
-          <AlertRow
-            key={keyOf(alert)}
-            to={`/loans/${String(alert.loan?.id)}`}
-            title="Overdue loan payment"
-            // The amount is for the whole loan, so it is labelled with the lender and all its cars.
-            detail={[alert.loan?.lender, cars && carNames(cars)].filter(Boolean).join(' · ')}
-            amount={alert.amount_cents !== null && formatMoney(alert.amount_cents)}
-          />
-        )
-      })}
-      {list.alerts.length === 0 && <p className="home-alerts__none">Only what you snoozed.</p>}
-      {others.length > 0 && (
+    <div ref={lists}>
+      {list.alerts.length === 0 ? (
+        <EmptyLine>Only what you snoozed.</EmptyLine>
+      ) : (
         // Safari drops the list role when the bullets are hidden, unless it is set.
         <ul className="home-alerts" role="list" ref={rows}>
+          {overdue.map((alert) => (
+            <OverdueItem
+              key={keyOf(alert)}
+              alert={alert}
+              cars={loans?.loans.find((loan) => loan.id === alert.loan?.id)?.cars}
+            />
+          ))}
           {shown.map((alert) => (
             <AlertItem key={keyOf(alert)} alert={alert} now={now}>
               <Button
@@ -359,9 +379,11 @@ function AlertLists({
         </ul>
       )}
       {others.length > shown.length && (
-        <Button variant="quiet" onClick={showAll}>
-          Show all {list.alerts.length} alerts
-        </Button>
+        <div className="home-alerts__more">
+          <Button variant="quiet" onClick={showAll}>
+            Show all {list.alerts.length} alerts
+          </Button>
+        </div>
       )}
       {list.snoozed.length > 0 && (
         <div className="home-snoozed">
@@ -390,7 +412,7 @@ function AlertLists({
           </ul>
         </div>
       )}
-    </>
+    </div>
   )
 }
 
@@ -398,21 +420,59 @@ function AlertLists({
 const CHEVRON = 'm6 9 6 6 6-6'
 
 /**
- * When the lists go with the focus in them, such as when loading them again fails, it moves to the
- * title of the screen. Not when all of Home goes, because another screen opened.
+ * When the lists go with the focus in their panel, it moves to the heading, or to the title of the
+ * screen when that went too, such as when loading them again fails. Not when all of Home goes,
+ * because another screen opened. Returns a ref for what is around the lists.
  */
-function useKeepFocus(heading: RefObject<HTMLElement | null>) {
+function useKeepFocus() {
+  const lists = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const section = heading.current?.closest('section')
-    const home = heading.current?.closest('.home')
+    const panel = lists.current?.closest('section')
+    const home = lists.current?.closest('.home')
     // Runs while the lists are still in the page.
     return () => {
-      if (!section?.contains(document.activeElement)) return
+      if (!panel?.contains(document.activeElement)) return
       queueMicrotask(() => {
-        if (home?.isConnected && focusLost()) focusTitle()
+        if (!home?.isConnected || !focusLost()) return
+        if (!focusOn(panel.querySelector('h2'))) focusTitle()
       })
     }
-  }, [heading])
+  }, [])
+  return lists
+}
+
+/**
+ * A payment that is late, marked and without Snooze. The amount is for the whole loan, so it stands
+ * with the lender and all its cars, or only the lender when the loans could not be loaded.
+ */
+function OverdueItem({
+  alert,
+  cars,
+}: {
+  alert: Alert
+  cars: LoanList['loans'][number]['cars'] | undefined
+}) {
+  return (
+    <li className="home-alert home-alert--late">
+      <Link
+        to={`/loans/${String(alert.loan?.id)}`}
+        className="home-alert__open home-alert__open--link"
+      >
+        <Icon name="warning" />
+        <span className="home-alert__words">
+          <strong className="home-alert__title">Overdue loan payment</strong>{' '}
+          <span className="home-alert__whole-loan">
+            {[alert.loan?.lender, cars && carNames(cars)].filter(Boolean).join(' · ')}{' '}
+          </span>
+        </span>
+        {alert.amount_cents !== null && (
+          <span className="home-alert__side">
+            <span className="home-alert__amount">{formatMoney(alert.amount_cents)}</span>
+          </span>
+        )}
+      </Link>
+    </li>
+  )
 }
 
 /** Opens the loan or the car, with its button beside it, or under it where both do not fit. */
@@ -428,6 +488,8 @@ function AlertItem({
   children: ReactNode
 }) {
   const { title, amountLabel, advice } = describeAlert(alert, now)
+  const adviceId = useId()
+  const [fixing, setFixing] = useState(false)
   const content = (
     <>
       <span className="home-alert__words">
@@ -437,7 +499,6 @@ function AlertItem({
             {name}{' '}
           </span>
         ))}
-        {advice !== undefined && <span className="home-alert__advice">{advice} </span>}
         {until !== undefined && (
           <span className="home-alert__until">
             Back <Day>{formatDate(until)}</Day>{' '}
@@ -465,7 +526,24 @@ function AlertItem({
           {content}
         </Link>
       )}
+      {advice !== undefined && (
+        <Button
+          variant="quiet"
+          aria-expanded={fixing}
+          aria-controls={adviceId}
+          onClick={() => {
+            setFixing(!fixing)
+          }}
+        >
+          How to fix
+        </Button>
+      )}
       {children}
+      {advice !== undefined && (
+        <p id={adviceId} className="home-alert__advice" hidden={!fixing}>
+          {advice}
+        </p>
+      )}
     </li>
   )
 }
@@ -688,87 +766,57 @@ const SNOOZES = [
   { days: 7, label: 'In a week' },
 ]
 
-/** The one large figure, with the cars in each stage under it. */
-function MoneyTiedUp({ cars, cents }: { cars: Summary['in_progress']; cents: number }) {
+/** The one large figure: the owner's own cash in the cars that are bought and not sold yet. */
+function Cash({ cars, cents }: { cars: Summary['in_progress']; cents: number }) {
   const unsold = cars.filter((car) => car.stage !== 'bidding').length
+  const counted = unsold === 0 ? '' : `${String(unsold)} `
   return (
-    <div className="home-money">
-      <Figure
-        label="Money tied up"
-        cents={cents}
-        note={
-          unsold > 0
-            ? `Your own cash in ${String(unsold)} unsold ${unsold === 1 ? 'car' : 'cars'}`
-            : undefined
-        }
-      />
-      <ul className="home-stages" aria-label="Cars by stage" role="list">
-        {IN_PROGRESS_STAGES.map((stage) => (
-          <li key={stage}>
-            <span className="home-stages__count">
-              {cars.filter((car) => car.stage === stage).length}
-            </span>{' '}
-            <StageBadge stage={stage} />
-          </li>
-        ))}
-      </ul>
-    </div>
+    <dl className="home-cash">
+      <dt>{`Your cash in ${counted}unsold ${unsold === 1 ? 'car' : 'cars'}`}</dt>
+      <dd>{formatMoney(cents)}</dd>
+    </dl>
   )
 }
 
-/** The cars not sold or lost, in the order the API gives. */
-function InProgress({ cars }: { cars: Summary['in_progress'] }) {
-  const now = today()
-  return (
-    <section className="section" aria-labelledby="in-progress-title">
-      <div className="home-section-head">
-        <h2 id="in-progress-title">In progress</h2>
-        <ButtonLink to="/cars" variant="quiet">
-          All cars
-        </ButtonLink>
-      </div>
-      {cars.length === 0 ? (
-        <EmptyState title="No cars in progress" />
-      ) : (
-        <List>
-          {cars.map((car) => (
-            <CarRow key={car.id} car={car} today={now} />
-          ))}
-        </List>
-      )}
-    </section>
-  )
-}
-
+/** One line in a year without a sale, as every figure would be empty. */
 function TheYear({ summary }: { summary: Summary }) {
-  const none = 'None yet'
+  const { average_profit_cents: average, average_days_held: days } = summary
+  const missing = 'None yet'
   return (
-    <section className="section" aria-labelledby="year-title">
-      <h2 id="year-title">{String(summary.year)} so far</h2>
-      <StatGroup>
-        <Stat label="Profit" value={<Profit cents={summary.profit_cents} />} />
-        <Stat label="Cars sold" value={summary.cars_sold} />
-        <Stat
-          label="Average profit per car"
-          value={
-            summary.average_profit_cents === null ? (
-              none
-            ) : (
-              <Profit cents={summary.average_profit_cents} />
-            )
-          }
-        />
-        <Stat label="Average days held" value={summary.average_days_held ?? none} />
-      </StatGroup>
-    </section>
+    <Panel
+      title={`${String(summary.year)} so far`}
+      action={
+        <ButtonLink to="/business/reports" variant="quiet">
+          Reports
+        </ButtonLink>
+      }
+    >
+      {summary.cars_sold === 0 ? (
+        <EmptyLine>No car sold yet this year.</EmptyLine>
+      ) : (
+        <div className="home-year">
+          <FigureStrip
+            figures={[
+              { label: 'Profit', value: <Profit cents={summary.profit_cents} /> },
+              { label: 'Cars sold', value: summary.cars_sold },
+              {
+                label: 'Average profit per car',
+                value: average === null ? undefined : <Profit cents={average} />,
+                missing,
+              },
+              { label: 'Average days held', value: days ?? undefined, missing },
+            ]}
+          />
+        </div>
+      )}
+    </Panel>
   )
 }
 
 function RecentlySold({ sold }: { sold: Summary['recently_sold'] }) {
   if (sold.length === 0) return null
   return (
-    <section className="section" aria-labelledby="recently-sold-title">
-      <h2 id="recently-sold-title">Recently sold</h2>
+    <Panel title="Recently sold">
       <List>
         {sold.map(({ car, profit_cents: profit }) => (
           <ListRow
@@ -787,6 +835,6 @@ function RecentlySold({ sold }: { sold: Summary['recently_sold'] }) {
           />
         ))}
       </List>
-    </section>
+    </Panel>
   )
 }
