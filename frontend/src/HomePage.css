@@ -16,6 +16,11 @@
   max-width: 100%;
 }
 
+/* No wider than the band, or they could not wrap. */
+.page-band__actions:has(> .home-actions) {
+  max-width: 100%;
+}
+
 /* What to do first, in an app without cars. */
 .home-start {
   display: flex;
@@ -417,10 +422,10 @@
     max-width: 75rem;
   }
 
-  /* About 60% for the work and 40% for the money. */
+  /* About 60% for the work and 40% for the money, which never takes more with larger text. */
   .home__columns {
     display: grid;
-    grid-template-columns: minmax(0, 1.55fr) minmax(20rem, 1fr);
+    grid-template-columns: minmax(0, 1.55fr) minmax(min(20rem, 45%), 1fr);
     align-items: start;
   }
 }

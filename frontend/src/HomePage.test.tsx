@@ -6,6 +6,7 @@ import { save } from './api/data.ts'
 import type { LoanList, LoanSummary } from './api/loans.ts'
 import type { Summary } from './api/summary.ts'
 import App from './App.tsx'
+import homeCss from './HomePage.css?raw'
 import { jsonResponse, sentBody, stubApi } from './testing.ts'
 
 afterEach(() => {
@@ -237,6 +238,11 @@ describe('the home screen', () => {
       '2',
       '1',
     ])
+    // In one piece, or a browser says "Bidding , 2 cars". What shows is not read out again.
+    for (const link of stages()) {
+      expect(link.firstElementChild?.className).toBe('visually-hidden')
+      expect(link.querySelectorAll(':scope > :not([aria-hidden], .visually-hidden)')).toHaveLength(0)
+    }
     // The cars themselves are on Cars.
     expect(screen.queryByText('In progress')).toBeNull()
     expect(screen.queryByRole('link', { name: /Honda/ })).toBeNull()
@@ -297,12 +303,12 @@ describe('the home screen', () => {
     expect(screen.getByText('Loss').className).toBe('list-row__value-label')
     expect(sold[0]?.getAttribute('href')).toBe('/cars/4')
     // Every car is sold, and the stages are still there.
-    expect(stages().map((link) => link.textContent)).toEqual([
-      '0Bidding, 0 cars ',
-      '0Bought, 0 cars ',
-      '0Shipping, 0 cars ',
-      '0Repair, 0 cars ',
-      '0Listed, 0 cars ',
+    expect(stages().map((link) => link.querySelector('.visually-hidden')?.textContent)).toEqual([
+      'Bidding, 0 cars',
+      'Bought, 0 cars',
+      'Shipping, 0 cars',
+      'Repair, 0 cars',
+      'Listed, 0 cars',
     ])
   })
 
@@ -321,6 +327,11 @@ describe('the home screen', () => {
       'Average profit per car$0.00',
       'Average days held0',
     ])
+  })
+
+  it('leaves room with larger text: the buttons wrap, and the money takes no more than its part', () => {
+    expect(homeCss).toContain('.page-band__actions:has(> .home-actions) {\n  max-width: 100%;')
+    expect(homeCss).toContain('minmax(min(20rem, 45%), 1fr)')
   })
 
   it('has one Add car and one Bid calculator, at the top', async () => {

@@ -131,17 +131,19 @@ function Stages({ cars }: { cars: Summary['in_progress'] }) {
         {stageLines(cars, today()).map(({ stage, count, line }) => (
           <li key={stage}>
             <Link to={`/cars?stage=${stage}`} className={`home-stage home-stage--${stage}`}>
-              {/* Read out after the name, as "Bidding, 2 cars, Auction tomorrow". */}
+              {/* Said at once. Of parts under each other a browser would make "Bidding , 2 cars". */}
+              <span className="visually-hidden">
+                {STAGES[stage]}, {count} {count === 1 ? 'car' : 'cars'}
+                {line && `, ${[line.words, line.date].filter(Boolean).join(' ')}`}
+              </span>
               <span className="home-stage__count" aria-hidden="true">
                 {count}
               </span>
-              <span className="home-stage__name">{STAGES[stage]}</span>
-              <span className="visually-hidden">
-                , {count} {count === 1 ? 'car' : 'cars'}
-                {line && ','}
-              </span>{' '}
+              <span className="home-stage__name" aria-hidden="true">
+                {STAGES[stage]}
+              </span>
               {line && (
-                <span className="home-stage__line">
+                <span className="home-stage__line" aria-hidden="true">
                   {line.words}
                   {line.date !== undefined && (
                     <>
