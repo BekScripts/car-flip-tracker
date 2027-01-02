@@ -2061,12 +2061,13 @@ describe('the loans of a car', () => {
     await screen.findByRole('heading', { level: 1, name: '2018 Toyota Camry' })
     await waitFor(() => {
       expect(asked('/api/cars/1/results')).toBe(true)
+      // The notes ask for themselves, in the render right after the page has asked.
+      expect(asked('/api/cars/1/notes')).toBe(true)
     })
     expect(asked('/api/cars/1/comparison')).toBe(true)
     expect(asked('/api/cars/1/expenses')).toBe(true)
     expect(asked('/api/cars/1/offers')).toBe(true)
     expect(asked('/api/cars/1/photos')).toBe(true)
-    expect(asked('/api/cars/1/notes')).toBe(true)
     // Nothing of them shows yet, so the main button never moves under a finger.
     expect(screen.queryByRole('button', { name: 'List it' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Expenses' })).toBeNull()
@@ -2097,7 +2098,7 @@ describe('the loans of a car', () => {
   })
 
   it('keeps the last band after a save until the new answer is there', async () => {
-    const { replies } = openCar(repairCar, [makeLoan()])
+    const { replies, fetchMock } = openCar(repairCar, [makeLoan()])
     await screen.findByRole('link', { name: /Overdue loan payment/ })
     let answer: (response: Response) => void = () => undefined
     replies['GET /api/loans'] = () =>
@@ -2114,6 +2115,10 @@ describe('the loans of a car', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }))
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    // The sheet can be gone a moment before the page asks again, and only then is there an answer.
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.filter(([path]) => path === '/api/loans')).toHaveLength(2)
     })
 
     expect(screen.getByRole('link', { name: /Overdue loan payment/ })).toBeDefined()
