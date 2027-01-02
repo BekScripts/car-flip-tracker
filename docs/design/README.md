@@ -26,7 +26,7 @@ The frame around every page (#159). Each picture shows `main` at `9afc267` on th
 
 Made-up data in the development stack, and production builds of both. Captured like the images below, except that the window was made as high as the page. So the tab bar is at the bottom and the side menu goes all the way down, without moving anything.
 
-The bid calculator, More, log in and "Page not found" (#173). Each picture shows `main` at `598d950` on the left and the new page on the right:
+The bid calculator, More, log in and "Page not found" (#173). Each picture shows `main` at `b373697` on the left and the new page on the right:
 
 | | Phone, 390px | Desk, 1,280px |
 | --- | --- | --- |
