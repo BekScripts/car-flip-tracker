@@ -99,62 +99,71 @@ export function BidCalculator({
   const repairsHint = useRepairsHint()
   const set = setterOf(onChange)
   // The fields are not in a Form, so this is how they show what cannot be read.
-  const errors = { ...problemsOf(draft), ...(bidProblem && { bid_cents: bidProblem }) }
+  const form = {
+    saving: false,
+    errors: { ...problemsOf(draft), ...(bidProblem && { bid_cents: bidProblem }) },
+  }
 
+  // Two groups, for the two columns of its own page. Anywhere else the styles see through them.
   return (
     <div className="bid-calculator">
-      <FormContext value={{ saving: false, errors }}>
-        <MaxBidPanel figures={figures} />
-        <div className="bid-now">
+      <div className="bid-calculator__result">
+        <FormContext value={form}>
+          <MaxBidPanel figures={figures} />
+          <div className="bid-now">
+            <MoneyField
+              label="Current bid"
+              name="bid_cents"
+              value={bid}
+              onChange={(value, problem) => {
+                setBid(value)
+                setBidProblem(problem)
+              }}
+            />
+          </div>
+          <Verdict figures={figures} bidEntered={bid !== null || bidProblem !== ''} />
+        </FormContext>
+      </div>
+      <div className="bid-calculator__plan">
+        <FormContext value={form}>
+          <h3 className="bid-calculator__heading">Estimates</h3>
           <MoneyField
-            label="Current bid"
-            name="bid_cents"
-            value={bid}
-            onChange={(value, problem) => {
-              setBid(value)
-              setBidProblem(problem)
-            }}
+            label="Expected sale price"
+            name="expected_sale_price_cents"
+            value={draft.expected_sale_price_cents}
+            onChange={set('expected_sale_price_cents')}
           />
-        </div>
-        <Verdict figures={figures} bidEntered={bid !== null || bidProblem !== ''} />
-
-        <h3 className="bid-calculator__heading">Estimates</h3>
-        <MoneyField
-          label="Expected sale price"
-          name="expected_sale_price_cents"
-          value={draft.expected_sale_price_cents}
-          onChange={set('expected_sale_price_cents')}
-        />
-        <MoneyField
-          label="Repairs"
-          name="repairs_cents"
-          hint={repairsHint}
-          value={draft.repairs_cents}
-          onChange={set('repairs_cents')}
-        />
-        <MoneyField
-          label="Shipping"
-          name="shipping_cents"
-          value={draft.shipping_cents}
-          onChange={set('shipping_cents')}
-        />
-        <MoneyField
-          label="Selling costs"
-          name="selling_costs_cents"
-          hint="Advertising and selling fees"
-          value={draft.selling_costs_cents}
-          onChange={set('selling_costs_cents')}
-        />
-        <MoneyField
-          label="Other costs"
-          name="other_costs_cents"
-          hint="Title, inspection, storage, fuel and so on"
-          value={draft.other_costs_cents}
-          onChange={set('other_costs_cents')}
-        />
-        <FeeAndTargetFold draft={draft} onChange={onChange} />
-      </FormContext>
-      {children?.(figures)}
+          <MoneyField
+            label="Repairs"
+            name="repairs_cents"
+            hint={repairsHint}
+            value={draft.repairs_cents}
+            onChange={set('repairs_cents')}
+          />
+          <MoneyField
+            label="Shipping"
+            name="shipping_cents"
+            value={draft.shipping_cents}
+            onChange={set('shipping_cents')}
+          />
+          <MoneyField
+            label="Selling costs"
+            name="selling_costs_cents"
+            hint="Advertising and selling fees"
+            value={draft.selling_costs_cents}
+            onChange={set('selling_costs_cents')}
+          />
+          <MoneyField
+            label="Other costs"
+            name="other_costs_cents"
+            hint="Title, inspection, storage, fuel and so on"
+            value={draft.other_costs_cents}
+            onChange={set('other_costs_cents')}
+          />
+          <FeeAndTargetFold draft={draft} onChange={onChange} />
+        </FormContext>
+        {children?.(figures)}
+      </div>
     </div>
   )
 }

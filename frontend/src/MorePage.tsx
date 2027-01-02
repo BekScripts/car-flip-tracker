@@ -6,6 +6,7 @@ import { BidDefaultsSection } from './bids/BidDefaultsSection.tsx'
 import { Button, ButtonLink } from './components/Button.tsx'
 import { Ledger, LedgerRow } from './components/Ledger.tsx'
 import { PageHeader } from './components/PageHeader.tsx'
+import { Panel } from './components/Panel.tsx'
 import { ErrorState } from './components/States.tsx'
 import HealthStatus from './HealthStatus.tsx'
 import { useSession } from './session.ts'
@@ -17,10 +18,11 @@ export default function MorePage() {
       <PageHeader title="More" />
       <Account />
       <BidDefaultsSection />
-      <section className="section" aria-labelledby="status-title">
-        <h2 id="status-title">System status</h2>
-        <HealthStatus />
-      </section>
+      <Panel title="System status">
+        <div className="section more__body">
+          <HealthStatus />
+        </div>
+      </Panel>
       {import.meta.env.DEV && (
         <section className="section" aria-labelledby="development-title">
           <h2 id="development-title">Development</h2>
@@ -59,16 +61,17 @@ function Account() {
   }
 
   return (
-    <section className="section" aria-labelledby="account-title">
-      <h2 id="account-title">Account</h2>
+    <Panel title="Account">
       <Ledger>
         <LedgerRow label="Logged in as">{user.email}</LedgerRow>
       </Ledger>
-      {error !== null && <ErrorState message={error} />}
-      {/* Never disabled, so it keeps the focus when logging out fails. */}
-      <Button variant="secondary" aria-disabled={leaving} onClick={() => void handleLogout()}>
-        {leaving ? 'Logging out…' : 'Log out'}
-      </Button>
-    </section>
+      <div className="section more__body">
+        {error !== null && <ErrorState message={error} />}
+        {/* Never disabled, so it keeps the focus when logging out fails. */}
+        <Button variant="secondary" aria-disabled={leaving} onClick={() => void handleLogout()}>
+          {leaving ? 'Logging out…' : 'Log out'}
+        </Button>
+      </div>
+    </Panel>
   )
 }

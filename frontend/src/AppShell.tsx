@@ -9,11 +9,13 @@ import {
 } from 'react'
 import { Link, Route, Switch, useLocation, useRouter } from 'wouter'
 import { ButtonLink } from './components/Button.tsx'
+import { EmptyLine } from './components/EmptyLine.tsx'
 import { Icon } from './components/Icon.tsx'
 import { PageHeader } from './components/PageHeader.tsx'
-import { EmptyState, LoadingState } from './components/States.tsx'
+import { LoadingState } from './components/States.tsx'
 import { entryOf, SCREENS, TABS } from './screens.ts'
 import { useMediaQuery } from './useMediaQuery.ts'
+import './components/Panel.css'
 import './AppShell.css'
 
 // Left out of the production build.
@@ -41,10 +43,14 @@ export default function AppShell() {
             {ComponentsPage && <Route path="/dev/components" component={ComponentsPage} />}
             <Route>
               <PageHeader title="Page not found" />
-              <EmptyState
-                title="There is nothing at this address"
-                action={<ButtonLink to="/">Go to Home</ButtonLink>}
-              />
+              <div className="panel">
+                <EmptyLine>
+                  There is nothing at this address.{' '}
+                  <ButtonLink to="/" variant="quiet">
+                    Go to Home
+                  </ButtonLink>
+                </EmptyLine>
+              </div>
             </Route>
           </Switch>
         </Suspense>
